@@ -19,7 +19,7 @@ You can sign up through the live API with a real inbox. Laneway sends a verifica
 - Labels, checklists, comments, cover images, and file attachments up to 10 MB.
 - Workspace and board members with roles. Inviting an address no user has yet makes an invite, and it becomes a membership once someone verifies that address.
 - An activity history you can read for a workspace, board, list, or card. It stays after the item is deleted.
-- Accounts with email verification, session management, refresh token rotation, and a check against breached passwords.
+- Sign-up and sign-in with email verification, session management, refresh token rotation, and a check against breached passwords.
 
 ## Architecture
 

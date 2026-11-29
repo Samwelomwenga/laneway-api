@@ -90,6 +90,10 @@ _Avoid_: Note, reply
 A person who works on boards.
 _Avoid_: Account
 
+**Account**:
+One of a user's separate identities in Laneway, like a second WhatsApp account on the same phone. A user signs in once and can own many accounts.
+_Avoid_: Profile
+
 **Member**:
 A user who belongs to a workspace or a board, with one role there. A user can be a member of many places, with a different role in each.
 _Avoid_: Collaborator, participant
@@ -135,11 +139,11 @@ Moving a user's sign-in address to a new one. The user asks with their password,
 _Avoid_: Email update, email swap
 
 **Undo email change**:
-Taking back an email change through the link sent to the old address. It needs a password the account had from 7 days before the change until now, and it sets a new one. It restores the old address, ends every session and any sign-in block, and voids every other undo link, any reset link, and any pending email change. Five wrong recent passwords burn the link.
+Taking back an email change through the link sent to the old address. It needs a password the user had from 7 days before the change until now, and it sets a new one. It restores the old address, ends every session and any sign-in block, and voids every other undo link, any reset link, and any pending email change. Five wrong recent passwords burn the link.
 _Avoid_: Revert email, email rollback
 
 **Password history**:
-The hashes a user's password had before each change, reset, or undo, with when each was replaced. Laneway never shows it. It exists so undoing an email change can ask for a password the account used recently. Laneway deletes each row 14 days after it was replaced.
+The hashes a user's password had before each change, reset, or undo, with when each was replaced. Laneway never shows it. It exists so undoing an email change can ask for a password the user had recently. Laneway deletes each row 14 days after it was replaced.
 _Avoid_: Old passwords, previous passwords
 
 **Profile**:

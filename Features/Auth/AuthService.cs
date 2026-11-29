@@ -39,7 +39,7 @@ public sealed class AuthService(
 
     private const string CheckYourEmail = "Check your email to finish signing up.";
 
-    private const string CheckYourEmailForReset = "If an account uses this email, we sent it a reset link.";
+    private const string CheckYourEmailForReset = "If this email belongs to a user, we sent a reset link to it.";
 
     private const string ConfirmEmailFirst = "Confirm your email before signing in. Check your inbox for the link.";
 
