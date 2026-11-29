@@ -37,6 +37,24 @@ public class SignUpVerificationTests : ApiTests
     }
 
     [Fact]
+    public async Task A_sign_up_without_a_location_stores_none()
+    {
+        var email = NewEmail();
+        var body = Fields(SignUpBody(email));
+        body.Remove("location");
+
+        using var signUp = await PostOverHttpsAsync("/api/v1/auth/sign-up", body);
+
+        Assert.Equal(HttpStatusCode.Accepted, signUp.StatusCode);
+        using var verify = await VerifyEmailAsync(await VerifyTokenSentToAsync(email));
+        var signedIn = await ReadSignedInAsync(verify);
+        using var profile = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/profile", signedIn.AccessToken);
+        var user = (await profile.ReadEnvelope<UserDto>()).Data!;
+        Assert.Null(user.Location);
+        Assert.Equal("UTC", user.TimeZone);
+    }
+
+    [Fact]
     public async Task Sign_up_with_a_verified_users_email_answers_202_and_sends_nothing()
     {
         var before = await UserByEmailAsync(ActorUser.User.Email);

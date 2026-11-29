@@ -9,5 +9,5 @@ public sealed record NewUser(
     string? Bio,
     string Language,
     string TimeZone,
-    string Location,
+    string? Location,
     Uri? ProfilePictureUrl);

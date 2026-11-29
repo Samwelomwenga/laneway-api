@@ -45,6 +45,19 @@ public class ProfileTests : ApiTests
     }
 
     [Fact]
+    public async Task Put_profile_without_a_location_clears_it()
+    {
+        var body = Fields(ProfileBody());
+        body.Remove("location");
+
+        using var response = await PutAsync("/api/v1/profile", body);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var profile = await GetAsync("/api/v1/profile");
+        Assert.Null((await profile.ReadEnvelope<UserDto>()).Data!.Location);
+    }
+
+    [Fact]
     public async Task Changing_the_username_logs_username_changed_without_either_name()
     {
         const string ip = "198.51.100.9";
