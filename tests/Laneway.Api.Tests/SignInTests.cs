@@ -176,17 +176,46 @@ public class SignInTests : ApiTests
     }
 
     [Fact]
-    public async Task Passwords_are_nfkc_normalized_and_never_trimmed()
+    public async Task Passwords_are_nfc_normalized_and_never_trimmed()
     {
-        await SignUpOverHttpsAsync("ana@example.com", " ﬁve plum tractors ");
+        await SignUpOverHttpsAsync("ana@example.com", " café plum tractors ");
 
-        using var expanded = await SignInAsync("ana@example.com", " five plum tractors ");
-        using var ligature = await SignInAsync("ana@example.com", " \uFB01ve plum tractors ");
-        using var trimmed = await SignInAsync("ana@example.com", "five plum tractors");
+        using var composed = await SignInAsync("ana@example.com", " café plum tractors ");
+        using var decomposed = await SignInAsync("ana@example.com", " café plum tractors ");
+        using var trimmed = await SignInAsync("ana@example.com", "café plum tractors");
 
-        Assert.Equal(HttpStatusCode.OK, expanded.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, ligature.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, composed.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, decomposed.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, trimmed.StatusCode);
+    }
+
+    [Fact]
+    public async Task Nfc_keeps_a_ligature_apart_from_its_letters()
+    {
+        await SignUpOverHttpsAsync("ana@example.com", "ﬁve plum tractors");
+
+        using var ligature = await SignInAsync("ana@example.com", "ﬁve plum tractors");
+        using var letters = await SignInAsync("ana@example.com", "five plum tractors");
+
+        Assert.Equal(HttpStatusCode.OK, ligature.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, letters.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_password_hashed_under_nfkc_signs_in_and_moves_to_an_nfc_hash()
+    {
+        await SetPasswordHashAsync(ActorId, new Passwords().Hash("five plum tractors"));
+
+        using var response = await SignInAsync(ActorUser.User.Email, "ﬁve plum tractors");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var stored = await FromDatabaseAsync(database =>
+            database.Users.Where(user => user.Id == ActorId).Select(user => user.PasswordHash).SingleAsync());
+        var hasher = new PasswordHasher<User>();
+        Assert.NotEqual(
+            PasswordVerificationResult.Failed, hasher.VerifyHashedPassword(null!, stored, "ﬁve plum tractors"));
+        Assert.Equal(
+            PasswordVerificationResult.Failed, hasher.VerifyHashedPassword(null!, stored, "five plum tractors"));
     }
 
     [Fact]
