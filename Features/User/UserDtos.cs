@@ -5,6 +5,8 @@ public record UserDto
     Guid Id,
     string Username,
     string Email,
+    string? PendingEmail,
+    DateTime? PendingEmailExpiresAt,
     string FirstName,
     string LastName,
     string? PhoneNumber,

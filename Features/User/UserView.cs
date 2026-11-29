@@ -2,7 +2,7 @@ namespace Laneway.Api;
 
 public static class UserView
 {
-    public static UserDto Of(User user)
+    public static UserDto Of(User user, PendingEmailChange? pending)
     {
         ArgumentNullException.ThrowIfNull(user);
 
@@ -11,6 +11,8 @@ public static class UserView
             user.Id,
             user.Username,
             user.Email,
+            pending?.Email,
+            pending?.ExpiresAt,
             user.FirstName,
             user.LastName,
             user.PhoneNumber,
@@ -42,3 +44,5 @@ public static class UserView
         );
     }
 }
+
+public sealed record PendingEmailChange(string Email, DateTime ExpiresAt);

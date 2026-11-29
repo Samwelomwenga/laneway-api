@@ -24,6 +24,7 @@ public class ProfileTests : ApiTests
         Assert.Equal(other.Id, profile.Id);
         Assert.Equal(other.User.Email, profile.Email);
         Assert.Equal(other.Id, Assert.Single(profile.Accounts).UserId);
+        Assert.Equal((null, null), (profile.PendingEmail, profile.PendingEmailExpiresAt));
     }
 
     [Fact]

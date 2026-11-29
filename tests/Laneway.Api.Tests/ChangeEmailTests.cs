@@ -46,8 +46,8 @@ public class ChangeEmailTests : ApiTests
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.False(response.Headers.Contains("Set-Cookie"));
         Assert.Equal(newEmail, await EmailOfAsync(ActorId));
-        using var profile = await GetAsync("/api/v1/profile");
-        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+        var profile = await ProfileAsync();
+        Assert.Equal((newEmail, null, null), (profile.Email, profile.PendingEmail, profile.PendingEmailExpiresAt));
         var changed = Assert.Single(Logs(), log => log.Id.Name == "EmailChanged");
         Assert.Equal(ActorId.ToString(), changed.GetStructuredStateValue("sub"));
         Assert.DoesNotContain(newEmail, changed.Message, StringComparison.OrdinalIgnoreCase);
@@ -129,6 +129,22 @@ public class ChangeEmailTests : ApiTests
         using var response = await ConfirmAsync("not-a-real-token");
 
         await AssertInvalidTokenAsync(response);
+    }
+
+    [Fact]
+    public async Task The_profile_shows_a_pending_change_until_its_link_expires()
+    {
+        var newEmail = NewEmail();
+        var asked = Time.GetUtcNow().UtcDateTime;
+        await ConfirmTokenAsync(newEmail);
+
+        var pending = await ProfileAsync();
+
+        Assert.Equal(newEmail, pending.PendingEmail);
+        Assert.Equal(asked.AddHours(24), pending.PendingEmailExpiresAt!.Value, TimeSpan.FromMilliseconds(1));
+        Time.Advance(TimeSpan.FromHours(24));
+        var expired = await ProfileAsync(ActorUser with { AccessToken = await IssueTokenAsync(ActorUser) });
+        Assert.Equal((null, null), (expired.PendingEmail, expired.PendingEmailExpiresAt));
     }
 
     [Fact]
@@ -262,6 +278,13 @@ public class ChangeEmailTests : ApiTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var error = Assert.Single(await response.ReadErrors());
         Assert.Equal(("token", ErrorCodes.InvalidToken), (error.Field, error.Code));
+    }
+
+    private async Task<UserDto> ProfileAsync(TestUser? @as = null)
+    {
+        using var response = await GetAsync("/api/v1/profile", @as);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.ReadEnvelope<UserDto>()).Data!;
     }
 
     private Task<string> EmailOfAsync(Guid userId) =>

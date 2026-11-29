@@ -14,13 +14,15 @@ namespace Laneway.Api
         private readonly ApplicationDbContext _context;
         private readonly Actor _actor;
         private readonly ILogger _log;
+        private readonly TimeProvider _time;
 
-        public UserService(ApplicationDbContext context, Actor actor, ILoggerFactory loggers)
+        public UserService(ApplicationDbContext context, Actor actor, ILoggerFactory loggers, TimeProvider time)
         {
             ArgumentNullException.ThrowIfNull(loggers);
 
             _context = context;
             _actor = actor;
+            _time = time;
             _log = loggers.CreateLogger(AuthLog.Category);
         }
 
@@ -31,7 +33,8 @@ namespace Laneway.Api
             {
                 return ApiResponse<UserDto>.ErrorResponse("User not found", 404);
             }
-            return ApiResponse<UserDto>.SuccessResponse(UserView.Of(user), "Profile retrieved successfully", 200);
+            return ApiResponse<UserDto>.SuccessResponse(
+                UserView.Of(user, await PendingEmailChangeAsync()), "Profile retrieved successfully", 200);
         }
 
         public async Task<ApiResponse<UserDto>> UpdateProfileAsync(UpdateProfileDto updateProfileDto)
@@ -58,7 +61,8 @@ namespace Laneway.Api
                 _log.UsernameChanged(user.Id);
             }
 
-            return ApiResponse<UserDto>.SuccessResponse(UserView.Of(user), "Profile updated successfully", 200);
+            return ApiResponse<UserDto>.SuccessResponse(
+                UserView.Of(user, await PendingEmailChangeAsync()), "Profile updated successfully", 200);
         }
 
         public async Task<ApiResponse<UserSummaryDto>> GetSummaryAsync(Guid id)
@@ -70,6 +74,15 @@ namespace Laneway.Api
             }
             return ApiResponse<UserSummaryDto>.SuccessResponse(
                 UserView.SummaryOf(user), "User retrieved successfully", 200);
+        }
+
+        private Task<PendingEmailChange?> PendingEmailChangeAsync()
+        {
+            var now = _time.GetUtcNow().UtcDateTime;
+            return _context.AuthTokens
+                .Where(t => t.UserId == _actor.Id && t.Kind == AuthTokenKind.ChangeEmail && t.ExpiresAt > now)
+                .Select(t => new PendingEmailChange(t.Email!, t.ExpiresAt))
+                .FirstOrDefaultAsync();
         }
 
         private Task<User?> ProfileAsync() =>
