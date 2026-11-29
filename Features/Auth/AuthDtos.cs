@@ -60,7 +60,6 @@ public record DeleteUserDto
 
 public record SignedInDto
 (
-    string AccessToken,
     DateTime AccessTokenExpiresAt,
     DateTime SessionExpiresAt
 );

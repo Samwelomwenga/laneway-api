@@ -26,12 +26,12 @@ public class RefreshTests : ApiTests
         using var response = await VerifyEmailAsync(await VerifyTokenSentToAsync(email));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var token = RefreshCookieAssert.Set(response, Session.AbsoluteLifetime);
+        var token = AuthCookieAssert.Refresh(response, Session.AbsoluteLifetime);
         Assert.DoesNotContain(token, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         var stored = await FromDatabaseAsync(database => database.RefreshTokens.SingleAsync());
         Assert.Equal(SHA256.HashData(Encoding.ASCII.GetBytes(token)), stored.TokenHash);
         Assert.Null(stored.RetiredAt);
-        Assert.Equal(SessionOf((await response.ReadEnvelope<SignedInDto>()).Data!.AccessToken), stored.SessionId);
+        Assert.Equal(SessionOf(AuthCookieAssert.Access(response)), stored.SessionId);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class RefreshTests : ApiTests
             "/api/v1/auth/sign-in", new { email = ActorUser.User.Email, password = TestUser.Password });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var token = RefreshCookieAssert.Set(response, Session.AbsoluteLifetime);
+        var token = AuthCookieAssert.Refresh(response, Session.AbsoluteLifetime);
         Assert.DoesNotContain(token, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
@@ -54,9 +54,9 @@ public class RefreshTests : ApiTests
         using var response = await RefreshAsync(first);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var second = RefreshCookieAssert.Set(response, Session.AbsoluteLifetime - TimeSpan.FromHours(1));
+        var second = AuthCookieAssert.Refresh(response, Session.AbsoluteLifetime - TimeSpan.FromHours(1));
         Assert.NotEqual(first, second);
-        var refreshed = (await response.ReadEnvelope<SignedInDto>()).Data!;
+        var refreshed = await ReadSignedInAsync(response);
         var sid = SessionOf(signedUp.AccessToken);
         Assert.Equal(sid, SessionOf(refreshed.AccessToken));
         Assert.Equal(signedUp.SessionExpiresAt, refreshed.SessionExpiresAt, TimeSpan.FromMilliseconds(1));
@@ -88,12 +88,12 @@ public class RefreshTests : ApiTests
     {
         var (_, first) = await SignUpOverHttpsAsync();
         using var once = await RefreshAsync(first);
-        var second = RefreshCookieAssert.Set(once, Session.AbsoluteLifetime);
+        var second = AuthCookieAssert.Refresh(once, Session.AbsoluteLifetime);
 
         using var twice = await RefreshAsync(second);
 
         Assert.Equal(HttpStatusCode.OK, twice.StatusCode);
-        Assert.NotEqual(second, RefreshCookieAssert.Set(twice, Session.AbsoluteLifetime));
+        Assert.NotEqual(second, AuthCookieAssert.Refresh(twice, Session.AbsoluteLifetime));
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class RefreshTests : ApiTests
         using var response = await RefreshAsync(cookie: null);
 
         await AssertNotAuthenticatedAsync(response);
-        RefreshCookieAssert.Untouched(response);
+        AuthCookieAssert.Untouched(response);
         var logged = Assert.Single(Logs(), log => log.Id.Name == "RefreshRejected");
         Assert.Equal("missingCookie", logged.GetStructuredStateValue("reason"));
     }
@@ -113,7 +113,7 @@ public class RefreshTests : ApiTests
         using var response = await RefreshAsync("lnw_rt_" + new string('A', 43));
 
         await AssertNotAuthenticatedAsync(response);
-        RefreshCookieAssert.Cleared(response);
+        AuthCookieAssert.Cleared(response);
         var logged = Assert.Single(Logs(), log => log.Id.Name == "RefreshRejected");
         Assert.Equal("unknownToken", logged.GetStructuredStateValue("reason"));
         Assert.Null(logged.GetStructuredStateValue("sid"));
@@ -124,13 +124,13 @@ public class RefreshTests : ApiTests
     {
         var (signedUp, first) = await SignUpOverHttpsAsync();
         using var winner = await RefreshAsync(first);
-        var second = RefreshCookieAssert.Set(winner, Session.AbsoluteLifetime);
+        var second = AuthCookieAssert.Refresh(winner, Session.AbsoluteLifetime);
         Time.Advance(TimeSpan.FromSeconds(9));
 
         using var loser = await RefreshAsync(first);
 
         Assert.Equal(HttpStatusCode.Conflict, loser.StatusCode);
-        RefreshCookieAssert.Untouched(loser);
+        AuthCookieAssert.Untouched(loser);
         var envelope = await loser.ReadEnvelope<object>();
         Assert.Null(envelope.Data);
         Assert.Equal(ErrorCodes.RefreshSuperseded, Assert.Single(envelope.Errors!).Code);
@@ -147,14 +147,14 @@ public class RefreshTests : ApiTests
     {
         var (signedUp, first) = await SignUpOverHttpsAsync();
         using var winner = await RefreshAsync(first);
-        var second = RefreshCookieAssert.Set(winner, Session.AbsoluteLifetime);
-        var refreshed = (await winner.ReadEnvelope<SignedInDto>()).Data!;
+        var second = AuthCookieAssert.Refresh(winner, Session.AbsoluteLifetime);
+        var refreshed = await ReadSignedInAsync(winner);
         Time.Advance(TimeSpan.FromSeconds(10));
 
         using var reused = await RefreshAsync(first);
 
         await AssertNotAuthenticatedAsync(reused);
-        RefreshCookieAssert.Cleared(reused);
+        AuthCookieAssert.Cleared(reused);
         var sid = SessionOf(signedUp.AccessToken);
         var session = await FromDatabaseAsync(database => database.Sessions.SingleAsync(s => s.Id == sid));
         Assert.Equal(SessionEndReason.TokenReused, session.EndReason);
@@ -218,7 +218,7 @@ public class RefreshTests : ApiTests
         using var response = await loser;
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        RefreshCookieAssert.Untouched(response);
+        AuthCookieAssert.Untouched(response);
         Assert.Equal(1, await FromDatabaseAsync(db => db.RefreshTokens.CountAsync()));
     }
 
@@ -242,7 +242,7 @@ public class RefreshTests : ApiTests
         using var response = await refresh;
 
         await AssertNotAuthenticatedAsync(response);
-        RefreshCookieAssert.Cleared(response);
+        AuthCookieAssert.Cleared(response);
         Assert.Equal(1, await FromDatabaseAsync(db => db.RefreshTokens.CountAsync()));
     }
 
@@ -252,13 +252,13 @@ public class RefreshTests : ApiTests
         var (_, first) = await SignUpOverHttpsAsync();
         Time.Advance(TimeSpan.FromDays(7) - TimeSpan.FromMinutes(1));
         using var stillLive = await RefreshAsync(first);
-        var second = RefreshCookieAssert.Set(stillLive, Session.AbsoluteLifetime - TimeSpan.FromDays(7) + TimeSpan.FromMinutes(1));
+        var second = AuthCookieAssert.Refresh(stillLive, Session.AbsoluteLifetime - TimeSpan.FromDays(7) + TimeSpan.FromMinutes(1));
         Time.Advance(TimeSpan.FromDays(7));
 
         using var idle = await RefreshAsync(second);
 
         await AssertNotAuthenticatedAsync(idle);
-        RefreshCookieAssert.Cleared(idle);
+        AuthCookieAssert.Cleared(idle);
         var logged = Assert.Single(Logs(), log => log.Id.Name == "RefreshRejected");
         Assert.Equal("sessionEnded", logged.GetStructuredStateValue("reason"));
         Assert.NotNull(logged.GetStructuredStateValue("sid"));
@@ -272,14 +272,14 @@ public class RefreshTests : ApiTests
         {
             Time.Advance(TimeSpan.FromDays(6));
             using var refreshed = await RefreshAsync(token);
-            token = RefreshCookieAssert.Set(refreshed, Session.AbsoluteLifetime - TimeSpan.FromDays(day));
+            token = AuthCookieAssert.Refresh(refreshed, Session.AbsoluteLifetime - TimeSpan.FromDays(day));
         }
 
         Time.Advance(TimeSpan.FromDays(6));
         using var expired = await RefreshAsync(token);
 
         await AssertNotAuthenticatedAsync(expired);
-        RefreshCookieAssert.Cleared(expired);
+        AuthCookieAssert.Cleared(expired);
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public class RefreshTests : ApiTests
         using var response = await RefreshAsync(token);
 
         await AssertNotAuthenticatedAsync(response);
-        RefreshCookieAssert.Cleared(response);
+        AuthCookieAssert.Cleared(response);
     }
 
     [Fact]
@@ -310,7 +310,7 @@ public class RefreshTests : ApiTests
         using var response = await RefreshAsync(token);
 
         await AssertNotAuthenticatedAsync(response);
-        RefreshCookieAssert.Cleared(response);
+        AuthCookieAssert.Cleared(response);
     }
 
     [Fact]
@@ -338,7 +338,7 @@ public class RefreshTests : ApiTests
     {
         var (_, first) = await SignUpOverHttpsAsync();
         using var once = await RefreshAsync(first);
-        var second = RefreshCookieAssert.Set(once, Session.AbsoluteLifetime);
+        var second = AuthCookieAssert.Refresh(once, Session.AbsoluteLifetime);
         Time.Advance(TimeSpan.FromSeconds(10));
         (await RefreshAsync(first)).Dispose();
 

@@ -126,9 +126,9 @@ public class CanaryTests : ApiTests
     private async Task<(string AccessToken, string Cookie)> SignedInAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var accessToken = Plant((await response.ReadEnvelope<SignedInDto>()).Data!.AccessToken);
+        var accessToken = Plant(AuthCookieAssert.Access(response));
         Plant(accessToken.Split('.')[2]);
-        var cookie = Plant(RefreshCookieAssert.Set(response, Session.AbsoluteLifetime));
+        var cookie = Plant(AuthCookieAssert.Refresh(response, Session.AbsoluteLifetime));
         return (accessToken, cookie);
     }
 
@@ -154,7 +154,7 @@ public class CanaryTests : ApiTests
 
         if (cookie is not null)
         {
-            request.Headers.Add("Cookie", $"{RefreshCookieAssert.Name}={cookie}");
+            request.Headers.Add("Cookie", $"{AuthCookies.Refresh}={cookie}");
         }
 
         return await Https.SendAsync(request);

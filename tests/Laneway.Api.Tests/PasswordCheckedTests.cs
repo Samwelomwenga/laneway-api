@@ -211,7 +211,7 @@ public class PasswordCheckedTests : ApiTests
             HttpMethod.Post, "/api/v1/auth/delete-user", signedUp.AccessToken, new { password = SignUpPassword });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        RefreshCookieAssert.Cleared(response);
+        AuthCookieAssert.Cleared(response);
         using var refresh = await RefreshAsync(cookie);
         Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
     }
@@ -347,7 +347,7 @@ public class PasswordCheckedTests : ApiTests
     {
         using var response = await SignInAsync(TestUser.Password);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return (await response.ReadEnvelope<SignedInDto>()).Data!.AccessToken;
+        return AuthCookieAssert.Access(response);
     }
 
     private static async Task AssertInvalidAsync(HttpResponseMessage response, string field, string code)

@@ -29,8 +29,8 @@ public class SignUpVerificationTests : ApiTests
             "/api/v1/auth/verify-email", new { token = send.TokenFrom(AppRoutes.VerifyEmail) });
 
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
-        RefreshCookieAssert.Set(verify, Session.AbsoluteLifetime);
-        var signedIn = (await verify.ReadEnvelope<SignedInDto>()).Data!;
+        AuthCookieAssert.Refresh(verify, Session.AbsoluteLifetime);
+        var signedIn = await ReadSignedInAsync(verify);
         using var profile = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/profile", signedIn.AccessToken);
         Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
         Assert.Equal(email, (await profile.ReadEnvelope<UserDto>()).Data!.Email);

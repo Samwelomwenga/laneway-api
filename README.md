@@ -57,7 +57,7 @@ The [ADRs](docs/adr) record each decision and the options it beat. These are the
 | --- | --- |
 | API | ASP.NET Core on .NET 10, controllers, FluentValidation |
 | Data | PostgreSQL 18 through EF Core 10 and Npgsql |
-| Auth | JWT access tokens and rotating refresh tokens in a cookie |
+| Auth | JWT access tokens and rotating refresh tokens, both in HttpOnly cookies |
 | Files | Supabase Storage for attachments |
 | Email | Brevo transactional API, with a webhook for bounces |
 | Observability | Serilog and OpenTelemetry over OTLP to Grafana Cloud |

@@ -5,16 +5,11 @@ using Microsoft.Extensions.Options;
 
 namespace Laneway.Api;
 
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class CsrfCheckedAttribute : Attribute;
+
 // An action filter would run after model binding, so a forged request with a bad body would get a 400,
 // not the 403.
-[AttributeUsage(AttributeTargets.Method)]
-public sealed class CsrfCheckedAttribute : TypeFilterAttribute
-{
-    public CsrfCheckedAttribute() : base(typeof(CsrfCheck))
-    {
-    }
-}
-
 public sealed class CsrfCheck(IOptions<CorsOptions> cors, AuthMeter meter, ILoggerFactory loggers) : IResourceFilter
 {
     public const string Header = "X-Laneway-Csrf";
@@ -27,7 +22,8 @@ public sealed class CsrfCheck(IOptions<CorsOptions> cors, AuthMeter meter, ILogg
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (FailedCheck(context.HttpContext.Request) is not { } check)
+        var request = context.HttpContext.Request;
+        if (!Applies(context, request) || FailedCheck(request) is not { } check)
         {
             return;
         }
@@ -44,6 +40,14 @@ public sealed class CsrfCheck(IOptions<CorsOptions> cors, AuthMeter meter, ILogg
     public void OnResourceExecuted(ResourceExecutedContext context)
     {
     }
+
+    private static bool Applies(ResourceExecutingContext context, HttpRequest request) =>
+        context.ActionDescriptor.EndpointMetadata.OfType<CsrfCheckedAttribute>().Any()
+        || (!HttpMethods.IsGet(request.Method)
+            && !HttpMethods.IsHead(request.Method)
+            && !HttpMethods.IsOptions(request.Method)
+            && request.Headers.Authorization.Count == 0
+            && AuthCookies.AnyOn(request));
 
     private FailedCsrfCheck? FailedCheck(HttpRequest request)
     {
