@@ -41,6 +41,6 @@ Counters live in process memory. With more than one instance, each counts on its
 
 ## A rejected request
 
-A client over a limit gets 429 with the `tooManyRequests` error code and a `Retry-After` of one segment, in seconds: 10 for a 1-minute window, 600 for the hour. The 429 carries the CORS headers, so a browser app can read it. Each rejection logs `RateLimited` and adds to `laneway.auth.rate_limit.rejections`, as the [logging inventory](logging-inventory.md) says.
+A client over a limit gets 429 with the `tooManyRequests` error code and a `Retry-After` of one segment, in seconds: 10 for a 1-minute window, 600 for the hour. That's the shortest possible wait, not the full one. A sliding window can stay full for up to the whole window, so a client that waits exactly `Retry-After` can get another 429. The message says "Wait at least the Retry-After delay" for that reason. The 429 carries the CORS headers, so a browser app can read it. Each rejection logs `RateLimited` and adds to `laneway.auth.rate_limit.rejections`, as the [logging inventory](logging-inventory.md) says.
 
 No setting turns the limits off. Tests run with the production numbers.

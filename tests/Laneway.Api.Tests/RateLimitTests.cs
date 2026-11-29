@@ -322,6 +322,7 @@ public class RateLimitTests : ApiTests
         var error = Assert.Single(envelope.Errors!);
         Assert.Equal(ErrorCodes.TooManyRequests, error.Code);
         Assert.Null(error.Field);
+        Assert.Equal("Too many requests. Wait at least the Retry-After delay.", error.Message);
     }
 
     private Task<HttpResponseMessage> SignInAsync(string? ip = null)
