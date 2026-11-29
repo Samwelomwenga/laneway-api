@@ -13,6 +13,6 @@ public sealed class UpdateProfileDtoValidator : AbstractValidator<UpdateProfileD
         RuleFor(x => x.Bio).MaxLength(FieldLimits.UserBio);
         RuleFor(x => x.Language).Required().MaxLength(FieldLimits.UserLanguage);
         RuleFor(x => x.TimeZone).Required().MaxLength(FieldLimits.UserTimeZone);
-        RuleFor(x => x.Location).Required().MaxLength(FieldLimits.UserLocation);
+        RuleFor(x => x.Location).MaxLength(FieldLimits.UserLocation);
     }
 }

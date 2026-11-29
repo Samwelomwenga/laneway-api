@@ -39,7 +39,7 @@ public sealed class OpenApiRequestBodyTests : ApiTests
         ["ResendVerificationDto"] = ["email"],
         ["ResetPasswordDto"] = ["newPassword", "token"],
         ["SignInDto"] = ["email", "password"],
-        ["SignUpDto"] = ["email", "firstName", "language", "lastName", "location", "password", "timeZone", "username"],
+        ["SignUpDto"] = ["email", "firstName", "language", "lastName", "password", "timeZone", "username"],
         ["UndoEmailChangeDto"] = ["newPassword", "recentPassword", "token"],
         ["UnsubscribeInvitesDto"] = ["token"],
         ["UpdateAccountDto"] = ["name"],
@@ -52,7 +52,7 @@ public sealed class OpenApiRequestBodyTests : ApiTests
         ["UpdateChecklistDto"] = ["name"],
         ["UpdateLabelDto"] = [],
         ["UpdateListDto"] = ["name"],
-        ["UpdateProfileDto"] = ["firstName", "language", "lastName", "location", "timeZone", "username"],
+        ["UpdateProfileDto"] = ["firstName", "language", "lastName", "timeZone", "username"],
         ["UpdateWorkSpaceDto"] = ["name", "visibility"],
         ["UpdateWorkspaceMemberDto"] = ["role"],
         ["VerifyEmailDto"] = ["token"]

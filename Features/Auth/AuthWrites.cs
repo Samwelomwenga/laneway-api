@@ -16,7 +16,7 @@ public sealed record SignUpWrite(NewUser User, string Password)
                 dto.Bio,
                 Writes.Required(dto.Language, "language"),
                 Writes.Required(dto.TimeZone, "timeZone"),
-                Writes.Required(dto.Location, "location"),
+                dto.Location,
                 dto.ProfilePictureUrl),
             Writes.Required(dto.Password, "password"));
     }

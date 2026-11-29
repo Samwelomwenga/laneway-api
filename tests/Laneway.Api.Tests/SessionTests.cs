@@ -35,7 +35,7 @@ public class SessionTests : ApiTests
         using var response = await SendOverHttpsAsync(HttpMethod.Post, "/api/v1/auth/sign-out", signedUp.AccessToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        RefreshCookieAssert.Cleared(response);
+        AuthCookieAssert.Cleared(response);
         var session = await SessionAsync(sid);
         Assert.Equal(SessionEndReason.SignedOut, session.EndReason);
         Assert.Equal(Time.GetUtcNow().UtcDateTime, session.EndedAt!.Value, TimeSpan.FromMilliseconds(1));
@@ -66,7 +66,7 @@ public class SessionTests : ApiTests
             services.GetRequiredService<IAuthService>().SignOutAsync(signedUp.User.Id, sid));
 
         Assert.Equal((int)HttpStatusCode.NoContent, reply.Response.StatusCode);
-        Assert.Same(RefreshCookieChange.Cleared, reply.Cookie);
+        Assert.Same(AuthCookiesChange.Cleared, reply.Cookies);
         Assert.Equal(SessionEndReason.TokenReused, (await SessionAsync(sid)).EndReason);
         Assert.DoesNotContain(Logs(), log => log.Id.Name == "SessionEnded");
     }
@@ -81,7 +81,7 @@ public class SessionTests : ApiTests
             HttpMethod.Post, "/api/v1/auth/sign-out-everywhere", signedUp.AccessToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        RefreshCookieAssert.Cleared(response);
+        AuthCookieAssert.Cleared(response);
         foreach (var sid in new[] { SessionOf(signedUp.AccessToken), SessionOf(other.AccessToken) })
         {
             var session = await SessionAsync(sid);
@@ -191,7 +191,7 @@ public class SessionTests : ApiTests
             HttpMethod.Post, $"/api/v1/auth/sessions/{sid}/sign-out", signedUp.AccessToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        RefreshCookieAssert.Untouched(response);
+        AuthCookieAssert.Untouched(response);
         var session = await SessionAsync(sid);
         Assert.Equal(SessionEndReason.EndedFromSessionList, session.EndReason);
         Assert.Equal(Time.GetUtcNow().UtcDateTime, session.EndedAt!.Value, TimeSpan.FromMilliseconds(1));
@@ -210,7 +210,7 @@ public class SessionTests : ApiTests
             HttpMethod.Post, $"/api/v1/auth/sessions/{sid}/sign-out", signedUp.AccessToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        RefreshCookieAssert.Cleared(response);
+        AuthCookieAssert.Cleared(response);
         Assert.Equal(SessionEndReason.EndedFromSessionList, (await SessionAsync(sid)).EndReason);
         await AssertSessionDeadAsync(signedUp.AccessToken, cookie);
     }
@@ -227,7 +227,7 @@ public class SessionTests : ApiTests
             HttpMethod.Post, $"/api/v1/auth/sessions/{sid}/sign-out", signedUp.AccessToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        RefreshCookieAssert.Untouched(response);
+        AuthCookieAssert.Untouched(response);
         Assert.Equal(SessionEndReason.SignedOut, (await SessionAsync(sid)).EndReason);
         Assert.DoesNotContain(Logs(), log => log.Id.Name == "SessionEnded");
     }
@@ -257,14 +257,14 @@ public class SessionTests : ApiTests
         await AssertSessionNotFoundAsync(response, missing);
     }
 
-    private async Task<(SignedInDto SignedIn, string Cookie)> SignInOverHttpsAsync(
+    private async Task<(SignedIn SignedIn, string Cookie)> SignInOverHttpsAsync(
         string email, string userAgent = "Laneway.Api.Tests")
     {
         using var response = await PostOverHttpsAsync(
             "/api/v1/auth/sign-in", new { email, password = SignUpPassword }, userAgent);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return ((await response.ReadEnvelope<SignedInDto>()).Data!,
-            RefreshCookieAssert.Set(response, Session.AbsoluteLifetime));
+        return (await ReadSignedInAsync(response),
+            AuthCookieAssert.Refresh(response, Session.AbsoluteLifetime));
     }
 
     private Task<Session> SessionAsync(Guid sid) =>
@@ -304,7 +304,7 @@ public class SessionTests : ApiTests
     private static async Task AssertSessionNotFoundAsync(HttpResponseMessage response, Guid sid)
     {
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        RefreshCookieAssert.Untouched(response);
+        AuthCookieAssert.Untouched(response);
         var error = Assert.Single((await response.ReadEnvelope<object>()).Errors!);
         Assert.Equal(ErrorCodes.NotFound, error.Code);
         Assert.Equal($"Session {sid} does not exist.", error.Message);

@@ -94,7 +94,7 @@ public class AuthController : ApiControllerBase
     [CsrfChecked]
     public async Task<ActionResult<ApiResponse<SignedInDto>>> Refresh()
     {
-        return Reply(await _authService.RefreshAsync(RefreshCookie.Read(Request)));
+        return Reply(await _authService.RefreshAsync(AuthCookies.ReadRefresh(Request)));
     }
 
     [HttpPost("sign-out")]
@@ -174,7 +174,7 @@ public class AuthController : ApiControllerBase
 
     private ActionResult Reply<T>(AuthReply<T> reply)
     {
-        RefreshCookie.Write(Response, reply.Cookie);
+        AuthCookies.Write(Response, reply.Cookies);
         if (reply.RetryAfter is { } retryAfter)
         {
             Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);

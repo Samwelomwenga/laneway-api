@@ -29,7 +29,11 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
   - The sign-in block never stops an undo, so an attacker can't lock the owner out of it. The `anonymous` limit by IP still covers the route.
   - Undo no longer restores a superseded address on the link alone, since it asks for a recent password. Every undo link lives its full 7 days, so changing twice can't void the owner's link.
   - The leftover risk is someone who reads the old mailbox and knows a recent password. That person could already have reset the password before the change.
-- What closes it: when MFA adds recovery codes, undo should accept one in place of a recent password.
+  - Confirming an email change ends no sessions. If an attacker changes only the email, the owner can change it back from any device that's still signed in.
+  - Two more leftover risks leave the owner with no way back:
+    - An expired undo link. Sign-in takes an email, not a username, and a password reset goes to the new address. A password change ends every other session, so once the attacker changes the password too, no signed-in device is left either.
+    - A link burned by 5 wrong recent passwords, when the owner forgot every recent password. Reissuing a burned link would lift the only per-link cap on guesses.
+- What closes it: when MFA adds recovery codes, undo should accept one in place of a recent password. A longer link lifetime, a "send a new undo link" request, and operator restores were turned down. Operator restores need a support path.
 
 ### 6.3.8, enumeration (L3)
 

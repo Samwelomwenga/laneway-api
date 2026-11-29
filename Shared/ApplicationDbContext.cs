@@ -106,8 +106,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 .HasColumnType($"varchar({FieldLimits.UserTimeZone})")
                 .HasDefaultValue("UTC");
             entity.Property(u => u.Location)
-                .HasColumnType($"varchar({FieldLimits.UserLocation})")
-                .HasDefaultValue(string.Empty);
+                .HasColumnType($"varchar({FieldLimits.UserLocation})");
             entity.Property(u => u.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'UTC'")
                 .HasColumnType("timestamp with time zone");

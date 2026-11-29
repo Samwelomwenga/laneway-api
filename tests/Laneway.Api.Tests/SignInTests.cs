@@ -60,7 +60,7 @@ public class SignInTests : ApiTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var raw = await response.Content.ReadAsStringAsync();
         Assert.False(JsonDocument.Parse(raw).RootElement.GetProperty("data").TryGetProperty("user", out _));
-        var signedIn = (await response.ReadEnvelope<SignedInDto>()).Data!;
+        var signedIn = await ReadSignedInAsync(response);
         Assert.Equal(Time.GetUtcNow().UtcDateTime.AddDays(30), signedIn.SessionExpiresAt, TimeSpan.FromSeconds(1));
 
         using var write = await SendWithTokenAsync(

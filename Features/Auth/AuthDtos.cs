@@ -9,7 +9,7 @@ public record SignUpDto
     string? LastName,
     string? Language,
     string? TimeZone,
-    string? Location,
+    string? Location = null,
     string? PhoneNumber = null,
     string? Bio = null,
     Uri? ProfilePictureUrl = null
@@ -60,7 +60,6 @@ public record DeleteUserDto
 
 public record SignedInDto
 (
-    string AccessToken,
     DateTime AccessTokenExpiresAt,
     DateTime SessionExpiresAt
 );

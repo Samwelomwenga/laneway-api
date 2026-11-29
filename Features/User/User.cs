@@ -12,7 +12,7 @@ public class User : BaseEntity
     public string? Bio { get; set; }
     public required string Language { get; set; }
     public required string TimeZone { get; set; }
-    public required string Location { get; set; }
+    public string? Location { get; set; }
     public DateTime? DeletedAt { get; set; }
     public bool Verified { get; set; }
     public int FailedSignInCount { get; set; }

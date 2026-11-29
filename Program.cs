@@ -34,6 +34,7 @@ builder.Services.AddControllers(options =>
     {
         options.Filters.Add<ValidationFilter>();
         options.Filters.Add<ErrorCodesFilter>();
+        options.Filters.Add<CsrfCheck>();
         options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
     })
     .AddJsonOptions(options =>

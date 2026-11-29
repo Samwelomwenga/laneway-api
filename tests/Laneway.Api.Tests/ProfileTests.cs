@@ -24,6 +24,7 @@ public class ProfileTests : ApiTests
         Assert.Equal(other.Id, profile.Id);
         Assert.Equal(other.User.Email, profile.Email);
         Assert.Equal(other.Id, Assert.Single(profile.Accounts).UserId);
+        Assert.Equal((null, null), (profile.PendingEmail, profile.PendingEmailExpiresAt));
     }
 
     [Fact]
@@ -42,6 +43,19 @@ public class ProfileTests : ApiTests
         Assert.Equal(other.Id, edited.UpdatedBy);
         using var mine = await GetAsync("/api/v1/profile");
         Assert.Equal(ActorUser.User.Username, (await mine.ReadEnvelope<UserDto>()).Data!.Username);
+    }
+
+    [Fact]
+    public async Task Put_profile_without_a_location_clears_it()
+    {
+        var body = Fields(ProfileBody());
+        body.Remove("location");
+
+        using var response = await PutAsync("/api/v1/profile", body);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var profile = await GetAsync("/api/v1/profile");
+        Assert.Null((await profile.ReadEnvelope<UserDto>()).Data!.Location);
     }
 
     [Fact]
