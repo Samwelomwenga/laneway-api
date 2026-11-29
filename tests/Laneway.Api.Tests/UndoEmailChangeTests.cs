@@ -44,22 +44,6 @@ public class UndoEmailChangeTests : ApiTests
     }
 
     [Fact]
-    public async Task A_recent_password_stored_under_nfkc_still_counts()
-    {
-        var nfkcHash = new Passwords().Hash("five plum tractors");
-        await FromDatabaseAsync(database =>
-        {
-            database.PasswordHistory.Add(PasswordHistoryEntry.Of(ActorId, nfkcHash, Time.GetUtcNow().UtcDateTime));
-            return database.SaveChangesAsync();
-        });
-        var token = await UndoTokenAsync(NewEmail());
-
-        using var response = await UndoAsync(token, "ﬁve plum tractors", NewPassword);
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-    }
-
-    [Fact]
     public async Task A_password_replaced_more_than_7_days_before_the_change_is_not_recent()
     {
         using var changed = await PostAsync(

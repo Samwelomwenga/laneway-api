@@ -14,24 +14,15 @@ public sealed class Passwords
 
     public const int MaximumLength = 128;
 
-    private readonly IPasswordHasher<User> _hasher;
+    private readonly PasswordHasher<User> _hasher = new(Options.Create(new PasswordHasherOptions
+    {
+        CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV3,
+        IterationCount = Iterations
+    }));
 
     private readonly string _dummyHash;
 
-    public Passwords()
-        : this(new PasswordHasher<User>(Options.Create(new PasswordHasherOptions
-        {
-            CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV3,
-            IterationCount = Iterations
-        })))
-    {
-    }
-
-    internal Passwords(IPasswordHasher<User> hasher)
-    {
-        _hasher = hasher;
-        _dummyHash = Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
-    }
+    public Passwords() => _dummyHash = Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 
     [return: NotNullIfNotNull(nameof(password))]
     public static string? Normalize(string? password) => password?.Normalize(NormalizationForm.FormC);
@@ -44,52 +35,18 @@ public sealed class Passwords
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        return VerifyEitherForm(user, user.PasswordHash, password) switch
+        return _hasher.VerifyHashedPassword(user, user.PasswordHash, password) switch
         {
-            (PasswordVerificationResult.Failed, _) => new PasswordCheck(false, user.PasswordHash),
-            (PasswordVerificationResult.SuccessRehashNeeded, _) or (_, MatchedForm.Nfkc) =>
-                new PasswordCheck(true, Hash(password)),
+            PasswordVerificationResult.Failed => new PasswordCheck(false, user.PasswordHash),
+            PasswordVerificationResult.SuccessRehashNeeded => new PasswordCheck(true, Hash(password)),
             _ => new PasswordCheck(true, user.PasswordHash)
         };
     }
 
     public bool Matches(string passwordHash, string password) =>
-        VerifyEitherForm(null!, passwordHash, password).Result != PasswordVerificationResult.Failed;
+        _hasher.VerifyHashedPassword(null!, passwordHash, password) != PasswordVerificationResult.Failed;
 
-    public void VerifyDummy(string password)
-    {
-        ArgumentNullException.ThrowIfNull(password);
-
-        _hasher.VerifyHashedPassword(null!, _dummyHash, password);
-        if (Nfkc(password) is { } compatible)
-        {
-            _hasher.VerifyHashedPassword(null!, _dummyHash, compatible);
-        }
-    }
-
-    private (PasswordVerificationResult Result, MatchedForm Form) VerifyEitherForm(
-        User user, string passwordHash, string password)
-    {
-        var result = _hasher.VerifyHashedPassword(user, passwordHash, password);
-        if (result != PasswordVerificationResult.Failed || Nfkc(password) is not { } compatible)
-        {
-            return (result, MatchedForm.Nfc);
-        }
-
-        return (_hasher.VerifyHashedPassword(user, passwordHash, compatible), MatchedForm.Nfkc);
-    }
-
-    private static string? Nfkc(string password)
-    {
-        var compatible = password.Normalize(NormalizationForm.FormKC);
-        return compatible == password ? null : compatible;
-    }
-
-    private enum MatchedForm
-    {
-        Nfc,
-        Nfkc
-    }
+    public void VerifyDummy(string password) => _hasher.VerifyHashedPassword(null!, _dummyHash, password);
 }
 
 public readonly record struct PasswordCheck(bool Matched, string HashToStore);

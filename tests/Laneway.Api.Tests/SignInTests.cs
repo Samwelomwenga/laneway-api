@@ -202,23 +202,6 @@ public class SignInTests : ApiTests
     }
 
     [Fact]
-    public async Task A_password_hashed_under_nfkc_signs_in_and_moves_to_an_nfc_hash()
-    {
-        await SetPasswordHashAsync(ActorId, new Passwords().Hash("five plum tractors"));
-
-        using var response = await SignInAsync(ActorUser.User.Email, "ﬁve plum tractors");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var stored = await FromDatabaseAsync(database =>
-            database.Users.Where(user => user.Id == ActorId).Select(user => user.PasswordHash).SingleAsync());
-        var hasher = new PasswordHasher<User>();
-        Assert.NotEqual(
-            PasswordVerificationResult.Failed, hasher.VerifyHashedPassword(null!, stored, "ﬁve plum tractors"));
-        Assert.Equal(
-            PasswordVerificationResult.Failed, hasher.VerifyHashedPassword(null!, stored, "five plum tractors"));
-    }
-
-    [Fact]
     public async Task Sign_in_skips_the_minimum_length()
     {
         await SetPasswordHashAsync(ActorId, new Passwords().Hash("short"));
