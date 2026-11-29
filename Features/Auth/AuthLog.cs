@@ -28,7 +28,7 @@ public static partial class AuthLog
 
     [LoggerMessage(EventId = 4, EventName = "SignInFailed", Level = LogLevel.Warning,
         Message = "Sign-in failed: accountFound {accountFound}, blocked {blocked}")]
-    private static partial void SignInFailedWithoutAccount(ILogger logger, bool accountFound, bool blocked);
+    private static partial void SignInFailedWithoutUser(ILogger logger, bool accountFound, bool blocked);
 
     [LoggerMessage(EventId = 5, EventName = "BreachedCheckUnavailable", Level = LogLevel.Warning,
         Message = "Breached password check unavailable, password accepted")]
@@ -134,7 +134,7 @@ public static partial class AuthLog
         }
         else
         {
-            SignInFailedWithoutAccount(logger, false, blocked);
+            SignInFailedWithoutUser(logger, false, blocked);
         }
     }
 
@@ -216,7 +216,7 @@ public static class AccessTokenRejection
 
 public static class MessageSkip
 {
-    public const string UnknownAccount = "unknownAccount";
+    public const string UnknownUser = "unknownAccount";
     public const string Verified = "verified";
     public const string Unverified = "unverified";
     public const string Suppressed = "suppressed";

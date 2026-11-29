@@ -149,7 +149,7 @@ public sealed class AuthService(
         var userId = await database.Users.Where(u => u.Email == email).Select(u => (Guid?)u.Id).SingleOrDefaultAsync();
         if (userId is not { } id || !await database.TryLockUserAsync(id))
         {
-            return Verification.Skip(null, MessageSkip.UnknownAccount);
+            return Verification.Skip(null, MessageSkip.UnknownUser);
         }
 
         if (await database.Users.Where(u => u.Id == id).Select(u => u.Verified).SingleAsync())
@@ -195,7 +195,7 @@ public sealed class AuthService(
         var userId = await database.Users.Where(u => u.Email == email).Select(u => (Guid?)u.Id).SingleOrDefaultAsync();
         if (userId is not { } id || !await database.TryLockUserAsync(id))
         {
-            return (null, MessageSkip.UnknownAccount);
+            return (null, MessageSkip.UnknownUser);
         }
 
         var user = await database.Users.AsNoTracking().SingleAsync(u => u.Id == id);
@@ -418,7 +418,7 @@ public sealed class AuthService(
         if (user is null)
         {
             passwords.VerifyDummy(write.Password);
-            return Rejected(userId: null, SignInResult.UnknownAccount);
+            return Rejected(userId: null, SignInResult.UnknownUser);
         }
 
         var now = time.GetUtcNow().UtcDateTime;
