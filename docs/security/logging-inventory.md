@@ -161,7 +161,7 @@ Auth events log under the `Laneway.Auth` category. Each has a fixed event id. Ev
 - `suppressed`: the address hard-bounced, marked mail as spam, or was blocked. Sign-up still creates or takes over the user.
 - `addressCapped`: the user already got 5 token emails in the last 24 hours. For change email, the new address already got 5 confirm emails in the last 24 hours, from any account. The request changed nothing. It logs at Warning, since that many to one address looks like mail-bombing.
 
-`CsrfRejected` is a request that failed a CSRF check. That covers sign-up, verification, sign-in, and refresh, plus any POST, PUT, or DELETE that carries an auth cookie and no `Authorization` header. `check` names the first one that failed: `header` when `X-Laneway-Csrf: 1` is missing, `origin` when `Origin` isn't in `Cors:AllowedOrigins`, or `fetch-site` when `Sec-Fetch-Site` is `cross-site`. The 403 body is the same for all three.
+`CsrfRejected` is a request that failed a CSRF check. That covers sign-up, verification, sign-in, and refresh, plus any POST, PUT, or DELETE that carries an auth cookie and no `Authorization` header. `check` names the first one that failed: `header` when `X-Laneway-Csrf: 1` is missing, `origin` when `Origin` is neither the request's own origin nor in `Cors:AllowedOrigins`, or `fetch-site` when `Sec-Fetch-Site` is `cross-site`. The 403 body is the same for all three.
 
 An unverified user who sends the right password gets a 403 and logs `SignInFailed` with `blocked: false`. The counter tags that attempt `unverified`.
 
