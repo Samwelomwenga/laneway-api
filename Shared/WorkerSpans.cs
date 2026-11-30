@@ -41,7 +41,7 @@ public static class WorkerSpans
 
 internal static class ParentlessClientDrop
 {
-    public static Sampler Sampler { get; } = new ParentBasedSampler(new ClientRootDrop());
+    public static Sampler Create() => new ParentBasedSampler(new ClientRootDrop());
 
     private sealed class ClientRootDrop : Sampler
     {
