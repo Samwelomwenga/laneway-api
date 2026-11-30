@@ -97,11 +97,11 @@ public class RefreshTests : ApiTests
     }
 
     [Fact]
-    public async Task A_missing_cookie_gets_401_and_nothing_to_clear()
+    public async Task A_missing_cookie_gets_401_missingRefreshCookie_and_nothing_to_clear()
     {
         using var response = await RefreshAsync(cookie: null);
 
-        await AssertNotAuthenticatedAsync(response);
+        await AssertSignInAgainAsync(response, ErrorCodes.MissingRefreshCookie);
         AuthCookieAssert.Untouched(response);
         var logged = Assert.Single(Logs(), log => log.Id.Name == "RefreshRejected");
         Assert.Equal("missingCookie", logged.GetStructuredStateValue("reason"));
@@ -350,11 +350,14 @@ public class RefreshTests : ApiTests
             || (log.StructuredState ?? []).Any(pair => pair.Value?.Contains(secret, StringComparison.OrdinalIgnoreCase) == true)));
     }
 
-    private static async Task AssertNotAuthenticatedAsync(HttpResponseMessage response)
+    private static Task AssertNotAuthenticatedAsync(HttpResponseMessage response) =>
+        AssertSignInAgainAsync(response, ErrorCodes.NotAuthenticated);
+
+    private static async Task AssertSignInAgainAsync(HttpResponseMessage response, string code)
     {
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         var envelope = await response.ReadEnvelope<object>();
         Assert.Equal("Sign in again.", envelope.Message);
-        Assert.Equal(ErrorCodes.NotAuthenticated, Assert.Single(envelope.Errors!).Code);
+        Assert.Equal(code, Assert.Single(envelope.Errors!).Code);
     }
 }
