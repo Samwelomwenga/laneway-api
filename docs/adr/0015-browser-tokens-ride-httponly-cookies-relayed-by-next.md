@@ -1,5 +1,7 @@
 # Browser tokens ride HttpOnly cookies relayed by Next
 
+Superseded by ADR 0016.
+
 laneway-ui is a Next app on the same VM and hostname as the API. The Cloudflare Tunnel sends `^/api/v[0-9]+/` to the API and everything else to Next. JavaScript in the browser never sees a token. The API sets the access token and the refresh token as `HttpOnly` cookies itself, and Next never reads or changes their values. When a Next server function calls the API, Next copies the API's `Set-Cookie` onto its own response with `cookies().set`. An XSS bug in the UI can then act as the user while the page is open, but it can't carry a token away.
 
 ## The cookies
