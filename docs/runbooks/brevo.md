@@ -81,7 +81,7 @@ Only a real deployment needs these steps. In the existing Brevo account:
 4. Create an API key named `laneway-api-prd`. In the Doppler dashboard, project `laneway-api`, config `prd`, store it as `BREVO__APIKEY`, with `BREVO__SENDEREMAIL` beside it. Never put either in `ci`, which syncs every secret to GitHub.
 5. Add a fresh `BREVO__WEBHOOKSIGNINGKEY` to `laneway-api` `prd` with `openssl rand -base64 32`. Never copy dev's.
 6. Once the first deploy answers, add a transactional webhook pointing at `https://laneway-api.samwelomwenga.com/api/v1/webhooks/brevo`. Tick hard bounce, spam, blocked, and unsubscribed. Nothing else. Set its bearer to a token minted from the `prd` config.
-7. `appsettings.Production.json` sets `WebApp:BaseUrl` and `Cors:AllowedOrigins` to `https://laneway-app.samwelomwenga.com`. Change both there if the web app moves.
+7. `appsettings.Production.json` sets `WebApp:BaseUrl` to `https://laneway.samwelomwenga.com`, the hostname the UI and the API share, and leaves `Cors:AllowedOrigins` empty. Email links point there. If the UI moves to its own hostname, change `WebApp:BaseUrl` and add that origin to `Cors:AllowedOrigins`, as ADR 0016 describes.
 8. Check the plan's sending limit. 300 a day won't cover Production for long.
 9. Keep the Data Protection key ring in Postgres, where `MessageSetup` puts it. The unsubscribe link in an invite email is the address, protected with those keys. Keys kept anywhere a container recreate wipes would turn every unsubscribe link already sent into a 400 `invalidToken`.
 

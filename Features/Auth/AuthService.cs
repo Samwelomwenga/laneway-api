@@ -1002,7 +1002,8 @@ public sealed class AuthService(
     {
         _log.RefreshRejected(reason, sessionId);
         meter.Refreshed(RefreshResult.Rejected);
-        return new AuthReply<SignedInDto>(NotAuthenticated.Response<SignedInDto>(), cookie);
+        var code = reason == RefreshRejection.MissingCookie ? ErrorCodes.MissingRefreshCookie : ErrorCodes.NotAuthenticated;
+        return new AuthReply<SignedInDto>(NotAuthenticated.Response<SignedInDto>(code), cookie);
     }
 
     private (string Value, RefreshToken Row) AddRefreshToken(Session session, DateTime now)

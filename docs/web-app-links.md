@@ -19,7 +19,7 @@ Every link Laneway puts in an email points at a page in the web app. This file l
 - The token goes in the fragment, as `/verify-email#token=…`. A fragment never reaches a server, so the token stays out of access logs and proxies.
 - The page reads the token, then clears the fragment with `history.replaceState` before doing anything else.
 - The page calls the API only after the user clicks a button. Mail scanners open links to check them, and a call on page load would spend the token.
-- The page sets `Referrer-Policy: no-referrer`.
+- The page sets `Referrer-Policy: same-origin`. That sends no Referer to other origins, and the token rides in the fragment, which never enters one. `same-origin` keeps a real `Origin` on the page's writes, which `CsrfCheck` reads.
 - The verify call answers like sign-in. It sets the access and refresh cookies, so the page signs the user in. A 400 `invalidToken` means the link was used, replaced by a newer one, or more than 24 hours old.
 - The reset call answers 204 and signs nobody in, so the page sends the user to sign in with the new password. A 400 `invalidToken` means the link was used, replaced by a newer one, voided by an email change or an undo, or more than 1 hour old. Any other 400 is the password policy refusing `newPassword`. The link still works, so the page lets the user pick another.
 - The confirm call answers 204 and signs nobody in. Sessions that were signed in stay signed in, so the page tells the user to use the new address next time. A 400 `invalidToken` means the link was used, replaced by a newer request, cancelled by a password reset or an undo, or more than 24 hours old. A 409 `duplicate` means another user proved that address after the request, and nothing changed.
