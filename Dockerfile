@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3db8bf01cdc5981f6ee35fbdf3ff4fb AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS build
 ENV HUSKY=0
 WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props global.json Laneway.Api.csproj ./
@@ -12,7 +12,7 @@ RUN dotnet tool restore \
     && CONNECTIONSTRINGS__DEFAULTCONNECTION='Host=localhost;Database=laneway' \
        dotnet ef migrations bundle --project Laneway.Api.csproj --configuration Release --output /app/efbundle
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:cae5b962bfb786606def03d250c6a645cc98839095c89e806e4bd8978a68115b
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:c8dd08a50d8ffd19bd8da72edee05a7ac15b486a5b1869cf46fdb370bf1fbc76
 WORKDIR /app
 COPY --from=build /app/publish .
 COPY --from=migrations /app/efbundle /app/efbundle
