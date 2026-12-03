@@ -259,7 +259,7 @@ Authorization: Bearer {{accessToken}}
 GET {{Laneway_Api_HostAddress}}/api/v1/lists/{{listId}}/cards?dueDate=2026-10-01
 Authorization: Bearer {{accessToken}}
 
-### Read the board view. labels holds both labels by name, and lists holds both lists in position order, each with its open cards. Cards carry hasDescription in place of description.
+### Read the board view. labels holds both labels by name, and lists holds both lists in position order, each with its open cards. Cards carry hasDescription in place of description. viewer gives the caller's role, whether they are a member, and the commenting and addingMembers settings.
 GET {{Laneway_Api_HostAddress}}/api/v1/boards/{{boardId}}
 Authorization: Bearer {{accessToken}}
 

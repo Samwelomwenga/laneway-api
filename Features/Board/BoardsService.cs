@@ -120,7 +120,8 @@ public class BoardService : IBoardService
             labels.ConvertAll(LabelView.Of),
             lists.ConvertAll(list => new BoardListDto(
                 ListView.Of(list),
-                cardsByList[list.Id].ToList())));
+                cardsByList[list.Id].ToList())),
+            BoardViewerDto.Of(access.Standing));
         return ApiResponse<BoardViewDto>.SuccessResponse(boardView, "Board retrieved successfully", 200);
     }
 
