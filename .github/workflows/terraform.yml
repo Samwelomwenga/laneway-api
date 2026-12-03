@@ -17,6 +17,11 @@ on:
         required: false
         type: string
         default: ''
+      wake-url:
+        description: Grafana URL to wake before each plan, for roots whose provider calls a stack that sleeps when idle, such as alerting
+        required: false
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -87,6 +92,11 @@ jobs:
         env:
           AUDIENCE: ${{ inputs.id-token-audience }}
         run: bash scripts/github-id-token.sh "$AUDIENCE" "$RUNNER_TEMP/id-token"
+      - name: Wake the Grafana stack
+        if: inputs.wake-url != ''
+        env:
+          WAKE_URL: ${{ inputs.wake-url }}
+        run: bash scripts/wake-grafana.sh "$WAKE_URL"
       - name: Plan
         id: plan
         env:
@@ -124,6 +134,11 @@ jobs:
         env:
           AUDIENCE: ${{ inputs.id-token-audience }}
         run: bash scripts/github-id-token.sh "$AUDIENCE" "$RUNNER_TEMP/id-token"
+      - name: Wake the Grafana stack
+        if: inputs.wake-url != ''
+        env:
+          WAKE_URL: ${{ inputs.wake-url }}
+        run: bash scripts/wake-grafana.sh "$WAKE_URL"
       - name: Plan again
         id: plan
         env:
