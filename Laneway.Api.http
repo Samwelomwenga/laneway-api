@@ -147,6 +147,10 @@ Content-Type: application/json
 GET {{Laneway_Api_HostAddress}}/api/v1/workspaces?visibility=Private
 Authorization: Bearer {{accessToken}}
 
+### List workspaces newest first. The default "createdAt" lists them oldest first.
+GET {{Laneway_Api_HostAddress}}/api/v1/workspaces?sort=-createdAt
+Authorization: Bearer {{accessToken}}
+
 ### Create a board with "Workspace" visibility. The response has no title or ownerId.
 POST {{Laneway_Api_HostAddress}}/api/v1/workspaces/{{workspaceId}}/boards
 Authorization: Bearer {{accessToken}}

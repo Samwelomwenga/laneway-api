@@ -45,12 +45,19 @@ public record WorkSpaceSearchDto
     int PageNumber,
     int PageSize,
     string? SearchTerm,
-    WorkspaceVisibility? Visibility
+    WorkspaceVisibility? Visibility,
+    string? Sort = null
 ) : ISearchQuery<WorkSpaceSearchDto>
 {
+    private const string OldestFirstSort = "createdAt";
+    private const string NewestFirstSort = "-createdAt";
+
+    public bool IsNewestFirst() => Sort == NewestFirstSort;
+
     public static WorkSpaceSearchDto Read(QueryReader query) => new(
         query.PageNumber(),
         query.PageSize(),
         query.Text("searchTerm"),
-        query.EnumName<WorkspaceVisibility>("visibility"));
+        query.EnumName<WorkspaceVisibility>("visibility"),
+        query.OneOf("sort", OldestFirstSort, NewestFirstSort));
 }
