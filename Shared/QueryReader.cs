@@ -91,6 +91,23 @@ public sealed class QueryReader
         return Enum.Parse<TEnum>(match);
     }
 
+    public string? OneOf(string key, params string[] allowed)
+    {
+        ArgumentNullException.ThrowIfNull(allowed);
+        if (Value(key) is not { } value)
+        {
+            return null;
+        }
+
+        var match = allowed.FirstOrDefault(name => string.Equals(name, value, StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+        {
+            Add(key, ErrorCodes.UnknownValue, $"'{key}' must be one of: {string.Join(", ", allowed)}.");
+        }
+
+        return match;
+    }
+
     public List<TEnum> EnumNames<TEnum>(string key) where TEnum : struct, Enum
     {
         if (Value(key) is not { } value)
