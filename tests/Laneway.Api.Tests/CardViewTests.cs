@@ -12,12 +12,13 @@ public class CardViewTests : ApiTests
     }
 
     [Fact]
-    public async Task The_card_view_holds_its_open_checklists_in_position_order_with_their_check_items()
+    public async Task The_card_view_holds_open_and_archived_checklists_in_position_order_with_their_check_items()
     {
         var card = await NewCardAsync();
         var ship = await CreateChecklistAsync(card.Id, "Ship");
         var plan = await CreateChecklistAsync(card.Id, "Plan", position: "top");
         var old = await CreateChecklistAsync(card.Id, "Old");
+        var shelved = await CreateCheckItemAsync(old.Id, "Shelved");
         await SetChecklistArchivedAsync(old.Id, true);
         var draft = await CreateCheckItemAsync(plan.Id, "Draft");
         var outline = await CreateCheckItemAsync(plan.Id, "Outline", position: "top");
@@ -26,9 +27,12 @@ public class CardViewTests : ApiTests
 
         Assert.Equal(card.Id, view.Id);
         Assert.Equal("Write the brief", view.Title);
-        Assert.Equal([plan.Id, ship.Id], view.Checklists.Select(c => c.Id));
+        Assert.Equal([plan.Id, ship.Id, old.Id], view.Checklists.Select(c => c.Id));
+        Assert.Equal([false, false, true], view.Checklists.Select(c => c.IsArchived));
         Assert.Equal([outline.Id, draft.Id], view.Checklists[0].CheckItems.Select(i => i.Id));
         Assert.Empty(view.Checklists[1].CheckItems);
+        Assert.Equal(shelved.Id, Assert.Single(view.Checklists[2].CheckItems).Id);
+        Assert.Equal(2, view.CheckItemCount);
     }
 
     [Fact]
@@ -104,5 +108,6 @@ public class CardViewTests : ApiTests
 public sealed record CardViewReply(
     Guid Id,
     string Title,
+    int CheckItemCount,
     List<ChecklistDto> Checklists,
     List<AttachmentDto> Attachments);

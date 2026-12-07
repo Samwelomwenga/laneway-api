@@ -312,7 +312,7 @@ public class CardService : ICardService
         await _context.Entry(card).Collection(c => c.Labels).LoadAsync();
 
         var checklists = await ArchiveView.Checklists(
-                _context.Checklists.Where(c => c.CardId == id), ArchiveFilter.Exclude)
+                _context.Checklists.Where(c => c.CardId == id), ArchiveFilter.Include)
             .InSortOrder()
             .Include(c => c.CheckItems)
             .ToListAsync();
