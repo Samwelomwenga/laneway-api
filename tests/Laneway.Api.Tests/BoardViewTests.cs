@@ -114,79 +114,14 @@ public class BoardViewTests : ApiTests
     }
 
     [Fact]
-    public async Task The_board_view_tells_the_creator_they_are_an_admin_member()
+    public async Task The_board_view_sends_no_viewer()
     {
         var board = await NewBoardAsync();
-
-        var view = await ReadBoardViewAsync(board.Id);
-
-        Assert.Equal(new ViewerReply(Role.Admin, true, BoardCommenting.Members, BoardAddingMembers.Admins), view.Viewer);
-    }
-
-    [Fact]
-    public async Task The_board_view_gives_a_board_member_their_board_role()
-    {
-        var board = await NewBoardAsync();
-        var observer = await AddBoardMemberAsync(board.Id, BoardRole.Observer);
-
-        var view = await ReadBoardViewAsync(board.Id, observer);
-
-        Assert.Equal(Role.Observer, view.Viewer.Role);
-        Assert.True(view.Viewer.IsMember);
-    }
-
-    [Fact]
-    public async Task A_workspace_admin_off_the_board_reads_as_admin_but_not_a_member()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var board = await CreateBoardAsync(workspace.Id, "Roadmap", BoardVisibility.Workspace);
-        var admin = await AddWorkspaceMemberAsync(workspace.Id, WorkspaceRole.Admin);
-
-        var view = await ReadBoardViewAsync(board.Id, admin);
-
-        Assert.Equal(Role.Admin, view.Viewer.Role);
-        Assert.False(view.Viewer.IsMember);
-    }
-
-    [Fact]
-    public async Task A_workspace_member_off_the_board_has_no_role_on_it()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var board = await CreateBoardAsync(workspace.Id, "Roadmap", BoardVisibility.Workspace);
-        var member = await AddWorkspaceMemberAsync(workspace.Id, WorkspaceRole.Normal);
-
-        var view = await ReadBoardViewAsync(board.Id, member);
-
-        Assert.Equal(Role.None, view.Viewer.Role);
-        Assert.False(view.Viewer.IsMember);
-    }
-
-    [Fact]
-    public async Task A_stranger_on_a_public_board_has_no_role_on_it()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var board = await CreateBoardAsync(workspace.Id, "Roadmap", BoardVisibility.Public);
-        var stranger = await CreateUserAsync();
-
-        var view = await ReadBoardViewAsync(board.Id, stranger);
-
-        Assert.Equal(new ViewerReply(Role.None, false, BoardCommenting.Members, BoardAddingMembers.Admins), view.Viewer);
-    }
-
-    [Fact]
-    public async Task The_viewer_carries_the_board_settings_spelled_as_names()
-    {
-        var board = await NewBoardAsync();
-        await PutBoardSettingsAsync(board.Id, BoardCommenting.Disabled, BoardAddingMembers.Members);
 
         using var response = await GetAsync($"/api/v1/boards/{board.Id}");
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var viewer = json.RootElement.GetProperty("data").GetProperty("viewer");
 
-        Assert.Equal("Admin", viewer.GetProperty("role").GetString());
-        Assert.True(viewer.GetProperty("isMember").GetBoolean());
-        Assert.Equal("Disabled", viewer.GetProperty("commenting").GetString());
-        Assert.Equal("Members", viewer.GetProperty("addingMembers").GetString());
+        Assert.False(json.RootElement.GetProperty("data").Has("viewer"));
     }
 
     private async Task<BoardDto> NewBoardAsync()
@@ -207,14 +142,7 @@ public sealed record BoardViewReply(
     Guid Id,
     string Name,
     List<LabelDto> Labels,
-    List<BoardListReply> Lists,
-    ViewerReply Viewer);
-
-public sealed record ViewerReply(
-    Role Role,
-    bool IsMember,
-    BoardCommenting Commenting,
-    BoardAddingMembers AddingMembers);
+    List<BoardListReply> Lists);
 
 public sealed record BoardListReply(
     Guid Id,

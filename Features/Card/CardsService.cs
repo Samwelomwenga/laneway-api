@@ -9,6 +9,7 @@ public interface ICardService
     Task<ApiResponse<CardDto>> MoveAsync(Guid id, MoveCardWrite write);
     Task<ApiResponse<CardViewDto>> GetByIdAsync(Guid id);
     Task<ApiResponse<List<CardDto>>> GetAllAsync(Guid listId, CardSearchDto searchDto);
+    Task<ApiResponse<List<CardDto>>> GetArchivedOnBoardAsync(Guid boardId, BoardCardSearchDto searchDto);
     Task<ApiResponse<bool>> AddLabelAsync(Guid cardId, Guid labelId);
     Task<ApiResponse<bool>> RemoveLabelAsync(Guid cardId, Guid labelId);
     Task<ApiResponse<bool>> SetCoverAsync(Guid id, CoverDto coverDto);
@@ -383,6 +384,39 @@ public class CardService : ICardService
             message: "Cards retrieved successfully"
         );
     }
+    public async Task<ApiResponse<List<CardDto>>> GetArchivedOnBoardAsync(Guid boardId, BoardCardSearchDto searchDto)
+    {
+        ArgumentNullException.ThrowIfNull(searchDto);
+
+        var access = await _readable.BoardAsync(boardId, _actor.Id);
+        if (_readable.ReadDenies(access, AccessTarget.Board, boardId, _actor.Id, out ApiResponse<List<CardDto>>? denied))
+        {
+            return denied;
+        }
+
+        var query = _readable.Cards(_actor.Id).Where(c => c.ArchivedAt != null
+            && _context.Lists.Any(list => list.Id == c.ListId && list.BoardId == boardId && list.ArchivedAt == null));
+
+        if (searchDto.SearchTerm is { } term)
+        {
+            query = query.Where(c => c.Title.ToLower().Contains(term.ToLower()) ||
+                                     c.Description.ToLower().Contains(term.ToLower()));
+        }
+
+        var (cards, totalCount) = await PagedQuery.ReadAsync(
+            query.OrderByDescending(c => c.ArchivedAt).ThenByDescending(c => c.Id).Include(c => c.Labels),
+            pageNumber: searchDto.PageNumber,
+            pageSize: searchDto.PageSize);
+
+        return PagedResponse<CardDto>.SuccessResponse(
+            await _reads.OfAsync(cards),
+            totalCount,
+            pageSize: searchDto.PageSize,
+            pageNumber: searchDto.PageNumber,
+            message: "Cards retrieved successfully"
+        );
+    }
+
     public Task<ApiResponse<bool>> AddLabelAsync(Guid cardId, Guid labelId) =>
         ChangeLabelAsync(cardId, labelId, add: true);
 
@@ -564,7 +598,7 @@ public class CardService : ICardService
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        if (card.IsArchived && !archived.Value
+        if (card.ArchivedAt != null && !archived.Value
             && await _context.BoardOfListAsync(card.ListId) is { } boardId
             && await _caps.ExceededAsync(boardId, new BoardGrowth(Cards: 1)) is { } full)
         {
@@ -595,7 +629,7 @@ public class CardService : ICardService
 
         var card = access.Target;
 
-        if (!card.IsArchived)
+        if (card.ArchivedAt == null)
         {
             return ArchiveErrors.NotArchived<bool>(TreeItem.Card);
         }

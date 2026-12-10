@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Laneway.Api;
@@ -135,3 +136,15 @@ public record UpdateBoardMemberDto
 (
     BoardRole? Role
 );
+
+public sealed record AbilityRuleDto(
+    IReadOnlyList<string> Action,
+    IReadOnlyList<string> Subject,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyDictionary<string, object>? Conditions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    bool? Inverted = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Reason = null);
+
+public sealed record AbilitiesDto(Role Role, IReadOnlyList<AbilityRuleDto> Rules);

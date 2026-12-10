@@ -21,6 +21,8 @@ public class CopyJob
     public Guid Id { get; set; }
     public required CopyJobKind Kind { get; set; }
     public required Guid SourceId { get; set; }
+    public required Guid BoardId { get; set; }
+    public required Guid DestinationId { get; set; }
     public required JsonDocument Request { get; set; }
     public CopyJobStatus Status { get; set; }
     public int Attempts { get; set; }

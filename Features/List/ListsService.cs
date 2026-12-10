@@ -170,7 +170,7 @@ public class ListService : IListService
                 .Include(card => card.Labels)
                 .ToListAsync();
             var growth = new BoardGrowth(
-                Cards: cards.Count(card => !card.IsArchived),
+                Cards: cards.Count(card => card.ArchivedAt == null),
                 Lists: 1,
                 Labels: await _labelMatching.CountCreatedAsync(
                     cards.SelectMany(card => card.Labels).DistinctBy(label => label.Id), boardId));
@@ -235,10 +235,10 @@ public class ListService : IListService
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        if (list.IsArchived && !archived.Value)
+        if (list.ArchivedAt != null && !archived.Value)
         {
             var growth = new BoardGrowth(
-                Cards: await _context.Cards.CountAsync(card => card.ListId == id && !card.IsArchived),
+                Cards: await _context.Cards.CountAsync(card => card.ListId == id && card.ArchivedAt == null),
                 Lists: 1);
             if (await _caps.ExceededAsync(list.BoardId, growth) is { } full)
             {
@@ -269,7 +269,7 @@ public class ListService : IListService
 
         var list = access.Target;
 
-        if (!list.IsArchived)
+        if (list.ArchivedAt == null)
         {
             return ArchiveErrors.NotArchived<bool>(TreeItem.List);
         }

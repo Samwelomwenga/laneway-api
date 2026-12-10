@@ -31,7 +31,7 @@ public sealed class BoardSnapshots
 
         var lists = await _context.Lists
             .AsNoTracking()
-            .Where(list => list.BoardId == boardId && !list.IsArchived)
+            .Where(list => list.BoardId == boardId && list.ArchivedAt == null)
             .InSortOrder()
             .ToListAsync();
         var labels = await _context.Labels
@@ -54,7 +54,7 @@ public sealed class BoardSnapshots
         var listIds = lists.ConvertAll(list => list.Id);
         var cards = await _context.Cards
             .AsNoTracking()
-            .Where(card => listIds.Contains(card.ListId) && !card.IsArchived)
+            .Where(card => listIds.Contains(card.ListId) && card.ArchivedAt == null)
             .Include(card => card.Labels)
             .InSortOrder()
             .ToListAsync();

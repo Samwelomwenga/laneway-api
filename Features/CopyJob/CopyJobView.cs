@@ -14,6 +14,8 @@ public static class CopyJobView
             job.Id,
             job.Kind,
             job.SourceId,
+            job.BoardId,
+            job.DestinationId,
             job.Status,
             job.ResultId,
             ErrorsOf(job),

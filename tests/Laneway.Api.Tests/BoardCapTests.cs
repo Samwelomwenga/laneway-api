@@ -443,6 +443,8 @@ public class BoardCapTests : ApiTests
                 Id = id,
                 Kind = kind,
                 SourceId = sourceId,
+                BoardId = Guid.NewGuid(),
+                DestinationId = Guid.NewGuid(),
                 Request = JsonSerializer.SerializeToDocument(request),
                 Status = CopyJobStatus.Queued,
                 CreatedAt = DateTime.UtcNow,

@@ -11,6 +11,6 @@ public class Card : PlacedEntity, IArchivable
     public Guid? CoverAttachmentId { get; set; }
     public DateTime? StartDate { get; set; }
     public int? DueReminderMinutes { get; set; }
-    public bool IsArchived { get; set; }
+    public DateTime? ArchivedAt { get; set; }
     public List<Label> Labels { get; set; } = new List<Label>();
 }

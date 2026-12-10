@@ -7,14 +7,22 @@ public enum BoardAction
     Administer,
     AddMember,
     GrantAdmin,
-    SelfJoin
+    SelfJoin,
+    ManageInvites,
+    Leave,
+    EditComment,
+    DeleteComment
 }
 
 public enum WorkspaceAction
 {
     CreateBoard,
     ListMembers,
-    Administer
+    Administer,
+    ManageInvites,
+    Leave,
+    MoveBoardIn,
+    ReadActivity
 }
 
 public sealed record Refusal(string Code, string Message);
@@ -53,12 +61,31 @@ public static class BoardRules
         {
             BoardAction.Edit => AtLeast(standing, Role.Normal),
             BoardAction.Administer or BoardAction.GrantAdmin => AtLeast(standing, Role.Admin),
-            BoardAction.AddMember => AtLeast(
+            BoardAction.AddMember or BoardAction.ManageInvites => AtLeast(
                 standing, standing.AddingMembers == BoardAddingMembers.Members ? Role.Normal : Role.Admin),
             BoardAction.Comment => Commenting(standing),
             BoardAction.SelfJoin => SelfJoining(standing),
+            BoardAction.Leave => null,
+            BoardAction.EditComment or BoardAction.DeleteComment => CommentRefusal(standing, action, authored: true),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
         };
+    }
+
+    public static Refusal? CommentRefusal(BoardStanding standing, BoardAction action, bool authored)
+    {
+        ArgumentNullException.ThrowIfNull(standing);
+
+        if (action is not (BoardAction.EditComment or BoardAction.DeleteComment))
+        {
+            throw new ArgumentOutOfRangeException(nameof(action), action, null);
+        }
+
+        if (action == BoardAction.DeleteComment && standing.Role == Role.Admin)
+        {
+            return null;
+        }
+
+        return Commenting(standing) ?? (authored ? null : Refusals.NotAuthor);
     }
 
     private static Refusal? AtLeast(BoardStanding standing, Role needed)
@@ -111,9 +138,13 @@ public static class WorkspaceRules
 
         return action switch
         {
-            WorkspaceAction.CreateBoard or WorkspaceAction.ListMembers =>
+            WorkspaceAction.CreateBoard
+                or WorkspaceAction.ListMembers
+                or WorkspaceAction.MoveBoardIn
+                or WorkspaceAction.ReadActivity =>
                 standing.IsMember ? null : Refusals.RequiresWorkspaceMember,
-            WorkspaceAction.Administer => standing.Role == Role.Admin
+            WorkspaceAction.Leave => null,
+            WorkspaceAction.Administer or WorkspaceAction.ManageInvites => standing.Role == Role.Admin
                 ? null
                 : Refusals.RequiresWorkspaceAdmin,
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)

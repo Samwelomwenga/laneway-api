@@ -34,7 +34,7 @@ public sealed class ListSnapshots
 
         var cards = await _context.Cards
             .AsNoTracking()
-            .Where(card => card.ListId == listId && !card.IsArchived)
+            .Where(card => card.ListId == listId && card.ArchivedAt == null)
             .Include(card => card.Labels)
             .InSortOrder()
             .ToListAsync();

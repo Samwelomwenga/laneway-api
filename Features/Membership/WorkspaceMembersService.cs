@@ -176,10 +176,8 @@ public class WorkspaceMembersService : IWorkspaceMembersService
     {
         var userId = _actor.Id;
         var access = await _readable.WorkspaceAsync(workspaceId, userId);
-        var leaving = memberId == userId;
-        if (leaving
-                ? _readable.ReadDenies(access, AccessTarget.Workspace, workspaceId, userId, out ApiResponse<bool>? denied)
-                : _readable.Denies(access, WorkspaceAction.Administer, workspaceId, userId, out denied))
+        var action = memberId == userId ? WorkspaceAction.Leave : WorkspaceAction.Administer;
+        if (_readable.Denies(access, action, workspaceId, userId, out ApiResponse<bool>? denied))
         {
             return denied;
         }
@@ -253,7 +251,7 @@ public class WorkspaceMembersService : IWorkspaceMembersService
     public async Task<ApiResponse<List<WorkspaceInviteDto>>> GetInvitesAsync(Guid workspaceId, MemberSearchDto searchDto)
     {
         var access = await _readable.WorkspaceAsync(workspaceId, _actor.Id);
-        if (_readable.Denies(access, WorkspaceAction.Administer, workspaceId, _actor.Id, out ApiResponse<List<WorkspaceInviteDto>>? denied))
+        if (_readable.Denies(access, WorkspaceAction.ManageInvites, workspaceId, _actor.Id, out ApiResponse<List<WorkspaceInviteDto>>? denied))
         {
             return denied;
         }
@@ -270,7 +268,7 @@ public class WorkspaceMembersService : IWorkspaceMembersService
     public async Task<ApiResponse<bool>> RevokeInviteAsync(Guid workspaceId, Guid inviteId)
     {
         var access = await _readable.WorkspaceAsync(workspaceId, _actor.Id);
-        if (_readable.Denies(access, WorkspaceAction.Administer, workspaceId, _actor.Id, out ApiResponse<bool>? denied))
+        if (_readable.Denies(access, WorkspaceAction.ManageInvites, workspaceId, _actor.Id, out ApiResponse<bool>? denied))
         {
             return denied;
         }

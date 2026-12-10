@@ -118,6 +118,10 @@ _Avoid_: Privacy, access level, permission level
 The rules a board admin sets for a board: who may comment on it, who may add members to it, whether workspace members may join it on their own, and its visibility.
 _Avoid_: Prefs, permissions, board permissions
 
+**Ability**:
+What the caller may do in one workspace or board, worked out from their role there and the board settings. The API sends a caller's abilities so a client can hide what the API would refuse.
+_Avoid_: Permissions, rights
+
 **Actor**:
 The user who makes a change. Every change has exactly one.
 _Avoid_: Creator, current user

@@ -99,6 +99,7 @@ builder.Services.AddScoped<CopyJobSweep>();
 builder.Services.AddScoped<ObjectCopies>();
 builder.Services.AddScoped<AttachmentCounts>();
 builder.Services.AddScoped<CommentCounts>();
+builder.Services.AddScoped<IAbilitiesService, AbilitiesService>();
 builder.Services.AddScoped<IActivityService, ActivityService>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 builder.Services.AddScoped<IBoardService, BoardService>();

@@ -118,7 +118,7 @@ public abstract class AccessMatrix : ApiTests
             Name = "Archived list",
             BoardId = boardId,
             Position = 2 * Placements.Gap,
-            IsArchived = true,
+            ArchivedAt = DateTime.UtcNow,
             CreatedBy = ActorId
         });
         var card = new Card
@@ -133,7 +133,7 @@ public abstract class AccessMatrix : ApiTests
             Title = "Archived card",
             ListId = content.ListId,
             Position = 2 * Placements.Gap,
-            IsArchived = true,
+            ArchivedAt = DateTime.UtcNow,
             CreatedBy = ActorId
         });
         database.Checklists.Add(new Checklist
@@ -150,7 +150,7 @@ public abstract class AccessMatrix : ApiTests
             Name = "Archived checklist",
             CardId = content.CardId,
             Position = 2 * Placements.Gap,
-            IsArchived = true,
+            ArchivedAt = DateTime.UtcNow,
             CreatedBy = ActorId
         });
         database.CheckItems.Add(new CheckItem
@@ -479,7 +479,7 @@ public abstract class AccessMatrix : ApiTests
                     board.Name,
                     board.Description,
                     board.Visibility,
-                    board.IsArchived,
+                    board.ArchivedAt,
                     board.Commenting,
                     board.AddingMembers,
                     board.SelfJoin,
@@ -499,7 +499,7 @@ public abstract class AccessMatrix : ApiTests
             Lists = await database.Lists.AsNoTracking()
                 .Where(list => database.Boards.Any(board => board.Id == list.BoardId && board.WorkspaceId == place.WorkspaceId))
                 .OrderBy(list => list.Id)
-                .Select(list => new { list.Id, list.Name, list.BoardId, list.Position, list.IsArchived, list.UpdatedAt })
+                .Select(list => new { list.Id, list.Name, list.BoardId, list.Position, list.ArchivedAt, list.UpdatedAt })
                 .ToListAsync(),
             Cards = await database.Cards.AsNoTracking()
                 .Where(card => database.Lists.Any(list => list.Id == card.ListId
@@ -511,7 +511,7 @@ public abstract class AccessMatrix : ApiTests
                     card.Title,
                     card.ListId,
                     card.Position,
-                    card.IsArchived,
+                    card.ArchivedAt,
                     card.CoverColor,
                     card.UpdatedAt,
                     Labels = card.Labels.OrderBy(label => label.Id).Select(label => label.Id).ToList()
@@ -525,7 +525,7 @@ public abstract class AccessMatrix : ApiTests
             Checklists = await database.Checklists.AsNoTracking()
                 .Where(checklist => checklist.CardId == place.Content.CardId)
                 .OrderBy(checklist => checklist.Id)
-                .Select(checklist => new { checklist.Id, checklist.Name, checklist.Position, checklist.IsArchived, checklist.UpdatedAt })
+                .Select(checklist => new { checklist.Id, checklist.Name, checklist.Position, checklist.ArchivedAt, checklist.UpdatedAt })
                 .ToListAsync(),
             CheckItems = await database.CheckItems.AsNoTracking()
                 .Where(checkItem => checkItem.ChecklistId == place.Content.ChecklistId)
@@ -585,7 +585,7 @@ public abstract class AccessMatrix : ApiTests
         Name = $"{visibility} board",
         WorkspaceId = workspaceId,
         Visibility = visibility,
-        IsArchived = archived,
+        ArchivedAt = archived ? DateTime.UtcNow : null,
         CreatedBy = ActorId
     };
 

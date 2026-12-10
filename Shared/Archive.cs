@@ -6,7 +6,7 @@ namespace Laneway.Api;
 
 public interface IArchivable
 {
-    bool IsArchived { get; set; }
+    DateTime? ArchivedAt { get; set; }
 }
 
 public enum ArchiveFilter
@@ -58,9 +58,9 @@ public static class ArchiveFlag
         ArgumentNullException.ThrowIfNull(archived);
 
         var value = archived.Value;
-        if (item.IsArchived != value)
+        if ((item.ArchivedAt != null) != value)
         {
-            item.IsArchived = value;
+            item.ArchivedAt = value ? DateTime.UtcNow : null;
             context.StampChange(item, actor);
             if (onChange is not null)
             {
@@ -76,16 +76,16 @@ public static class ArchiveFlag
 public static class ArchiveView
 {
     public static IQueryable<Board> Boards(IQueryable<Board> boards, ArchiveFilter filter) =>
-        Apply(boards, filter, board => !board.IsArchived);
+        Apply(boards, filter, board => board.ArchivedAt == null);
 
     public static IQueryable<List> Lists(IQueryable<List> lists, ArchiveFilter filter) =>
-        Apply(lists, filter, list => !list.IsArchived);
+        Apply(lists, filter, list => list.ArchivedAt == null);
 
     public static IQueryable<Card> Cards(IQueryable<Card> cards, ArchiveFilter filter) =>
-        Apply(cards, filter, card => !card.IsArchived);
+        Apply(cards, filter, card => card.ArchivedAt == null);
 
     public static IQueryable<Checklist> Checklists(IQueryable<Checklist> checklists, ArchiveFilter filter) =>
-        Apply(checklists, filter, checklist => !checklist.IsArchived);
+        Apply(checklists, filter, checklist => checklist.ArchivedAt == null);
 
     private static IQueryable<TEntity> Apply<TEntity>(
         IQueryable<TEntity> items, ArchiveFilter filter, Expression<Func<TEntity, bool>> visible)
@@ -93,7 +93,7 @@ public static class ArchiveView
         filter switch
         {
             ArchiveFilter.Exclude => items.Where(visible),
-            ArchiveFilter.Only => items.Where(item => item.IsArchived),
+            ArchiveFilter.Only => items.Where(item => item.ArchivedAt != null),
             _ => items
         };
 }
@@ -123,7 +123,7 @@ public sealed class ArchiveGuard
     {
         var checklist = await _context.Checklists
             .Where(c => c.Id == checklistId)
-            .Select(c => new { c.IsArchived, c.CardId })
+            .Select(c => new { c.ArchivedAt, c.CardId })
             .FirstOrDefaultAsync();
 
         if (checklist is null)
@@ -131,14 +131,14 @@ public sealed class ArchiveGuard
             return null;
         }
 
-        return checklist.IsArchived ? TreeItem.Checklist : await OnCardAsync(checklist.CardId);
+        return checklist.ArchivedAt != null ? TreeItem.Checklist : await OnCardAsync(checklist.CardId);
     }
 
     public async Task<TreeItem?> OnCardAsync(Guid cardId)
     {
         var card = await _context.Cards
             .Where(c => c.Id == cardId)
-            .Select(c => new { c.IsArchived, c.ListId })
+            .Select(c => new { c.ArchivedAt, c.ListId })
             .FirstOrDefaultAsync();
 
         if (card is null)
@@ -146,14 +146,14 @@ public sealed class ArchiveGuard
             return null;
         }
 
-        return card.IsArchived ? TreeItem.Card : await OnListAsync(card.ListId);
+        return card.ArchivedAt != null ? TreeItem.Card : await OnListAsync(card.ListId);
     }
 
     public async Task<TreeItem?> OnListAsync(Guid listId)
     {
         var list = await _context.Lists
             .Where(l => l.Id == listId)
-            .Select(l => new { l.IsArchived, l.BoardId })
+            .Select(l => new { l.ArchivedAt, l.BoardId })
             .FirstOrDefaultAsync();
 
         if (list is null)
@@ -161,11 +161,11 @@ public sealed class ArchiveGuard
             return null;
         }
 
-        return list.IsArchived ? TreeItem.List : await OnBoardAsync(list.BoardId);
+        return list.ArchivedAt != null ? TreeItem.List : await OnBoardAsync(list.BoardId);
     }
 
     public async Task<TreeItem?> OnBoardAsync(Guid boardId) =>
-        await _context.Boards.AnyAsync(b => b.Id == boardId && b.IsArchived) ? TreeItem.Board : null;
+        await _context.Boards.AnyAsync(b => b.Id == boardId && b.ArchivedAt != null) ? TreeItem.Board : null;
 }
 
 public static class ArchiveErrors
@@ -180,7 +180,10 @@ public static class ArchiveErrors
         new(field, ErrorCodes.Archived, Describe(archived, subject));
 
     public static ApiResponse<T> RestoreFirst<T>(TreeItem archived, TreeItem subject) =>
-        Blocked<T>(archived, null, $"{Describe(archived, subject)} Restore the {Word(archived)} first.");
+        Blocked<T>(archived, null, RestoreFirstMessage(archived, subject));
+
+    public static string RestoreFirstMessage(TreeItem archived, TreeItem subject) =>
+        $"{Describe(archived, subject)} Restore the {Word(archived)} first.";
 
     public static ApiResponse<T> NotArchived<T>(TreeItem subject) =>
         ApiResponse<T>.ErrorResponse($"This {Word(subject)} isn't archived", 409,

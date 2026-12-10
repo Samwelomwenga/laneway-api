@@ -120,8 +120,7 @@ public class BoardService : IBoardService
             labels.ConvertAll(LabelView.Of),
             lists.ConvertAll(list => new BoardListDto(
                 ListView.Of(list),
-                cardsByList[list.Id].ToList())),
-            BoardViewerDto.Of(access.Standing));
+                cardsByList[list.Id].ToList())));
         return ApiResponse<BoardViewDto>.SuccessResponse(boardView, "Board retrieved successfully", 200);
     }
 
@@ -243,7 +242,7 @@ public class BoardService : IBoardService
 
         var workspaceId = write.WorkspaceId;
         var target = await _readable.WorkspaceAsync(workspaceId, _actor.Id);
-        if (_readable.TargetDenies(target, WorkspaceAction.CreateBoard, "workspaceId", workspaceId, _actor.Id, out denied))
+        if (_readable.TargetDenies(target, WorkspaceAction.MoveBoardIn, "workspaceId", workspaceId, _actor.Id, out denied))
         {
             return denied;
         }
@@ -303,7 +302,7 @@ public class BoardService : IBoardService
         }
 
         var existingBoard = access.Target;
-        if (!existingBoard.IsArchived)
+        if (existingBoard.ArchivedAt == null)
         {
             return ArchiveErrors.NotArchived<bool>(TreeItem.Board);
         }
@@ -329,7 +328,8 @@ public class BoardService : IBoardService
             board.Description,
             board.WorkspaceId,
             board.Visibility,
-            board.IsArchived,
+            board.ArchivedAt != null,
+            board.ArchivedAt,
             board.CreatedAt,
             board.UpdatedAt,
             board.CreatedBy,

@@ -9,6 +9,7 @@ public record ChecklistDto
     string Name,
     double Position,
     bool IsArchived,
+    DateTime? ArchivedAt,
     List<CheckItemDto> CheckItems,
     DateTime CreatedAt,
     DateTime? UpdatedAt,

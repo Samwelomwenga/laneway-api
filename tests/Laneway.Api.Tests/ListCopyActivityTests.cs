@@ -146,6 +146,8 @@ public class ListCopyActivityTests : ApiTests
                 Id = id,
                 Kind = CopyJobKind.List,
                 SourceId = source.Id,
+                BoardId = Guid.NewGuid(),
+                DestinationId = Guid.NewGuid(),
                 Request = JsonSerializer.SerializeToDocument(new { boardId = to.Id }),
                 Status = CopyJobStatus.Queued,
                 CreatedAt = DateTime.UtcNow,
