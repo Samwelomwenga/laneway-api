@@ -54,7 +54,7 @@ public sealed class CardSnapshots
         var cardIds = cards.Select(card => card.Id).ToList();
         var checklists = await _context.Checklists
             .AsNoTracking()
-            .Where(checklist => cardIds.Contains(checklist.CardId) && !checklist.IsArchived)
+            .Where(checklist => cardIds.Contains(checklist.CardId) && checklist.ArchivedAt == null)
             .Include(checklist => checklist.CheckItems)
             .ToListAsync();
         var attachments = await _context.Attachments

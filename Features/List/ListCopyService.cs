@@ -106,14 +106,14 @@ public sealed class ListCopyService : IListCopyService
 
     private async Task<BoardGrowth> GrowthAsync(Guid id, Guid boardId, CopyKeep keep)
     {
-        var cards = await _context.Cards.CountAsync(card => card.ListId == id && !card.IsArchived);
+        var cards = await _context.Cards.CountAsync(card => card.ListId == id && card.ArchivedAt == null);
         if (!keep.Labels || await _context.BoardOfListAsync(id) == boardId)
         {
             return new BoardGrowth(Cards: cards, Lists: 1);
         }
 
         var labels = await _context.Labels
-            .Where(label => label.Cards.Any(card => card.ListId == id && !card.IsArchived))
+            .Where(label => label.Cards.Any(card => card.ListId == id && card.ArchivedAt == null))
             .ToListAsync();
 
         return new BoardGrowth(Cards: cards, Lists: 1, Labels: await _labelMatching.CountCreatedAsync(labels, boardId));
@@ -121,12 +121,12 @@ public sealed class ListCopyService : IListCopyService
 
     private async Task<List<ApiError>?> CountedOverCapAsync(Guid id, CopyKeep keep)
     {
-        var cards = await _context.Cards.CountAsync(card => card.ListId == id && !card.IsArchived);
+        var cards = await _context.Cards.CountAsync(card => card.ListId == id && card.ArchivedAt == null);
         var files = keep.Attachments
             ? await _context.Attachments.CountAsync(attachment =>
                 attachment.ObjectKey != null
                 && _context.Cards.Any(card =>
-                    card.Id == attachment.CardId && card.ListId == id && !card.IsArchived))
+                    card.Id == attachment.CardId && card.ListId == id && card.ArchivedAt == null))
             : 0;
 
         return CopyCaps.Exceeded(cards, files);

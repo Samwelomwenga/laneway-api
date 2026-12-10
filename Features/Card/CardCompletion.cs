@@ -75,7 +75,7 @@ public sealed class CardCompletion
         ArgumentNullException.ThrowIfNull(cardIds);
 
         var tallies = await _context.Checklists
-            .Where(checklist => cardIds.Contains(checklist.CardId) && !checklist.IsArchived)
+            .Where(checklist => cardIds.Contains(checklist.CardId) && checklist.ArchivedAt == null)
             .SelectMany(
                 checklist => checklist.CheckItems,
                 (checklist, checkItem) => new { checklist.CardId, checkItem.IsChecked })
@@ -96,10 +96,10 @@ public sealed class CardCompletion
     public Expression<Func<Card, bool>> Matching(bool isDueComplete) =>
         card => card.DueDate != null
                 && (!_context.Checklists.Any(checklist =>
-                        checklist.CardId == card.Id && !checklist.IsArchived
+                        checklist.CardId == card.Id && checklist.ArchivedAt == null
                         && checklist.CheckItems.Any(checkItem => !checkItem.IsChecked))
                     && (_context.Checklists.Any(checklist =>
-                            checklist.CardId == card.Id && !checklist.IsArchived
+                            checklist.CardId == card.Id && checklist.ArchivedAt == null
                             && checklist.CheckItems.Any())
                         || card.IsDueComplete)) == isDueComplete;
 

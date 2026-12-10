@@ -11,6 +11,7 @@ public record BoardDto
     Guid WorkspaceId,
     BoardVisibility Visibility,
     bool IsArchived,
+    DateTime? ArchivedAt,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     Guid CreatedBy,

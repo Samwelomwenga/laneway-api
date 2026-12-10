@@ -247,7 +247,7 @@ public class ChecklistService : IChecklistService
             return ArchiveErrors.ReadOnly<bool>(archived, TreeItem.Checklist);
         }
 
-        if (!checklist.IsArchived)
+        if (checklist.ArchivedAt == null)
         {
             return ArchiveErrors.NotArchived<bool>(TreeItem.Checklist);
         }

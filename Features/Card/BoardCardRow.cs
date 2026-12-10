@@ -11,7 +11,7 @@ public sealed record BoardCardRow
     bool IsDueComplete,
     DateTime? StartDate,
     int? DueReminderMinutes,
-    bool IsArchived,
+    DateTime? ArchivedAt,
     List<Guid> LabelIds,
     Guid? CoverAttachmentId,
     Color? CoverColor,

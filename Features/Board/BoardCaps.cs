@@ -24,7 +24,7 @@ public sealed class BoardCaps
 
         var has = new BoardGrowth(
             growth.Cards > 0 ? await OpenCards(_context, boardId).CountAsync() : 0,
-            growth.Lists > 0 ? await _context.Lists.CountAsync(list => list.BoardId == boardId && !list.IsArchived) : 0,
+            growth.Lists > 0 ? await _context.Lists.CountAsync(list => list.BoardId == boardId && list.ArchivedAt == null) : 0,
             growth.Labels > 0 ? await _context.Labels.CountAsync(label => label.BoardId == boardId) : 0);
 
         return Exceeded(has, growth);
@@ -37,8 +37,8 @@ public sealed class BoardCaps
         ArgumentNullException.ThrowIfNull(context);
 
         return context.Cards.Where(card =>
-            !card.IsArchived
-            && context.Lists.Any(list => list.Id == card.ListId && list.BoardId == boardId && !list.IsArchived));
+            card.ArchivedAt == null
+            && context.Lists.Any(list => list.Id == card.ListId && list.BoardId == boardId && list.ArchivedAt == null));
     }
 
     public static ApiResponse<T> Full<T>(List<ApiError> errors) =>

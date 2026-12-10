@@ -11,6 +11,7 @@ public record ListDto
     Guid BoardId,
     Color? Color,
     bool IsArchived,
+    DateTime? ArchivedAt,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     Guid CreatedBy,

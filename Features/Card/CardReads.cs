@@ -43,7 +43,7 @@ public sealed class CardReads
                 card.IsDueComplete,
                 card.StartDate,
                 card.DueReminderMinutes,
-                card.IsArchived,
+                card.ArchivedAt,
                 card.Labels.Select(label => label.Id).ToList(),
                 card.CoverAttachmentId,
                 card.CoverColor,

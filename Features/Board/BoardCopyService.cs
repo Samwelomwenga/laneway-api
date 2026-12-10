@@ -73,7 +73,7 @@ public sealed class BoardCopyService : IBoardCopyService
     private async Task<BoardGrowth> GrowthAsync(Guid id, BoardCopyKeep keep) =>
         new(
             Cards: keep.Cards ? await BoardCaps.OpenCards(_context, id).CountAsync() : 0,
-            Lists: await _context.Lists.CountAsync(list => list.BoardId == id && !list.IsArchived),
+            Lists: await _context.Lists.CountAsync(list => list.BoardId == id && list.ArchivedAt == null),
             Labels: keep.Labels ? await _context.Labels.CountAsync(label => label.BoardId == id) : 0);
 
     private async Task<List<ApiError>?> CountedOverCapAsync(Guid id, BoardCopyKeep keep)

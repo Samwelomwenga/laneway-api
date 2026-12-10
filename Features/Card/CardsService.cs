@@ -564,7 +564,7 @@ public class CardService : ICardService
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        if (card.IsArchived && !archived.Value
+        if (card.ArchivedAt != null && !archived.Value
             && await _context.BoardOfListAsync(card.ListId) is { } boardId
             && await _caps.ExceededAsync(boardId, new BoardGrowth(Cards: 1)) is { } full)
         {
@@ -595,7 +595,7 @@ public class CardService : ICardService
 
         var card = access.Target;
 
-        if (!card.IsArchived)
+        if (card.ArchivedAt == null)
         {
             return ArchiveErrors.NotArchived<bool>(TreeItem.Card);
         }

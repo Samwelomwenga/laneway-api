@@ -901,7 +901,7 @@ public abstract class ApiTests : IAsyncLifetime
             Title = $"Seeded card {n}",
             ListId = listId,
             Position = n * Placements.Gap,
-            IsArchived = archived,
+            ArchivedAt = archived ? DateTime.UtcNow : null,
             CreatedBy = ActorId
         });
 
@@ -912,7 +912,7 @@ public abstract class ApiTests : IAsyncLifetime
             Name = $"Seeded list {n}",
             BoardId = boardId,
             Position = n * Placements.Gap,
-            IsArchived = archived,
+            ArchivedAt = archived ? DateTime.UtcNow : null,
             CreatedBy = ActorId
         });
 

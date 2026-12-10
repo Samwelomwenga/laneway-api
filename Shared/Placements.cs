@@ -82,7 +82,7 @@ public sealed class Placements
     private async Task<PlacementResult> OnBoardAsync(Guid boardId, Placement placement, List? moving, Guid userId)
     {
         var lists = await _context.Lists.Where(list => list.BoardId == boardId).InSortOrder().ToListAsync();
-        var siblings = lists.ConvertAll(list => new Sibling(list, list.IsArchived));
+        var siblings = lists.ConvertAll(list => new Sibling(list, list.ArchivedAt != null));
 
         return await ResolveAsync(siblings, placement, moving, "List", "board",
             id => _readable.SeesAsync(_readable.Lists(userId), AccessTarget.List, id, userId));
@@ -91,7 +91,7 @@ public sealed class Placements
     private async Task<PlacementResult> InListAsync(Guid listId, Placement placement, Card? moving, Guid userId)
     {
         var cards = await _context.Cards.Where(card => card.ListId == listId).InSortOrder().ToListAsync();
-        var siblings = cards.ConvertAll(card => new Sibling(card, card.IsArchived));
+        var siblings = cards.ConvertAll(card => new Sibling(card, card.ArchivedAt != null));
 
         return await ResolveAsync(siblings, placement, moving, "Card", "list",
             id => _readable.SeesAsync(_readable.Cards(userId), AccessTarget.Card, id, userId));
@@ -101,7 +101,7 @@ public sealed class Placements
     {
         var checklists = await _context.Checklists
             .Where(checklist => checklist.CardId == cardId).InSortOrder().ToListAsync();
-        var siblings = checklists.ConvertAll(checklist => new Sibling(checklist, checklist.IsArchived));
+        var siblings = checklists.ConvertAll(checklist => new Sibling(checklist, checklist.ArchivedAt != null));
 
         return await ResolveAsync(siblings, placement, moving, "Checklist", "card",
             id => _readable.SeesAsync(_readable.Checklists(userId), AccessTarget.Checklist, id, userId));

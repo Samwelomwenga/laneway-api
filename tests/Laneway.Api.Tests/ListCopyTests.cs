@@ -11,9 +11,9 @@ public class ListCopyTests : ApiTests
 {
     private const string BulkCards = """
         INSERT INTO "Cards"
-            ("Id", "Title", "Description", "ListId", "IsDueComplete", "IsArchived", "Position",
+            ("Id", "Title", "Description", "ListId", "IsDueComplete", "Position",
              "CreatedAt", "CreatedBy")
-        SELECT gen_random_uuid(), 'Card ' || n, '', {0}, false, false, n * 65536.0, now(), {1}
+        SELECT gen_random_uuid(), 'Card ' || n, '', {0}, false, n * 65536.0, now(), {1}
         FROM generate_series(1, {2}::int) AS n
         """;
 

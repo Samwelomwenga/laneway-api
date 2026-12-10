@@ -18,7 +18,7 @@ namespace Laneway.Api.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -262,6 +262,9 @@ namespace Laneway.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Commenting")
                         .IsRequired()
                         .HasColumnType("text");
@@ -275,9 +278,6 @@ namespace Laneway.Api.Migrations
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("varchar(1000)");
-
-                    b.Property<bool>("IsArchived")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -362,6 +362,9 @@ namespace Laneway.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("CoverAttachmentId")
                         .HasColumnType("uuid");
 
@@ -383,9 +386,6 @@ namespace Laneway.Api.Migrations
 
                     b.Property<int?>("DueReminderMinutes")
                         .HasColumnType("integer");
-
-                    b.Property<bool>("IsArchived")
-                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsDueComplete")
                         .HasColumnType("boolean");
@@ -470,6 +470,9 @@ namespace Laneway.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("CardId")
                         .HasColumnType("uuid");
 
@@ -478,9 +481,6 @@ namespace Laneway.Api.Migrations
 
                     b.Property<Guid>("CreatedBy")
                         .HasColumnType("uuid");
-
-                    b.Property<bool>("IsArchived")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -738,6 +738,9 @@ namespace Laneway.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("BoardId")
                         .HasColumnType("uuid");
 
@@ -749,9 +752,6 @@ namespace Laneway.Api.Migrations
 
                     b.Property<Guid>("CreatedBy")
                         .HasColumnType("uuid");
-
-                    b.Property<bool>("IsArchived")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()

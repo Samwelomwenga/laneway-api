@@ -93,7 +93,7 @@ public class HiddenReferenceTests : AccessMatrix
         await FromDatabaseAsync(async database =>
         {
             var card = await database.Cards.FindAsync(place.Content.CardId);
-            card!.IsArchived = true;
+            card!.ArchivedAt = DateTime.UtcNow;
             return await database.SaveChangesAsync();
         });
 

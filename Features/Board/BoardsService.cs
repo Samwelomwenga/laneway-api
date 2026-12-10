@@ -303,7 +303,7 @@ public class BoardService : IBoardService
         }
 
         var existingBoard = access.Target;
-        if (!existingBoard.IsArchived)
+        if (existingBoard.ArchivedAt == null)
         {
             return ArchiveErrors.NotArchived<bool>(TreeItem.Board);
         }
@@ -329,7 +329,8 @@ public class BoardService : IBoardService
             board.Description,
             board.WorkspaceId,
             board.Visibility,
-            board.IsArchived,
+            board.ArchivedAt != null,
+            board.ArchivedAt,
             board.CreatedAt,
             board.UpdatedAt,
             board.CreatedBy,
