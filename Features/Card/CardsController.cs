@@ -23,6 +23,14 @@ public class CardsController : ApiControllerBase
         return ToActionResult(response);
     }
 
+    [HttpGet("/api/v1/boards/{boardId}/cards")]
+    public async Task<ActionResult<PagedResponse<CardDto>>> GetArchivedBoardCards(
+        Guid boardId, [FromQuery] BoardCardSearchDto searchDto)
+    {
+        var response = await _cardService.GetArchivedOnBoardAsync(boardId, searchDto);
+        return ToActionResult(response);
+    }
+
     [HttpGet("{id}")]
     [NoQuery]
     public async Task<ActionResult<ApiResponse<CardViewDto>>> GetCard(Guid id)

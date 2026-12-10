@@ -155,3 +155,19 @@ public record CardSearchDto
         query.Timestamp("startFrom"),
         query.Flag("isDueComplete"));
 }
+
+[ModelBinder(typeof(SearchQueryBinder<BoardCardSearchDto>))]
+public record BoardCardSearchDto
+(
+    int PageNumber,
+    int PageSize,
+    string? SearchTerm,
+    ArchiveFilter Archived
+) : ISearchQuery<BoardCardSearchDto>
+{
+    public static BoardCardSearchDto Read(QueryReader query) => new(
+        query.PageNumber(),
+        query.PageSize(),
+        query.Text("searchTerm"),
+        query.Exactly("archived", ArchiveFilter.Only));
+}

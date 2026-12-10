@@ -91,6 +91,18 @@ public sealed class QueryReader
         return Enum.Parse<TEnum>(match);
     }
 
+    public TEnum Exactly<TEnum>(string key, TEnum required) where TEnum : struct, Enum
+    {
+        var errors = _errors.Count;
+        var value = EnumName<TEnum>(key);
+        if (_errors.Count == errors && !EqualityComparer<TEnum?>.Default.Equals(value, required))
+        {
+            Add(key, ErrorCodes.OutOfRange, $"'{key}' must be {required} here.");
+        }
+
+        return required;
+    }
+
     public string? OneOf(string key, params string[] allowed)
     {
         ArgumentNullException.ThrowIfNull(allowed);
