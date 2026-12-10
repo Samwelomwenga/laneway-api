@@ -6,6 +6,7 @@ public interface ICopyJobService
 {
     Task<ApiResponse<List<CopyJobDto>>> GetAllAsync();
     Task<ApiResponse<CopyJobDto>> GetByIdAsync(Guid id);
+    Task<ApiResponse<bool>> DismissAsync(Guid id);
 }
 
 public sealed class CopyJobService : ICopyJobService
@@ -45,5 +46,26 @@ public sealed class CopyJobService : ICopyJobService
             ? _readable.NotFound<CopyJobDto>(AccessTarget.CopyJob, id, _actor.Id)
             : ApiResponse<CopyJobDto>.SuccessResponse(
                 CopyJobView.Of(job), "Copy job retrieved successfully", 200);
+    }
+
+    public async Task<ApiResponse<bool>> DismissAsync(Guid id)
+    {
+        var job = await _context.CopyJobs
+            .FirstOrDefaultAsync(found => found.Id == id && found.CreatedBy == _actor.Id);
+
+        if (job is null)
+        {
+            return _readable.NotFound<bool>(AccessTarget.CopyJob, id, _actor.Id);
+        }
+
+        if (job.FinishedAt is null)
+        {
+            return ApiResponse<bool>.ErrorResponse("This copy job hasn't finished", 409,
+                [new ApiError(null, ErrorCodes.NotFinished, "Wait for this copy job to finish before dismissing it.")]);
+        }
+
+        _context.CopyJobs.Remove(job);
+        await _context.SaveChangesAsync();
+        return ApiResponse<bool>.SuccessResponse(true, "Copy job dismissed", 204);
     }
 }

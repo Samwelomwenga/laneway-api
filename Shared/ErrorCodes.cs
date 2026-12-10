@@ -25,6 +25,7 @@ public static class ErrorCodes
     public const string NotOnCard = "notOnCard";
     public const string Archived = "archived";
     public const string NotArchived = "notArchived";
+    public const string NotFinished = "notFinished";
     public const string NotEmpty = "notEmpty";
     public const string LimitReached = "limitReached";
     public const string TypeNotAllowed = "typeNotAllowed";

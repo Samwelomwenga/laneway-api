@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Laneway.Api.Tests;
@@ -41,6 +42,57 @@ public class CopyJobListTests : ApiTests
         Assert.DoesNotContain(ids[0], listed);
     }
 
+    [Fact]
+    public async Task Dismissing_a_finished_job_drops_it_from_the_list_and_the_single_read()
+    {
+        var kept = await SeedFinishedAsync(ActorId, DateTime.UtcNow.AddMinutes(-1));
+        var dismissed = await SeedFinishedAsync(ActorId, DateTime.UtcNow);
+
+        using (var response = await DeleteAsync(CopyJobPath(dismissed)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        }
+
+        Assert.Equal([kept], (await ListAsync()).Select(job => job.Id));
+        using var gone = await GetAsync(CopyJobPath(dismissed));
+        Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+    }
+
+    [Fact]
+    public async Task Dismissing_someone_elses_job_is_404_and_leaves_it_in_their_list()
+    {
+        var other = await CreateUserAsync();
+        var theirs = await SeedFinishedAsync(other.Id, DateTime.UtcNow);
+
+        using (var response = await DeleteAsync(CopyJobPath(theirs)))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        using var listed = await GetAsync(CopyJobsPath, other);
+        Assert.Equal([theirs], (await listed.ReadEnvelope<List<CopyJobDto>>()).Data!.Select(job => job.Id));
+    }
+
+    [Fact]
+    public async Task Dismissing_a_running_job_is_409_notFinished_and_keeps_it()
+    {
+        var id = await SeedAsync(ActorId, DateTime.UtcNow.AddDays(-1), CopyJobStatus.Queued, finishedAt: null);
+        await FromServicesAsync(async services =>
+        {
+            await using var claim = await services.GetRequiredService<CopyJobClaims>()
+                .TryClaimAsync(CancellationToken.None);
+            Assert.Equal(id, claim?.Job.Id);
+
+            using var response = await DeleteAsync(CopyJobPath(id));
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            var error = Assert.Single((await response.ReadEnvelope<JsonElement>()).Errors!);
+            Assert.Equal(ErrorCodes.NotFinished, error.Code);
+            return true;
+        });
+
+        Assert.Contains(id, (await ListAsync()).Select(job => job.Id));
+    }
+
     private async Task<List<CopyJobDto>> ListAsync()
     {
         using var response = await GetAsync(CopyJobsPath);
@@ -48,7 +100,10 @@ public class CopyJobListTests : ApiTests
         return (await response.ReadEnvelope<List<CopyJobDto>>()).Data!;
     }
 
-    private async Task<Guid> SeedFinishedAsync(Guid createdBy, DateTime createdAt)
+    private Task<Guid> SeedFinishedAsync(Guid createdBy, DateTime createdAt) =>
+        SeedAsync(createdBy, createdAt, CopyJobStatus.Succeeded, finishedAt: createdAt);
+
+    private async Task<Guid> SeedAsync(Guid createdBy, DateTime createdAt, CopyJobStatus status, DateTime? finishedAt)
     {
         var id = Guid.NewGuid();
         await FromDatabaseAsync(async database =>
@@ -59,10 +114,10 @@ public class CopyJobListTests : ApiTests
                 Kind = CopyJobKind.List,
                 SourceId = Guid.NewGuid(),
                 Request = JsonSerializer.SerializeToDocument(new { boardId = Guid.NewGuid() }),
-                Status = CopyJobStatus.Succeeded,
+                Status = status,
                 CreatedAt = createdAt,
                 CreatedBy = createdBy,
-                FinishedAt = createdAt
+                FinishedAt = finishedAt
             });
 
             return await database.SaveChangesAsync();
