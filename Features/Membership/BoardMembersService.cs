@@ -20,6 +20,7 @@ public class BoardMembersService : IBoardMembersService
     private readonly ActivityWriter _activity;
     private readonly ActivityTree _tree;
     private readonly Invites _invites;
+    private readonly ArchiveGuard _archive;
     private readonly ILogger _log;
 
     public BoardMembersService(
@@ -29,6 +30,7 @@ public class BoardMembersService : IBoardMembersService
         ActivityWriter activity,
         ActivityTree tree,
         Invites invites,
+        ArchiveGuard archive,
         ILoggerFactory loggers)
     {
         ArgumentNullException.ThrowIfNull(loggers);
@@ -39,6 +41,7 @@ public class BoardMembersService : IBoardMembersService
         _activity = activity;
         _tree = tree;
         _invites = invites;
+        _archive = archive;
         _log = loggers.CreateLogger(AccessLog.Category);
     }
 
@@ -93,15 +96,24 @@ public class BoardMembersService : IBoardMembersService
         }
 
         var user = await _context.FindUserAsync(write.User);
+        var email = write.User.InvitableEmail;
+        if (user is null && email is null)
+        {
+            return Members.UnknownUser<AddedBoardMemberDto>(write.User);
+        }
+
+        if (await _archive.OnBoardAsync(boardId) is { } archived)
+        {
+            return ArchiveErrors.ReadOnly<AddedBoardMemberDto>(archived, TreeItem.Board);
+        }
+
         if (user is null)
         {
-            return write.User.InvitableEmail is { } email
-                ? await _invites.InviteAsync(
-                    new InviteTarget(InvitePlace.Board, boardId, access.Target.Name),
-                    email,
-                    write.Role.ToString(),
-                    invite => AddedBoardMemberDto.Invited(invite, write.Role))
-                : Members.UnknownUser<AddedBoardMemberDto>(write.User);
+            return await _invites.InviteAsync(
+                new InviteTarget(InvitePlace.Board, boardId, access.Target.Name),
+                email!,
+                write.Role.ToString(),
+                invite => AddedBoardMemberDto.Invited(invite, write.Role));
         }
 
         if (await _context.BoardMembers.AnyAsync(member => member.BoardId == boardId && member.UserId == user.Id))
@@ -146,6 +158,11 @@ public class BoardMembersService : IBoardMembersService
         if (_readable.Denies(access, BoardAction.Administer, AccessTarget.Board, boardId, userId, out ApiResponse<BoardMemberDto>? denied))
         {
             return denied;
+        }
+
+        if (await _archive.OnBoardAsync(boardId) is { } archived)
+        {
+            return ArchiveErrors.ReadOnly<BoardMemberDto>(archived, TreeItem.Board);
         }
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
