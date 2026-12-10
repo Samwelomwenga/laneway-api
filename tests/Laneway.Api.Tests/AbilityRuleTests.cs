@@ -18,6 +18,7 @@ public class AbilityRuleTests
     private static readonly string BoardMember = Refusals.RequiresBoardMember.Message;
     private static readonly string WorkspaceMember = Refusals.RequiresWorkspaceMember.Message;
     private static readonly string WorkspaceAdmin = Refusals.RequiresWorkspaceAdmin.Message;
+    private const string AlreadyMember = "You're already on this board.";
     private const string Archived = "This board is archived. Restore the board first.";
 
     [Fact]
@@ -27,7 +28,7 @@ public class AbilityRuleTests
 
         Assert.Equal(
         [
-            "+ read,update,delete,move,archive,join Board",
+            "+ read,update,delete,move,archive Board",
             "+ create,read,update,delete,move,archive List,Card,Checklist",
             "+ create,read,update,delete Label,Attachment,BoardMember",
             "+ create,read,delete Comment",
@@ -36,7 +37,8 @@ public class AbilityRuleTests
             "+ update BoardSettings",
             $"+ update Comment {Author}",
             $"+ delete BoardMember {Self}",
-            $"- update Comment {NotAuthor} | {Refusals.NotAuthor.Message}"
+            $"- update Comment {NotAuthor} | {Refusals.NotAuthor.Message}",
+            $"- join Board | {AlreadyMember}"
         ], rules);
     }
 
@@ -55,12 +57,13 @@ public class AbilityRuleTests
             $"+ update,delete Comment {Author}",
             $"+ delete BoardMember {Self}",
             $"- update,delete Comment {NotAuthor} | {Refusals.NotAuthor.Message}",
-            $"- delete,move,archive,join Board | {BoardAdmin}",
+            $"- delete,move,archive Board | {BoardAdmin}",
             $"- create,update BoardMember | {BoardAdmin}",
             $"- read,delete Invite | {BoardAdmin}",
             $"- update BoardSettings | {BoardAdmin}",
             $"- create BoardMember {AdminRole} | {BoardAdmin}",
-            $"- delete BoardMember {NotSelf} | {BoardAdmin}"
+            $"- delete BoardMember {NotSelf} | {BoardAdmin}",
+            $"- join Board | {AlreadyMember}"
         ], rules);
     }
 
@@ -81,7 +84,7 @@ public class AbilityRuleTests
             $"- update BoardSettings | {ReadOnly}",
             $"- create BoardMember {AdminRole} | {ReadOnly}",
             $"- delete BoardMember {NotSelf} | {ReadOnly}",
-            $"- join Board | {BoardAdmin}"
+            $"- join Board | {AlreadyMember}"
         ], rules);
     }
 
@@ -169,6 +172,27 @@ public class AbilityRuleTests
 
         Assert.Contains("+ read,join Board", reader);
         Assert.Contains($"- join Board | {WorkspaceMember}", stranger);
+    }
+
+    [Theory]
+    [InlineData(Role.Admin)]
+    [InlineData(Role.Normal)]
+    [InlineData(Role.Observer)]
+    public void A_board_member_may_not_join_the_board_again(Role role)
+    {
+        var rules = Board(role, selfJoin: true);
+
+        Assert.Equal(
+            $"- join Board | {AlreadyMember}",
+            Assert.Single(rules, rule => rule.Contains("join", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Self_join_turned_off_tells_a_workspace_member_to_ask_an_admin()
+    {
+        var rules = Board(Role.None, member: false);
+
+        Assert.Contains($"- join Board | {BoardAdmin}", rules);
     }
 
     [Fact]

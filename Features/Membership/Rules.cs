@@ -38,6 +38,9 @@ public static class Refusals
     public static readonly Refusal RequiresBoardAdmin =
         new(ErrorCodes.RequiresBoardAdmin, "Only a board admin can do this. Ask one to do it for you.");
 
+    public static readonly Refusal AlreadyBoardMember =
+        new(ErrorCodes.AlreadyBoardMember, "You're already on this board.");
+
     public static readonly Refusal RequiresWorkspaceMember =
         new(ErrorCodes.RequiresWorkspaceMember, "Join this workspace to do this.");
 
@@ -121,6 +124,11 @@ public static class BoardRules
 
     private static Refusal? SelfJoining(BoardStanding standing)
     {
+        if (standing.IsMember)
+        {
+            return Refusals.AlreadyBoardMember;
+        }
+
         if (!standing.SelfJoin)
         {
             return Refusals.RequiresBoardAdmin;
