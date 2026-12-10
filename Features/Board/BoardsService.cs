@@ -24,6 +24,7 @@ public class BoardService : IBoardService
     private readonly ActivityTree _tree;
     private readonly CardReads _cards;
     private readonly Readable _readable;
+    private readonly Invites _invites;
     private readonly ILogger _log;
 
     public BoardService(
@@ -34,6 +35,7 @@ public class BoardService : IBoardService
         ActivityTree tree,
         CardReads cards,
         Readable readable,
+        Invites invites,
         ILoggerFactory loggers)
     {
         ArgumentNullException.ThrowIfNull(loggers);
@@ -45,6 +47,7 @@ public class BoardService : IBoardService
         _tree = tree;
         _cards = cards;
         _readable = readable;
+        _invites = invites;
         _log = loggers.CreateLogger(AccessLog.Category);
     }
 
@@ -283,14 +286,22 @@ public class BoardService : IBoardService
         }
 
         var board = access.Target;
-        return await _context.SetArchivedAsync(board, _actor, archived, "Board", async archiving =>
+        List<Invite> dropped = [];
+        var response = await _context.SetArchivedAsync(board, _actor, archived, "Board", async archiving =>
         {
+            if (archiving)
+            {
+                dropped = await _invites.DropAsync(InvitePlace.Board, board.Id);
+            }
+
             var workspace = await _tree.WorkspaceAsync(board.WorkspaceId);
             await _activity.AddAsync(
                 archiving ? ActivityType.ArchiveBoard : ActivityType.RestoreBoard,
                 new ActivityPlace(WorkspaceId: board.WorkspaceId, BoardId: board.Id),
                 actor => new ArchiveBoardData(actor, workspace, BoardRef.Of(board)));
         });
+        _invites.LogDropped(dropped);
+        return response;
     }
 
     public async Task<ApiResponse<bool>> DeleteAsync(Guid id)

@@ -455,6 +455,60 @@ public class InviteTests : ApiTests
     }
 
     [Fact]
+    public async Task Archiving_a_board_drops_its_pending_invites_and_restoring_brings_none_back()
+    {
+        var workspace = await CreateWorkspaceAsync("Design");
+        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
+        var archiver = await AddBoardMemberAsync(board.Id, BoardRole.Admin);
+        var first = await InviteIdAsync(BoardMembersPath(board.Id), NewEmail());
+        var second = await InviteIdAsync(BoardMembersPath(board.Id), NewEmail(), role: "Observer");
+        var kept = await InviteIdAsync(WorkspaceMembersPath(workspace.Id), NewEmail());
+        var deliveries = await FromDatabaseAsync(database => database.Deliveries.CountAsync());
+        var before = (await ActivityAsync($"boardId={board.Id}")).Entries.ConvertAll(entry => entry.Id);
+
+        using (var archived = await PutAsync($"/api/v1/boards/{board.Id}/archived", new { value = true }, archiver))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode);
+        }
+
+        Assert.Empty(await BoardInviteIdsAsync(board.Id));
+        Assert.Equal(
+            [(archiver.Id.ToString(), first.ToString(), "Normal"), (archiver.Id.ToString(), second.ToString(), "Observer")],
+            AccessLogs("InviteRevoked")
+                .Select(log => (
+                    log.GetStructuredStateValue("sub"),
+                    log.GetStructuredStateValue("inviteId"),
+                    log.GetStructuredStateValue("role")))
+                .OrderBy(row => row.Item3, StringComparer.Ordinal));
+        Assert.Equal([kept], await FromDatabaseAsync(database => database.Invites.Select(i => i.Id).ToListAsync()));
+        Assert.Equal(deliveries, await FromDatabaseAsync(database => database.Deliveries.CountAsync()));
+        Assert.Equal(
+            [ActivityType.ArchiveBoard],
+            (await ActivityAsync($"boardId={board.Id}")).Entries
+                .Where(entry => !before.Contains(entry.Id))
+                .Select(entry => entry.Type));
+
+        await SetBoardArchivedAsync(board.Id, false);
+
+        Assert.Empty(await BoardInviteIdsAsync(board.Id));
+    }
+
+    [Fact]
+    public async Task An_invitee_whose_invite_an_archive_dropped_joins_nothing_on_verifying()
+    {
+        var workspace = await CreateWorkspaceAsync("Design");
+        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
+        var email = NewEmail();
+        await InviteIdAsync(BoardMembersPath(board.Id), email);
+        await SetBoardArchivedAsync(board.Id, true);
+
+        var joined = await SignUpAndVerifyAsync(email);
+
+        Assert.False(await FromDatabaseAsync(database => database.BoardMembers.AnyAsync(m => m.UserId == joined)));
+        Assert.DoesNotContain(AccessLogs("MemberAdded"), log => log.GetStructuredStateValue("memberSub") == joined.ToString());
+    }
+
+    [Fact]
     public async Task The_sweeper_deletes_an_invite_30_days_after_its_last_resend()
     {
         var workspace = await CreateWorkspaceAsync("Design");
@@ -566,6 +620,13 @@ public class InviteTests : ApiTests
         using var response = await PostAsync(path, new { email, role });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.ReadEnvelope<JsonElement>()).Data.Id("inviteId");
+    }
+
+    private async Task<List<Guid>> BoardInviteIdsAsync(Guid boardId)
+    {
+        using var response = await GetAsync(BoardInvitesPath(boardId));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.ReadEnvelope<List<JsonElement>>()).Data!.ConvertAll(invite => invite.Id("id"));
     }
 
     private Task<int> MoveInviteBackAsync(Guid id, TimeSpan by) =>
