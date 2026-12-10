@@ -64,6 +64,10 @@ public sealed class BearerEvents(
         {
             context.NoResult();
         }
+        else if (context.Request.Headers.Authorization.Count == 0)
+        {
+            context.Token = AuthCookies.ReadAccess(context.Request);
+        }
 
         return Task.CompletedTask;
     }
@@ -134,21 +138,31 @@ public sealed class BearerEvents(
 
     private static string? KidOf(HttpRequest request)
     {
-        var header = request.Headers.Authorization.ToString();
-        const string prefix = "Bearer ";
-        if (!header.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        if (TokenOf(request) is not { } token)
         {
             return null;
         }
 
         try
         {
-            return new JsonWebToken(header[prefix.Length..].Trim()).Kid;
+            return new JsonWebToken(token).Kid;
         }
         catch (ArgumentException)
         {
             return null;
         }
+    }
+
+    private static string? TokenOf(HttpRequest request)
+    {
+        if (request.Headers.Authorization.Count == 0)
+        {
+            return AuthCookies.ReadAccess(request);
+        }
+
+        var header = request.Headers.Authorization.ToString();
+        const string prefix = "Bearer ";
+        return header.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? header[prefix.Length..].Trim() : null;
     }
 
     private static string Reason(Exception exception) => exception switch

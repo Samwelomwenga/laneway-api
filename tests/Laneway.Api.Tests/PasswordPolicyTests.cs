@@ -73,13 +73,33 @@ public class PasswordPolicyTests : ApiTests
     }
 
     [Fact]
-    public async Task The_breached_check_hashes_the_nfkc_password()
+    public async Task The_breached_check_hashes_the_nfc_password()
+    {
+        PwnedPasswords.Breach("café plum tractors");
+
+        using var response = await SignUpAsync(SignUpBody("ana@example.com", "café plum tractors"));
+
+        await AssertRefusedAsync(response, ErrorCodes.BreachedPassword, "breach");
+    }
+
+    [Fact]
+    public async Task The_breached_check_keeps_a_ligature()
     {
         PwnedPasswords.Breach("five plum tractors");
 
         using var response = await SignUpAsync(SignUpBody("ana@example.com", "ﬁve plum tractors"));
 
-        await AssertRefusedAsync(response, ErrorCodes.BreachedPassword, "breach");
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_ligature_counts_as_one_character_toward_the_minimum_length()
+    {
+        using var response = await SignUpAsync(SignUpBody("ana@example.com", "ﬁve plu"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = Assert.Single((await response.ReadEnvelope<object>()).Errors!);
+        Assert.Equal(("password", ErrorCodes.TooShort), (error.Field, error.Code));
     }
 
     [Fact]

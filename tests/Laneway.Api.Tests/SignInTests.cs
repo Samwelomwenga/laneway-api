@@ -60,7 +60,7 @@ public class SignInTests : ApiTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var raw = await response.Content.ReadAsStringAsync();
         Assert.False(JsonDocument.Parse(raw).RootElement.GetProperty("data").TryGetProperty("user", out _));
-        var signedIn = (await response.ReadEnvelope<SignedInDto>()).Data!;
+        var signedIn = await ReadSignedInAsync(response);
         Assert.Equal(Time.GetUtcNow().UtcDateTime.AddDays(30), signedIn.SessionExpiresAt, TimeSpan.FromSeconds(1));
 
         using var write = await SendWithTokenAsync(
@@ -176,17 +176,29 @@ public class SignInTests : ApiTests
     }
 
     [Fact]
-    public async Task Passwords_are_nfkc_normalized_and_never_trimmed()
+    public async Task Passwords_are_nfc_normalized_and_never_trimmed()
     {
-        await SignUpOverHttpsAsync("ana@example.com", " ﬁve plum tractors ");
+        await SignUpOverHttpsAsync("ana@example.com", " café plum tractors ");
 
-        using var expanded = await SignInAsync("ana@example.com", " five plum tractors ");
-        using var ligature = await SignInAsync("ana@example.com", " \uFB01ve plum tractors ");
-        using var trimmed = await SignInAsync("ana@example.com", "five plum tractors");
+        using var composed = await SignInAsync("ana@example.com", " café plum tractors ");
+        using var decomposed = await SignInAsync("ana@example.com", " café plum tractors ");
+        using var trimmed = await SignInAsync("ana@example.com", "café plum tractors");
 
-        Assert.Equal(HttpStatusCode.OK, expanded.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, ligature.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, composed.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, decomposed.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, trimmed.StatusCode);
+    }
+
+    [Fact]
+    public async Task Nfc_keeps_a_ligature_apart_from_its_letters()
+    {
+        await SignUpOverHttpsAsync("ana@example.com", "ﬁve plum tractors");
+
+        using var ligature = await SignInAsync("ana@example.com", "ﬁve plum tractors");
+        using var letters = await SignInAsync("ana@example.com", "five plum tractors");
+
+        Assert.Equal(HttpStatusCode.OK, ligature.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, letters.StatusCode);
     }
 
     [Fact]

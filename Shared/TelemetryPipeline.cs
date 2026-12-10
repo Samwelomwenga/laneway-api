@@ -38,7 +38,7 @@ public static class TelemetryPipeline
                 .AddEnvironmentVariableDetector())
             .WithLogging(configureBuilder: null, configureOptions: options => options.IncludeScopes = true)
             .WithTracing(tracing => tracing
-                .SetSampler(ParentlessClientDrop.Sampler)
+                .SetSampler(ParentlessClientDrop.Create())
                 .AddSource(WorkerSpans.Sources)
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()

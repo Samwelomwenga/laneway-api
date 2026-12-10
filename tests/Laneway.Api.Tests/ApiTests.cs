@@ -235,6 +235,14 @@ public abstract class ApiTests : IAsyncLifetime
     protected static Guid SessionOf(string accessToken) =>
         Guid.Parse(new JsonWebToken(accessToken).GetPayloadValue<string>(AccessTokens.SessionClaim));
 
+    protected sealed record SignedIn(string AccessToken, DateTime AccessTokenExpiresAt, DateTime SessionExpiresAt);
+
+    protected static async Task<SignedIn> ReadSignedInAsync(HttpResponseMessage response)
+    {
+        var body = (await response.ReadEnvelope<SignedInDto>()).Data!;
+        return new SignedIn(AuthCookieAssert.Access(response), body.AccessTokenExpiresAt, body.SessionExpiresAt);
+    }
+
     protected sealed record SignedUp(
         string AccessToken, DateTime AccessTokenExpiresAt, DateTime SessionExpiresAt, UserDto User);
 
@@ -247,11 +255,11 @@ public abstract class ApiTests : IAsyncLifetime
         using var verify = await VerifyEmailAsync(await VerifyTokenSentToAsync(email));
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
 
-        var signedIn = (await verify.ReadEnvelope<SignedInDto>()).Data!;
+        var signedIn = await ReadSignedInAsync(verify);
         using var profile = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/profile", signedIn.AccessToken);
         var user = (await profile.ReadEnvelope<UserDto>()).Data!;
         return (new SignedUp(signedIn.AccessToken, signedIn.AccessTokenExpiresAt, signedIn.SessionExpiresAt, user),
-            RefreshCookieAssert.Set(verify, Session.AbsoluteLifetime));
+            AuthCookieAssert.Refresh(verify, Session.AbsoluteLifetime));
     }
 
     protected async Task<string> VerifyTokenSentToAsync(string email) =>
@@ -289,7 +297,7 @@ public abstract class ApiTests : IAsyncLifetime
         AddHeaders(request, headers ?? BrowserHeaders());
         if (cookie is not null)
         {
-            request.Headers.Add("Cookie", $"{RefreshCookieAssert.Name}={cookie}");
+            request.Headers.Add("Cookie", $"{AuthCookies.Refresh}={cookie}");
         }
 
         return await Https.SendAsync(request);

@@ -28,7 +28,7 @@ public static class RateLimits
 
     public const string Anonymous = "anonymous";
 
-    private const string TryLater = "Too many requests. Try again after the Retry-After delay.";
+    private const string TryLater = "Too many requests. Wait at least the Retry-After delay.";
 
     private const string NoIp = "none";
 

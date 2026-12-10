@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +20,8 @@ public sealed class PostgresInitdbTests : IAsyncLifetime
         .WithEnvironment("MIGRATOR_PASSWORD", MigratorPassword)
         .WithEnvironment("APP_PASSWORD", AppPassword)
         .WithResourceMapping(
-            new FileInfo(PathOf("terraform/vm/postgres-initdb.sh")),
-            "/docker-entrypoint-initdb.d/",
+            FilePath.Of(PathOf("terraform/vm/postgres-initdb.sh")),
+            DirectoryPath.Of("/docker-entrypoint-initdb.d/"),
             fileMode: Unix.FileMode755)
         .Build();
 

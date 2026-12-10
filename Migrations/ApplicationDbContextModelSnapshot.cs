@@ -946,10 +946,7 @@ namespace Laneway.Api.Migrations
                         .HasColumnType("varchar(50)");
 
                     b.Property<string>("Location")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("varchar(300)")
-                        .HasDefaultValue("");
+                        .HasColumnType("varchar(300)");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()

@@ -25,7 +25,7 @@ public sealed class Passwords
     public Passwords() => _dummyHash = Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 
     [return: NotNullIfNotNull(nameof(password))]
-    public static string? Normalize(string? password) => password?.Normalize(NormalizationForm.FormKC);
+    public static string? Normalize(string? password) => password?.Normalize(NormalizationForm.FormC);
 
     public static int Length(string password) => password.EnumerateRunes().Count();
 

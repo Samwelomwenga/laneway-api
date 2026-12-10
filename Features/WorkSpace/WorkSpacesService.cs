@@ -56,7 +56,9 @@ public class WorkSpaceService : IWorkSpaceService
         }
 
         var (rows, totalCount) = await PagedQuery.ReadAsync(
-            query.OrderBy(row => row.Workspace.CreatedAt),
+            searchDto.IsNewestFirst()
+                ? query.OrderByDescending(row => row.Workspace.CreatedAt)
+                : query.OrderBy(row => row.Workspace.CreatedAt),
             pageNumber: searchDto.PageNumber,
             pageSize: searchDto.PageSize);
 

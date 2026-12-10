@@ -19,10 +19,11 @@ public record BoardDto
 
 public record BoardViewDto : BoardDto
 {
-    public BoardViewDto(BoardDto board, List<LabelDto> labels, List<BoardListDto> lists) : base(board)
+    public BoardViewDto(BoardDto board, List<LabelDto> labels, List<BoardListDto> lists, BoardViewerDto viewer) : base(board)
     {
         Labels = labels;
         Lists = lists;
+        Viewer = viewer;
     }
 
     [JsonPropertyOrder(1)]
@@ -30,16 +31,34 @@ public record BoardViewDto : BoardDto
 
     [JsonPropertyOrder(1)]
     public List<BoardListDto> Lists { get; init; }
+
+    [JsonPropertyOrder(1)]
+    public BoardViewerDto Viewer { get; init; }
+}
+
+public record BoardViewerDto
+(
+    Role Role,
+    bool IsMember,
+    BoardCommenting Commenting,
+    BoardAddingMembers AddingMembers
+)
+{
+    public static BoardViewerDto Of(BoardStanding standing)
+    {
+        ArgumentNullException.ThrowIfNull(standing);
+        return new(standing.Role, standing.IsMember, standing.Commenting, standing.AddingMembers);
+    }
 }
 
 public record CreateBoardDto
 (
     string? Name,
-    string? Description,
-    BoardVisibility? Visibility,
-    BoardCommenting? Commenting,
-    BoardAddingMembers? AddingMembers,
-    bool? SelfJoin
+    string? Description = null,
+    BoardVisibility? Visibility = null,
+    BoardCommenting? Commenting = null,
+    BoardAddingMembers? AddingMembers = null,
+    bool? SelfJoin = null
 )
 {
     public string? Name { get; init; } = Name?.Trim();
@@ -48,7 +67,7 @@ public record CreateBoardDto
 public record UpdateBoardDto
 (
     string? Name,
-    string? Description
+    string? Description = null
 )
 {
     public string? Name { get; init; } = Name?.Trim();
@@ -78,8 +97,8 @@ public record MoveBoardDto
 public record CopyBoardDto
 (
     Guid? WorkspaceId,
-    string? Name,
-    List<BoardCopyPart>? Keep
+    string? Name = null,
+    List<BoardCopyPart>? Keep = null
 )
 {
     public string? Name { get; init; } = Name?.Trim();

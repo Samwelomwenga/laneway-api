@@ -7,12 +7,12 @@ public record SignUpDto
     string? Password,
     string? FirstName,
     string? LastName,
-    string? PhoneNumber,
-    string? Bio,
     string? Language,
     string? TimeZone,
-    string? Location,
-    Uri? ProfilePictureUrl
+    string? Location = null,
+    string? PhoneNumber = null,
+    string? Bio = null,
+    Uri? ProfilePictureUrl = null
 )
 {
     public string? Username { get; init; } = Usernames.Normalize(Username);
@@ -60,7 +60,6 @@ public record DeleteUserDto
 
 public record SignedInDto
 (
-    string AccessToken,
     DateTime AccessTokenExpiresAt,
     DateTime SessionExpiresAt
 );

@@ -28,5 +28,6 @@ jobs:
     uses: $/.github/workflows/terraform.yml
     with:
       root: alerting
+      wake-url: https://lanewayapi.grafana.net
       drift: ${{ github.event_name == 'schedule' || inputs.drift == true }}
     secrets: inherit # zizmor: ignore[secrets-inherit] passing secrets by name leaves the called jobs' environment secrets empty, actions/runner#4453

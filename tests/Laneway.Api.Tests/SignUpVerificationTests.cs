@@ -29,11 +29,29 @@ public class SignUpVerificationTests : ApiTests
             "/api/v1/auth/verify-email", new { token = send.TokenFrom(AppRoutes.VerifyEmail) });
 
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
-        RefreshCookieAssert.Set(verify, Session.AbsoluteLifetime);
-        var signedIn = (await verify.ReadEnvelope<SignedInDto>()).Data!;
+        AuthCookieAssert.Refresh(verify, Session.AbsoluteLifetime);
+        var signedIn = await ReadSignedInAsync(verify);
         using var profile = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/profile", signedIn.AccessToken);
         Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
         Assert.Equal(email, (await profile.ReadEnvelope<UserDto>()).Data!.Email);
+    }
+
+    [Fact]
+    public async Task A_sign_up_without_a_location_stores_none()
+    {
+        var email = NewEmail();
+        var body = Fields(SignUpBody(email));
+        body.Remove("location");
+
+        using var signUp = await PostOverHttpsAsync("/api/v1/auth/sign-up", body);
+
+        Assert.Equal(HttpStatusCode.Accepted, signUp.StatusCode);
+        using var verify = await VerifyEmailAsync(await VerifyTokenSentToAsync(email));
+        var signedIn = await ReadSignedInAsync(verify);
+        using var profile = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/profile", signedIn.AccessToken);
+        var user = (await profile.ReadEnvelope<UserDto>()).Data!;
+        Assert.Null(user.Location);
+        Assert.Equal("UTC", user.TimeZone);
     }
 
     [Fact]

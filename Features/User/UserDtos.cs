@@ -5,13 +5,15 @@ public record UserDto
     Guid Id,
     string Username,
     string Email,
+    string? PendingEmail,
+    DateTime? PendingEmailExpiresAt,
     string FirstName,
     string LastName,
     string? PhoneNumber,
     string? Bio,
     string? Language,
     string TimeZone,
-    string Location,
+    string? Location,
     Uri? ProfilePictureUrl,
     List<AccountDto> Accounts,
     DateTime CreatedAt,
@@ -35,12 +37,12 @@ public record UpdateProfileDto
     string Username,
     string FirstName,
     string LastName,
-    string? PhoneNumber,
-    string? Bio,
     string Language,
     string TimeZone,
-    string Location,
-    Uri? ProfilePictureUrl
+    string? Location = null,
+    string? PhoneNumber = null,
+    string? Bio = null,
+    Uri? ProfilePictureUrl = null
 )
 {
     public string Username { get; init; } = Usernames.Normalize(Username);

@@ -39,7 +39,7 @@ public sealed class AuthService(
 
     private const string CheckYourEmail = "Check your email to finish signing up.";
 
-    private const string CheckYourEmailForReset = "If an account uses this email, we sent it a reset link.";
+    private const string CheckYourEmailForReset = "If this email belongs to a user, we sent a reset link to it.";
 
     private const string ConfirmEmailFirst = "Confirm your email before signing in. Check your inbox for the link.";
 
@@ -149,7 +149,7 @@ public sealed class AuthService(
         var userId = await database.Users.Where(u => u.Email == email).Select(u => (Guid?)u.Id).SingleOrDefaultAsync();
         if (userId is not { } id || !await database.TryLockUserAsync(id))
         {
-            return Verification.Skip(null, MessageSkip.UnknownAccount);
+            return Verification.Skip(null, MessageSkip.UnknownUser);
         }
 
         if (await database.Users.Where(u => u.Id == id).Select(u => u.Verified).SingleAsync())
@@ -195,7 +195,7 @@ public sealed class AuthService(
         var userId = await database.Users.Where(u => u.Email == email).Select(u => (Guid?)u.Id).SingleOrDefaultAsync();
         if (userId is not { } id || !await database.TryLockUserAsync(id))
         {
-            return (null, MessageSkip.UnknownAccount);
+            return (null, MessageSkip.UnknownUser);
         }
 
         var user = await database.Users.AsNoTracking().SingleAsync(u => u.Id == id);
@@ -265,7 +265,7 @@ public sealed class AuthService(
 
         _log.PasswordReset(user.Id);
         LogEnded(user.Id, ended, SessionEndReason.PasswordReset);
-        return NoContent("Password reset", RefreshCookieChange.None);
+        return NoContent("Password reset", AuthCookiesChange.None);
     }
 
     private async Task ReplacePasswordAsync(Guid userId, string newHash, DateTime now)
@@ -384,14 +384,14 @@ public sealed class AuthService(
             .SetProperty(e => e.UpdatedBy, id));
         var converted = await invites.ConvertAsync(id);
         var session = database.Sessions.Add(Session.Start(id, userAgent, now)).Entity;
-        var (cookie, _) = AddRefreshToken(session, now);
+        var (refresh, _) = AddRefreshToken(session, now);
         await database.SaveChangesAsync();
         await transaction.CommitAsync();
         invites.LogConverted(converted);
 
         _log.SignInSucceeded(id, session.Id);
         meter.SignInAttempted(SignInResult.Succeeded);
-        return SignedIn(session, cookie, "Email verified");
+        return SignedIn(session, refresh, now, "Email verified");
     }
 
     private static AuthReply<SignedInDto> InvalidToken() =>
@@ -418,7 +418,7 @@ public sealed class AuthService(
         if (user is null)
         {
             passwords.VerifyDummy(write.Password);
-            return Rejected(userId: null, SignInResult.UnknownAccount);
+            return Rejected(userId: null, SignInResult.UnknownUser);
         }
 
         var now = time.GetUtcNow().UtcDateTime;
@@ -452,27 +452,27 @@ public sealed class AuthService(
         }
 
         var session = database.Sessions.Add(Session.Start(user.Id, userAgent, now)).Entity;
-        var (cookie, _) = AddRefreshToken(session, now);
+        var (refresh, _) = AddRefreshToken(session, now);
         await database.SaveChangesAsync();
         await transaction.CommitAsync();
 
         _log.SignInSucceeded(user.Id, session.Id);
         meter.SignInAttempted(SignInResult.Succeeded);
-        return SignedIn(session, cookie, "Signed in");
+        return SignedIn(session, refresh, now, "Signed in");
     }
 
     public async Task<AuthReply<SignedInDto>> RefreshAsync(string? presented)
     {
         if (presented is null)
         {
-            return RefreshRejected(RefreshRejection.MissingCookie, sessionId: null, RefreshCookieChange.None);
+            return RefreshRejected(RefreshRejection.MissingCookie, sessionId: null, AuthCookiesChange.None);
         }
 
         var hash = RefreshToken.Hash(presented);
         var token = await database.RefreshTokens.AsNoTracking().SingleOrDefaultAsync(t => t.TokenHash == hash);
         if (token is null)
         {
-            return RefreshRejected(RefreshRejection.UnknownToken, sessionId: null, RefreshCookieChange.Cleared);
+            return RefreshRejected(RefreshRejection.UnknownToken, sessionId: null, AuthCookiesChange.Cleared);
         }
 
         var now = time.GetUtcNow().UtcDateTime;
@@ -481,7 +481,7 @@ public sealed class AuthService(
             .SingleOrDefaultAsync(s => s.Id == token.SessionId && database.Users.Any(u => u.Id == s.UserId));
         if (session is null)
         {
-            return RefreshRejected(RefreshRejection.SessionEnded, token.SessionId, RefreshCookieChange.Cleared);
+            return RefreshRejected(RefreshRejection.SessionEnded, token.SessionId, AuthCookiesChange.Cleared);
         }
 
         if (token.RetiredAt is { } retiredAt)
@@ -497,7 +497,7 @@ public sealed class AuthService(
         if (stillActive == 0)
         {
             await transaction.RollbackAsync();
-            return RefreshRejected(RefreshRejection.SessionEnded, session.Id, RefreshCookieChange.Cleared);
+            return RefreshRejected(RefreshRejection.SessionEnded, session.Id, AuthCookiesChange.Cleared);
         }
 
         var retired = await database.RefreshTokens
@@ -513,19 +513,19 @@ public sealed class AuthService(
             return await RetiredAsync(token, session, winnerRetiredAt ?? now, now);
         }
 
-        var (cookie, successor) = AddRefreshToken(session, now);
+        var (refresh, successor) = AddRefreshToken(session, now);
         await database.SaveChangesAsync();
         await transaction.CommitAsync();
 
         _log.SessionRefreshed(session.UserId, session.Id, successor.Id);
         meter.Refreshed(RefreshResult.Rotated);
-        return SignedIn(session, cookie, "Refreshed");
+        return SignedIn(session, refresh, now, "Refreshed");
     }
 
     public async Task<AuthReply<bool>> SignOutAsync(Guid userId, Guid sessionId)
     {
         await EndAsync(userId, sessionId, SessionEndReason.SignedOut, time.GetUtcNow().UtcDateTime);
-        return NoContent("Signed out", RefreshCookieChange.Cleared);
+        return NoContent("Signed out", AuthCookiesChange.Cleared);
     }
 
     public async Task<AuthReply<bool>> SignOutEverywhereAsync(Guid userId)
@@ -533,7 +533,7 @@ public sealed class AuthService(
         var ended = await EndAllAsync(
             userId, keep: null, SessionEndReason.SignedOutEverywhere, time.GetUtcNow().UtcDateTime);
         LogEnded(userId, ended, SessionEndReason.SignedOutEverywhere);
-        return NoContent("Signed out everywhere", RefreshCookieChange.Cleared);
+        return NoContent("Signed out everywhere", AuthCookiesChange.Cleared);
     }
 
     public Task<AuthReply<bool>> ChangePasswordAsync(Guid userId, Guid sessionId, ChangePasswordWrite write)
@@ -550,7 +550,7 @@ public sealed class AuthService(
 
             _log.PasswordChanged(userId, sessionId);
             LogEnded(userId, ended, SessionEndReason.PasswordChanged);
-            return NoContent("Password changed", RefreshCookieChange.None);
+            return NoContent("Password changed", AuthCookiesChange.None);
         },
         refuseFirst: async user =>
         {
@@ -667,7 +667,7 @@ public sealed class AuthService(
         invites.LogConverted(converted);
 
         _log.EmailChanged(userId);
-        return NoContent("Email changed", RefreshCookieChange.None);
+        return NoContent("Email changed", AuthCookiesChange.None);
     }
 
     public async Task<AuthReply<bool>> UndoEmailChangeAsync(string token, string recentPassword, string newPassword)
@@ -751,7 +751,7 @@ public sealed class AuthService(
 
         _log.EmailChangeUndone(userId);
         LogEnded(userId, ended, SessionEndReason.EmailChangeUndone);
-        return NoContent("Email change undone", RefreshCookieChange.None);
+        return NoContent("Email change undone", AuthCookiesChange.None);
     }
 
     private async Task<bool> ReserveGuessAsync(Guid undoId, DateTime now) =>
@@ -819,7 +819,7 @@ public sealed class AuthService(
 
             _log.UserDeleted(userId, sessionId);
             LogEnded(userId, ended, SessionEndReason.UserDeleted);
-            return NoContent("User deleted", RefreshCookieChange.Cleared);
+            return NoContent("User deleted", AuthCookiesChange.Cleared);
         });
     }
 
@@ -846,7 +846,7 @@ public sealed class AuthService(
         await EndAsync(userId, sessionId, SessionEndReason.EndedFromSessionList, time.GetUtcNow().UtcDateTime);
         return NoContent(
             "Session ended",
-            sessionId == currentSessionId ? RefreshCookieChange.Cleared : RefreshCookieChange.None);
+            sessionId == currentSessionId ? AuthCookiesChange.Cleared : AuthCookiesChange.None);
     }
 
     private async Task EndAsync(Guid userId, Guid sessionId, SessionEndReason reason, DateTime now)
@@ -961,7 +961,7 @@ public sealed class AuthService(
                 TooManyWrongPasswords,
                 StatusCodes.Status429TooManyRequests,
                 [new ApiError(null, ErrorCodes.TooManyRequests, TooManyWrongPasswords)]),
-            RefreshCookieChange.None,
+            AuthCookiesChange.None,
             retryAfter);
     }
 
@@ -975,7 +975,7 @@ public sealed class AuthService(
             message, StatusCodes.Status404NotFound, [new ApiError(null, ErrorCodes.NotFound, message)]);
     }
 
-    private static AuthReply<bool> NoContent(string message, RefreshCookieChange cookie) =>
+    private static AuthReply<bool> NoContent(string message, AuthCookiesChange cookie) =>
         new(ApiResponse<bool>.SuccessResponse(true, message, StatusCodes.Status204NoContent), cookie);
 
     private async Task<AuthReply<SignedInDto>> RetiredAsync(
@@ -995,30 +995,30 @@ public sealed class AuthService(
         meter.Refreshed(RefreshResult.Reused);
         await EndAsync(session.UserId, session.Id, SessionEndReason.TokenReused, now);
 
-        return new AuthReply<SignedInDto>(NotAuthenticated.Response<SignedInDto>(), RefreshCookieChange.Cleared);
+        return new AuthReply<SignedInDto>(NotAuthenticated.Response<SignedInDto>(), AuthCookiesChange.Cleared);
     }
 
-    private AuthReply<SignedInDto> RefreshRejected(string reason, Guid? sessionId, RefreshCookieChange cookie)
+    private AuthReply<SignedInDto> RefreshRejected(string reason, Guid? sessionId, AuthCookiesChange cookie)
     {
         _log.RefreshRejected(reason, sessionId);
         meter.Refreshed(RefreshResult.Rejected);
-        return new AuthReply<SignedInDto>(NotAuthenticated.Response<SignedInDto>(), cookie);
+        var code = reason == RefreshRejection.MissingCookie ? ErrorCodes.MissingRefreshCookie : ErrorCodes.NotAuthenticated;
+        return new AuthReply<SignedInDto>(NotAuthenticated.Response<SignedInDto>(code), cookie);
     }
 
-    private (RefreshCookieChange Cookie, RefreshToken Row) AddRefreshToken(Session session, DateTime now)
+    private (string Value, RefreshToken Row) AddRefreshToken(Session session, DateTime now)
     {
         var (row, value) = RefreshToken.Issue(session.Id, now);
         database.RefreshTokens.Add(row);
-        return (RefreshCookieChange.To(value, session.ExpiresAt - now), row);
+        return (value, row);
     }
 
-    private AuthReply<SignedInDto> SignedIn(Session session, RefreshCookieChange cookie, string message)
+    private AuthReply<SignedInDto> SignedIn(Session session, string refresh, DateTime now, string message)
     {
         var token = tokens.Issue(session.UserId, session.Id);
         return new AuthReply<SignedInDto>(
-            ApiResponse<SignedInDto>.SuccessResponse(
-                new SignedInDto(token.Value, token.ExpiresAt, session.ExpiresAt), message),
-            cookie);
+            ApiResponse<SignedInDto>.SuccessResponse(new SignedInDto(token.ExpiresAt, session.ExpiresAt), message),
+            AuthCookiesChange.SignedIn(token.Value, refresh, session.ExpiresAt - now));
     }
 
     private async Task<DateTime?> CountFailureAsync(User user, DateTime now)

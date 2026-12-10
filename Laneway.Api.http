@@ -24,10 +24,10 @@ Content-Type: application/json
 
 > {%
 client.global.set("email", response.body.data.user.email);
-client.global.set("accessToken", response.body.data.accessToken);
+client.global.set("accessToken", response.headers.valuesOf("Set-Cookie").find(c => c.startsWith("__Host-Http-lnw_access=")).split(";")[0].split("=")[1]);
 %}
 
-### Sign in as the actor. 200 with a new access token, a second session, and its refresh cookie.
+### Sign in as the actor. 200 with the access and refresh cookies for a second session.
 POST {{Laneway_Api_HostAddress}}/api/v1/auth/sign-in
 X-Laneway-Csrf: 1
 Sec-Fetch-Site: same-site
@@ -39,15 +39,15 @@ Content-Type: application/json
   "password": "{{password}}"
 }
 
-> {% client.global.set("accessToken", response.body.data.accessToken); %}
+> {% client.global.set("accessToken", response.headers.valuesOf("Set-Cookie").find(c => c.startsWith("__Host-Http-lnw_access=")).split(";")[0].split("=")[1]); %}
 
-### Trade the refresh cookie from sign-in for a new access token. 200, and the cookie rotates.
+### Trade the refresh cookie from sign-in for a new access token. 200, both cookies come back, and the refresh cookie rotates.
 POST {{Laneway_Api_HostAddress}}/api/v1/auth/refresh
 X-Laneway-Csrf: 1
 Sec-Fetch-Site: same-site
 Origin: {{WebAppOrigin}}
 
-> {% client.global.set("accessToken", response.body.data.accessToken); %}
+> {% client.global.set("accessToken", response.headers.valuesOf("Set-Cookie").find(c => c.startsWith("__Host-Http-lnw_access=")).split(";")[0].split("=")[1]); %}
 
 ### List the actor's sessions. 200 with two, and the sign-in one has "current": true.
 GET {{Laneway_Api_HostAddress}}/api/v1/auth/sessions
@@ -76,10 +76,11 @@ Content-Type: application/json
 
 > {% if (response.status === 204) client.global.set("password", client.global.get("newPassword")); %}
 
-### Read the profile with no token. 401 notAuthenticated.
+### Read the profile with no token. 401 notAuthenticated. The cookie jar is off, or the access cookie would sign the request in.
+# @no-cookie-jar
 GET {{Laneway_Api_HostAddress}}/api/v1/profile
 
-### Sign out of this session. 204, and the API clears the refresh cookie.
+### Sign out of this session. 204, and the API clears both cookies.
 POST {{Laneway_Api_HostAddress}}/api/v1/auth/sign-out
 Authorization: Bearer {{accessToken}}
 
@@ -99,7 +100,7 @@ Content-Type: application/json
   "password": "{{password}}"
 }
 
-> {% client.global.set("accessToken", response.body.data.accessToken); %}
+> {% client.global.set("accessToken", response.headers.valuesOf("Set-Cookie").find(c => c.startsWith("__Host-Http-lnw_access=")).split(";")[0].split("=")[1]); %}
 
 ### Sign out of every session. 204.
 POST {{Laneway_Api_HostAddress}}/api/v1/auth/sign-out-everywhere
@@ -117,7 +118,7 @@ Content-Type: application/json
   "password": "{{password}}"
 }
 
-> {% client.global.set("accessToken", response.body.data.accessToken); %}
+> {% client.global.set("accessToken", response.headers.valuesOf("Set-Cookie").find(c => c.startsWith("__Host-Http-lnw_access=")).split(";")[0].split("=")[1]); %}
 
 ### Create a workspace with no description. It comes back with "description": "" and "visibility": "Public".
 POST {{Laneway_Api_HostAddress}}/api/v1/workspaces
@@ -144,6 +145,10 @@ Content-Type: application/json
 
 ### Search workspaces by visibility name.
 GET {{Laneway_Api_HostAddress}}/api/v1/workspaces?visibility=Private
+Authorization: Bearer {{accessToken}}
+
+### List workspaces newest first. The default "createdAt" lists them oldest first.
+GET {{Laneway_Api_HostAddress}}/api/v1/workspaces?sort=-createdAt
 Authorization: Bearer {{accessToken}}
 
 ### Create a board with "Workspace" visibility. The response has no title or ownerId.
@@ -254,7 +259,7 @@ Authorization: Bearer {{accessToken}}
 GET {{Laneway_Api_HostAddress}}/api/v1/lists/{{listId}}/cards?dueDate=2026-10-01
 Authorization: Bearer {{accessToken}}
 
-### Read the board view. labels holds both labels by name, and lists holds both lists in position order, each with its open cards. Cards carry hasDescription in place of description.
+### Read the board view. labels holds both labels by name, and lists holds both lists in position order, each with its open cards. Cards carry hasDescription in place of description. viewer gives the caller's role, whether they are a member, and the commenting and addingMembers settings.
 GET {{Laneway_Api_HostAddress}}/api/v1/boards/{{boardId}}
 Authorization: Bearer {{accessToken}}
 
@@ -1287,7 +1292,7 @@ Content-Type: application/json
 client.global.set("doomedUserId", response.body.data.user.id);
 client.global.set("doomedEmail", response.body.data.user.email);
 client.global.set("doomedUsername", response.body.data.user.username);
-client.global.set("doomedToken", response.body.data.accessToken);
+client.global.set("doomedToken", response.headers.valuesOf("Set-Cookie").find(c => c.startsWith("__Host-Http-lnw_access=")).split(";")[0].split("=")[1]);
 %}
 
 ### Create a workspace as that user. Their work outlives them.
