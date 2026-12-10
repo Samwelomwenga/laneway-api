@@ -20,11 +20,10 @@ public record BoardDto
 
 public record BoardViewDto : BoardDto
 {
-    public BoardViewDto(BoardDto board, List<LabelDto> labels, List<BoardListDto> lists, BoardViewerDto viewer) : base(board)
+    public BoardViewDto(BoardDto board, List<LabelDto> labels, List<BoardListDto> lists) : base(board)
     {
         Labels = labels;
         Lists = lists;
-        Viewer = viewer;
     }
 
     [JsonPropertyOrder(1)]
@@ -32,24 +31,6 @@ public record BoardViewDto : BoardDto
 
     [JsonPropertyOrder(1)]
     public List<BoardListDto> Lists { get; init; }
-
-    [JsonPropertyOrder(1)]
-    public BoardViewerDto Viewer { get; init; }
-}
-
-public record BoardViewerDto
-(
-    Role Role,
-    bool IsMember,
-    BoardCommenting Commenting,
-    BoardAddingMembers AddingMembers
-)
-{
-    public static BoardViewerDto Of(BoardStanding standing)
-    {
-        ArgumentNullException.ThrowIfNull(standing);
-        return new(standing.Role, standing.IsMember, standing.Commenting, standing.AddingMembers);
-    }
 }
 
 public record CreateBoardDto
