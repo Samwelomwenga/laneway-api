@@ -13,6 +13,13 @@ public class CopyJobsController : ApiControllerBase
         _copyJobService = copyJobService;
     }
 
+    [HttpGet]
+    public async Task<ActionResult<ApiResponse<List<CopyJobDto>>>> GetCopyJobs()
+    {
+        var response = await _copyJobService.GetAllAsync();
+        return ToActionResult(response);
+    }
+
     [HttpGet("{id}")]
     public async Task<ActionResult<ApiResponse<CopyJobDto>>> GetCopyJob(Guid id)
     {

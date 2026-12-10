@@ -4,11 +4,14 @@ namespace Laneway.Api;
 
 public interface ICopyJobService
 {
+    Task<ApiResponse<List<CopyJobDto>>> GetAllAsync();
     Task<ApiResponse<CopyJobDto>> GetByIdAsync(Guid id);
 }
 
 public sealed class CopyJobService : ICopyJobService
 {
+    private const int ListLimit = 100;
+
     private readonly ApplicationDbContext _context;
     private readonly Actor _actor;
     private readonly Readable _readable;
@@ -18,6 +21,19 @@ public sealed class CopyJobService : ICopyJobService
         _context = context;
         _actor = actor;
         _readable = readable;
+    }
+
+    public async Task<ApiResponse<List<CopyJobDto>>> GetAllAsync()
+    {
+        var jobs = await _context.CopyJobs.AsNoTracking()
+            .Where(job => job.CreatedBy == _actor.Id)
+            .OrderByDescending(job => job.CreatedAt)
+            .ThenByDescending(job => job.Id)
+            .Take(ListLimit)
+            .ToListAsync();
+
+        return ApiResponse<List<CopyJobDto>>.SuccessResponse(
+            jobs.ConvertAll(CopyJobView.Of), "Copy jobs retrieved successfully");
     }
 
     public async Task<ApiResponse<CopyJobDto>> GetByIdAsync(Guid id)
