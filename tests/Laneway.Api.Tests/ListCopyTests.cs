@@ -595,6 +595,8 @@ public class ListCopyTests : ApiTests
                 Id = id,
                 Kind = CopyJobKind.List,
                 SourceId = sourceId,
+                BoardId = Guid.NewGuid(),
+                DestinationId = Guid.NewGuid(),
                 Request = JsonSerializer.SerializeToDocument(request),
                 Status = status,
                 Attempts = attempts,

@@ -56,6 +56,8 @@ public sealed class BoardCopyService : IBoardCopyService
             Id = Guid.NewGuid(),
             Kind = CopyJobKind.Board,
             SourceId = id,
+            BoardId = id,
+            DestinationId = workspaceId,
             Request = CopyRequests.Of(write),
             Status = CopyJobStatus.Queued,
             CreatedAt = DateTime.UtcNow,

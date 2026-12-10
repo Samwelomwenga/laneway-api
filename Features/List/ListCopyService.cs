@@ -66,6 +66,8 @@ public sealed class ListCopyService : IListCopyService
             Id = Guid.NewGuid(),
             Kind = CopyJobKind.List,
             SourceId = id,
+            BoardId = access.Target.BoardId,
+            DestinationId = boardId,
             Request = CopyRequests.Of(write),
             Status = CopyJobStatus.Queued,
             CreatedAt = DateTime.UtcNow,

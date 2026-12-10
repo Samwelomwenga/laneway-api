@@ -132,6 +132,8 @@ public class BoardCopyActivityTests : ApiTests
                 Id = id,
                 Kind = CopyJobKind.Board,
                 SourceId = source.Id,
+                BoardId = Guid.NewGuid(),
+                DestinationId = Guid.NewGuid(),
                 Request = JsonSerializer.SerializeToDocument(new { workspaceId = Guid.NewGuid() }),
                 Status = CopyJobStatus.Queued,
                 CreatedAt = DateTime.UtcNow,

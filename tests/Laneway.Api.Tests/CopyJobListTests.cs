@@ -93,6 +93,43 @@ public class CopyJobListTests : ApiTests
         Assert.Contains(id, (await ListAsync()).Select(job => job.Id));
     }
 
+    [Fact]
+    public async Task A_list_copy_names_the_source_board_and_the_target_board()
+    {
+        var workspace = await CreateWorkspaceAsync("Design");
+        var from = await CreateBoardAsync(workspace.Id, "Roadmap");
+        var into = await CreateBoardAsync(workspace.Id, "Sprint 14");
+        var list = await CreateListAsync(from.Id, "To do");
+
+        var job = await CopyListAsync(list.Id, into.Id);
+
+        Assert.Equal(list.Id, job.SourceId);
+        Assert.Equal(from.Id, job.BoardId);
+        Assert.Equal(into.Id, job.DestinationId);
+        Assert.Equal((from.Id, into.Id), await ListedPlacesAsync(job.Id));
+    }
+
+    [Fact]
+    public async Task A_board_copy_names_the_source_board_and_the_target_workspace()
+    {
+        var from = await CreateWorkspaceAsync("Design");
+        var into = await CreateWorkspaceAsync("Marketing");
+        var board = await CreateBoardAsync(from.Id, "Roadmap");
+
+        var job = await CopyBoardAsync(board.Id, into.Id);
+
+        Assert.Equal(board.Id, job.SourceId);
+        Assert.Equal(board.Id, job.BoardId);
+        Assert.Equal(into.Id, job.DestinationId);
+        Assert.Equal((board.Id, into.Id), await ListedPlacesAsync(job.Id));
+    }
+
+    private async Task<(Guid BoardId, Guid DestinationId)> ListedPlacesAsync(Guid id)
+    {
+        var listed = Assert.Single(await ListAsync(), job => job.Id == id);
+        return (listed.BoardId, listed.DestinationId);
+    }
+
     private async Task<List<CopyJobDto>> ListAsync()
     {
         using var response = await GetAsync(CopyJobsPath);
@@ -113,6 +150,8 @@ public class CopyJobListTests : ApiTests
                 Id = id,
                 Kind = CopyJobKind.List,
                 SourceId = Guid.NewGuid(),
+                BoardId = Guid.NewGuid(),
+                DestinationId = Guid.NewGuid(),
                 Request = JsonSerializer.SerializeToDocument(new { boardId = Guid.NewGuid() }),
                 Status = status,
                 CreatedAt = createdAt,

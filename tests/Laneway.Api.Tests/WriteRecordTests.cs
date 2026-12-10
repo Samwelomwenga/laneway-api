@@ -83,6 +83,8 @@ public class StoredCopyBodyTests : ApiTests
                 Id = id,
                 Kind = kind,
                 SourceId = sourceId,
+                BoardId = Guid.NewGuid(),
+                DestinationId = Guid.NewGuid(),
                 Request = JsonDocument.Parse(request),
                 Status = CopyJobStatus.Queued,
                 CreatedAt = DateTime.UtcNow,
