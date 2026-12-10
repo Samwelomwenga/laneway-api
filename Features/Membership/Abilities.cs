@@ -34,9 +34,6 @@ public static class Abilities
         WorkspaceMember, BoardSettings
     ];
 
-    private static readonly Refusal ArchivedBoard =
-        new(ErrorCodes.Archived, ArchiveErrors.RestoreFirstMessage(TreeItem.Board, TreeItem.Board));
-
     public static AbilitiesDto ForBoard(BoardStanding standing, bool archived, Guid callerId)
     {
         ArgumentNullException.ThrowIfNull(standing);
@@ -151,11 +148,32 @@ public static class Abilities
             foreach (var grant in _grants)
             {
                 var keeps = grant.Action == Read
-                    || (grant.Subject == Board && grant.Action is Archive or Delete);
-                archived._grants.Add(keeps ? grant : new Grant(grant.Action, grant.Subject, ArchivedBoard, null));
+                    || (grant.Subject == Board && grant.Action is Archive or Delete)
+                    || (grant.Subject == BoardMember && grant.Action == Delete);
+                archived._grants.Add(keeps
+                    ? grant
+                    : new Grant(grant.Action, grant.Subject, ArchivedRefusal(grant.Action, grant.Subject), null));
             }
 
             return archived;
+        }
+
+        private static Refusal ArchivedRefusal(string action, string subject)
+        {
+            var item = subject switch
+            {
+                List => TreeItem.List,
+                Card => TreeItem.Card,
+                Label => TreeItem.Label,
+                Checklist => TreeItem.Checklist,
+                Attachment => TreeItem.Attachment,
+                Comment => TreeItem.Comment,
+                Board or BoardSettings or BoardMember or Invite => TreeItem.Board,
+                _ => throw new ArgumentOutOfRangeException(nameof(subject), subject, "No archived message for this subject.")
+            };
+            return new Refusal(ErrorCodes.Archived, action == Archive
+                ? ArchiveErrors.RestoreFirstMessage(TreeItem.Board, item)
+                : ArchiveErrors.ReadOnlyMessage(TreeItem.Board, item));
         }
 
         // CASL lets a later rule override an earlier one, so every inverted rule goes after every allowed one.

@@ -173,6 +173,8 @@ public static class ArchiveErrors
     public static ApiResponse<T> ReadOnly<T>(TreeItem archived, TreeItem subject) =>
         Blocked<T>(archived, null, Describe(archived, subject));
 
+    public static string ReadOnlyMessage(TreeItem archived, TreeItem subject) => Describe(archived, subject);
+
     public static ApiResponse<T> NoCreate<T>(TreeItem archived, string? field, TreeItem subject) =>
         Blocked<T>(archived, field, Describe(archived, subject));
 

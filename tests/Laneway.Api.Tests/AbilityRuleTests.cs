@@ -19,7 +19,7 @@ public class AbilityRuleTests
     private static readonly string WorkspaceMember = Refusals.RequiresWorkspaceMember.Message;
     private static readonly string WorkspaceAdmin = Refusals.RequiresWorkspaceAdmin.Message;
     private const string AlreadyMember = "You're already on this board.";
-    private const string Archived = "This board is archived. Restore the board first.";
+    private const string Archived = "This board is archived.";
 
     [Fact]
     public void A_board_admin_may_do_everything_but_change_others_comments()
@@ -196,30 +196,42 @@ public class AbilityRuleTests
     }
 
     [Fact]
-    public void An_archived_board_leaves_an_admin_only_archive_and_delete_on_the_board()
+    public void An_archived_board_leaves_an_admin_archive_delete_and_member_removal()
     {
         var rules = Board(Role.Admin, selfJoin: true, archived: true);
 
         Assert.Equal(
         [
             "+ read,delete,archive Board",
-            "+ read List,Card,Label,Checklist,Attachment,Comment,Activity,BoardMember,Invite",
+            "+ read List,Card,Label,Checklist,Attachment,Comment,Activity,Invite",
+            "+ read,delete BoardMember",
+            $"+ delete BoardMember {Self}",
+            "- create,update,delete,move List | The board this list is on is archived.",
+            "- archive List | The board this list is on is archived. Restore the board first.",
+            "- create,update,delete,move Card | The board this card is on is archived.",
+            "- archive Card | The board this card is on is archived. Restore the board first.",
+            "- create,update,delete,move Checklist | The board this checklist is on is archived.",
+            "- archive Checklist | The board this checklist is on is archived. Restore the board first.",
+            "- create,update,delete Label | The board this label is on is archived.",
+            "- create,update,delete Attachment | The board this attachment is on is archived.",
             $"- update,move,join Board | {Archived}",
-            $"- create,update,delete,move,archive List,Card,Checklist | {Archived}",
-            $"- create,update,delete Label,Attachment,Comment,BoardMember | {Archived}",
+            $"- create,update BoardMember | {Archived}",
             $"- delete Invite | {Archived}",
-            $"- update BoardSettings | {Archived}"
+            $"- update BoardSettings | {Archived}",
+            "- create,update,delete Comment | The board this comment is on is archived."
         ], rules);
     }
 
     [Fact]
-    public void An_archived_board_keeps_the_role_reason_on_archive_and_delete_for_a_normal_member()
+    public void An_archived_board_keeps_the_role_rules_on_archive_delete_and_member_removal_for_a_normal_member()
     {
         var rules = Board(Role.Normal, archived: true);
 
         Assert.Contains($"- delete,archive Board | {BoardAdmin}", rules);
         Assert.Contains($"- update,move,join Board | {Archived}", rules);
-        Assert.DoesNotContain(rules, rule => rule.Contains(CallerId.ToString(), StringComparison.Ordinal));
+        Assert.Contains($"+ delete BoardMember {Self}", rules);
+        Assert.Contains($"- delete BoardMember {NotSelf} | {BoardAdmin}", rules);
+        Assert.Contains($"- create,update BoardMember | {Archived}", rules);
     }
 
     [Fact]
