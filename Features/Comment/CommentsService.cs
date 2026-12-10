@@ -74,7 +74,7 @@ public class CommentService : ICommentService
     {
         ArgumentNullException.ThrowIfNull(write);
 
-        var found = await FindAsync<ActivityEntryDto>(id, adminMayDelete: false);
+        var found = await FindAsync<ActivityEntryDto>(id, BoardAction.EditComment);
         if (found.Refused is { } refused)
         {
             return refused;
@@ -94,7 +94,7 @@ public class CommentService : ICommentService
 
     public async Task<ApiResponse<bool>> DeleteAsync(Guid id)
     {
-        var found = await FindAsync<bool>(id, adminMayDelete: true);
+        var found = await FindAsync<bool>(id, BoardAction.DeleteComment);
         if (found.Refused is { } refused)
         {
             return refused;
@@ -106,7 +106,7 @@ public class CommentService : ICommentService
         return ApiResponse<bool>.SuccessResponse(true, "Comment deleted successfully", 204);
     }
 
-    private async Task<(ActivityEntry? Comment, ApiResponse<T>? Refused)> FindAsync<T>(Guid id, bool adminMayDelete)
+    private async Task<(ActivityEntry? Comment, ApiResponse<T>? Refused)> FindAsync<T>(Guid id, BoardAction action)
     {
         var userId = _actor.Id;
         var access = await _readable.CommentAsync(id, userId);
@@ -116,17 +116,9 @@ public class CommentService : ICommentService
         }
 
         var comment = access.Target;
-        if (!(adminMayDelete && access.Standing.Role == Role.Admin))
+        if (BoardRules.CommentRefusal(access.Standing, action, comment.CreatedBy == userId) is { } refusal)
         {
-            if (BoardRules.Refusal(access.Standing, BoardAction.Comment) is { } refusal)
-            {
-                return (null, _readable.Refused<T>(refusal, AccessTarget.Comment, id, userId));
-            }
-
-            if (comment.CreatedBy != userId)
-            {
-                return (null, _readable.Refused<T>(Refusals.NotAuthor, AccessTarget.Comment, id, userId));
-            }
+            return (null, _readable.Refused<T>(refusal, AccessTarget.Comment, id, userId));
         }
 
         return await _archive.OnCardAsync(comment.CardId!.Value) is { } archived

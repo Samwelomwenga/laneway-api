@@ -243,7 +243,7 @@ public class BoardService : IBoardService
 
         var workspaceId = write.WorkspaceId;
         var target = await _readable.WorkspaceAsync(workspaceId, _actor.Id);
-        if (_readable.TargetDenies(target, WorkspaceAction.CreateBoard, "workspaceId", workspaceId, _actor.Id, out denied))
+        if (_readable.TargetDenies(target, WorkspaceAction.MoveBoardIn, "workspaceId", workspaceId, _actor.Id, out denied))
         {
             return denied;
         }

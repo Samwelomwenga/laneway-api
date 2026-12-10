@@ -191,10 +191,8 @@ public class BoardMembersService : IBoardMembersService
     {
         var userId = _actor.Id;
         var access = await _readable.BoardAsync(boardId, userId);
-        var leaving = memberId == userId;
-        if (leaving
-                ? _readable.ReadDenies(access, AccessTarget.Board, boardId, userId, out ApiResponse<bool>? denied)
-                : _readable.Denies(access, BoardAction.Administer, AccessTarget.Board, boardId, userId, out denied))
+        var action = memberId == userId ? BoardAction.Leave : BoardAction.Administer;
+        if (_readable.Denies(access, action, AccessTarget.Board, boardId, userId, out ApiResponse<bool>? denied))
         {
             return denied;
         }
@@ -256,13 +254,8 @@ public class BoardMembersService : IBoardMembersService
     {
         var userId = _actor.Id;
         var access = await _readable.BoardAsync(boardId, userId);
-        if (_readable.ReadDenies(access, AccessTarget.Board, boardId, userId, out ApiResponse<T>? denied))
-        {
-            return denied;
-        }
-
-        return BoardRules.Refusal(access.Standing, BoardAction.AddMember) is { } refusal
-            ? _readable.Refused<T>(refusal, AccessTarget.Board, boardId, userId)
+        return _readable.Denies(access, BoardAction.ManageInvites, AccessTarget.Board, boardId, userId, out ApiResponse<T>? denied)
+            ? denied
             : null;
     }
 
