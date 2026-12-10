@@ -9,10 +9,12 @@ namespace Laneway.Api;
 public class WorkSpacesController : ApiControllerBase
 {
     private readonly IWorkSpaceService _workSpaceService;
+    private readonly IAbilitiesService _abilities;
 
-    public WorkSpacesController(IWorkSpaceService workSpaceService)
+    public WorkSpacesController(IWorkSpaceService workSpaceService, IAbilitiesService abilities)
     {
         _workSpaceService = workSpaceService;
+        _abilities = abilities;
     }
 
     [HttpGet]
@@ -26,6 +28,14 @@ public class WorkSpacesController : ApiControllerBase
     public async Task<ActionResult<ApiResponse<WorkspaceSummaryDto>>> GetWorkSpace(Guid id)
     {
         var response = await _workSpaceService.GetByIdAsync(id);
+        return ToActionResult(response);
+    }
+
+    [HttpGet("{id}/abilities")]
+    [NoQuery]
+    public async Task<ActionResult<ApiResponse<AbilitiesDto>>> GetWorkSpaceAbilities(Guid id)
+    {
+        var response = await _abilities.InWorkspaceAsync(id);
         return ToActionResult(response);
     }
 

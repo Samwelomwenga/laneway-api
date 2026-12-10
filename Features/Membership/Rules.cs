@@ -21,7 +21,8 @@ public enum WorkspaceAction
     Administer,
     ManageInvites,
     Leave,
-    MoveBoardIn
+    MoveBoardIn,
+    ReadActivity
 }
 
 public sealed record Refusal(string Code, string Message);
@@ -139,7 +140,8 @@ public static class WorkspaceRules
         {
             WorkspaceAction.CreateBoard
                 or WorkspaceAction.ListMembers
-                or WorkspaceAction.MoveBoardIn =>
+                or WorkspaceAction.MoveBoardIn
+                or WorkspaceAction.ReadActivity =>
                 standing.IsMember ? null : Refusals.RequiresWorkspaceMember,
             WorkspaceAction.Leave => null,
             WorkspaceAction.Administer or WorkspaceAction.ManageInvites => standing.Role == Role.Admin

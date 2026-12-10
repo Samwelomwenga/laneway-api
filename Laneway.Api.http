@@ -263,6 +263,14 @@ Authorization: Bearer {{accessToken}}
 GET {{Laneway_Api_HostAddress}}/api/v1/boards/{{boardId}}
 Authorization: Bearer {{accessToken}}
 
+### Read what the caller may do on the board. role is Admin, and rules holds CASL rules with every allowed rule before every inverted one.
+GET {{Laneway_Api_HostAddress}}/api/v1/boards/{{boardId}}/abilities
+Authorization: Bearer {{accessToken}}
+
+### Read what the caller may do in the workspace. role is Admin.
+GET {{Laneway_Api_HostAddress}}/api/v1/workspaces/{{workspaceId}}/abilities
+Authorization: Bearer {{accessToken}}
+
 ### Ask the board view for archived lists. 400 unknownField on archived, because the view takes no query keys. Archived lists come from GET /boards/{boardId}/lists?archived=only.
 GET {{Laneway_Api_HostAddress}}/api/v1/boards/{{boardId}}?archived=only
 Authorization: Bearer {{accessToken}}

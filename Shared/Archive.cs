@@ -180,7 +180,10 @@ public static class ArchiveErrors
         new(field, ErrorCodes.Archived, Describe(archived, subject));
 
     public static ApiResponse<T> RestoreFirst<T>(TreeItem archived, TreeItem subject) =>
-        Blocked<T>(archived, null, $"{Describe(archived, subject)} Restore the {Word(archived)} first.");
+        Blocked<T>(archived, null, RestoreFirstMessage(archived, subject));
+
+    public static string RestoreFirstMessage(TreeItem archived, TreeItem subject) =>
+        $"{Describe(archived, subject)} Restore the {Word(archived)} first.";
 
     public static ApiResponse<T> NotArchived<T>(TreeItem subject) =>
         ApiResponse<T>.ErrorResponse($"This {Word(subject)} isn't archived", 409,

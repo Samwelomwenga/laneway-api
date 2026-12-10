@@ -8,11 +8,13 @@ public class BoardsController : ApiControllerBase
 {
     private readonly IBoardService _boardService;
     private readonly IBoardCopyService _boardCopyService;
+    private readonly IAbilitiesService _abilities;
 
-    public BoardsController(IBoardService boardService, IBoardCopyService boardCopyService)
+    public BoardsController(IBoardService boardService, IBoardCopyService boardCopyService, IAbilitiesService abilities)
     {
         _boardService = boardService;
         _boardCopyService = boardCopyService;
+        _abilities = abilities;
     }
 
     [HttpGet("/api/v1/workspaces/{workspaceId}/boards")]
@@ -28,6 +30,14 @@ public class BoardsController : ApiControllerBase
     public async Task<ActionResult<ApiResponse<BoardViewDto>>> GetBoard(Guid id)
     {
         var response = await _boardService.GetByIdAsync(id);
+        return ToActionResult(response);
+    }
+
+    [HttpGet("{id}/abilities")]
+    [NoQuery]
+    public async Task<ActionResult<ApiResponse<AbilitiesDto>>> GetBoardAbilities(Guid id)
+    {
+        var response = await _abilities.OnBoardAsync(id);
         return ToActionResult(response);
     }
 
