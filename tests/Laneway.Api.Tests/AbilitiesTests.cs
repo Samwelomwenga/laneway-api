@@ -152,6 +152,8 @@ public class AbilitiesTests : AccessMatrix
                          $"/api/v1/boards/{place.BoardId}/workspace", new { workspaceId = place.WorkspaceId }, admin)),
                      ("update", "List", () => PutAsync($"/api/v1/lists/{content.ListId}", new { name = "Renamed" }, admin)),
                      ("archive", "List", () => PutAsync($"/api/v1/lists/{content.ListId}/archived", new { value = true }, admin)),
+                     ("delete", "List", () => DeleteAsync($"/api/v1/lists/{content.ArchivedListId}", admin)),
+                     ("delete", "Card", () => DeleteAsync($"/api/v1/cards/{content.ArchivedCardId}", admin)),
                      ("update", "Card", () => PutAsync(
                          $"/api/v1/cards/{content.CardId}", new { title = "Renamed", isDueComplete = false }, admin)),
                      ("update", "Label", () => PutAsync($"/api/v1/labels/{content.LabelId}", new { name = "Renamed" }, admin)),
