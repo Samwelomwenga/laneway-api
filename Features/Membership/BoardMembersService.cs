@@ -160,17 +160,17 @@ public class BoardMembersService : IBoardMembersService
             return denied;
         }
 
-        if (await _archive.OnBoardAsync(boardId) is { } archived)
-        {
-            return ArchiveErrors.ReadOnly<BoardMemberDto>(archived, TreeItem.Board);
-        }
-
         await using var transaction = await _context.Database.BeginTransactionAsync();
         await _context.TryLockBoardAsync(boardId);
         var found = await MemberAsync(boardId, memberId);
         if (found is null)
         {
             return Members.NotFound<BoardMemberDto>();
+        }
+
+        if (await _archive.OnBoardAsync(boardId) is { } archived)
+        {
+            return ArchiveErrors.ReadOnly<BoardMemberDto>(archived, TreeItem.Board);
         }
 
         var (member, user) = (found.Member, found.User);

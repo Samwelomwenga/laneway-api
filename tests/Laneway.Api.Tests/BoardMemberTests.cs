@@ -359,6 +359,18 @@ public class BoardMemberTests : ApiTests
     }
 
     [Fact]
+    public async Task On_an_archived_board_changing_a_missing_member_is_still_404_before_the_archived_409()
+    {
+        var workspace = await CreateWorkspaceAsync("Design");
+        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
+        await SetBoardArchivedAsync(board.Id, true);
+
+        using var response = await PutAsync($"{BoardMembersPath(board.Id)}/{Guid.NewGuid()}", new { role = "Observer" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task On_an_archived_board_an_admin_removes_a_member_and_a_member_leaves()
     {
         var workspace = await CreateWorkspaceAsync("Design");
