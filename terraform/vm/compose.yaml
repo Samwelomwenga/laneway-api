@@ -18,6 +18,8 @@ services:
       - log_connections=off
       - -c
       - shared_buffers=3GB
+      - -c
+      - huge_pages=on
     shm_size: 256mb
     volumes:
       - type: bind

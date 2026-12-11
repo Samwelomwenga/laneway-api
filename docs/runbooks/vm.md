@@ -225,7 +225,7 @@ Every change in [What a replace keeps](#what-a-replace-keeps) goes in as its own
    ```
 
    `delete+create` means Terraform destroys the old instance before it launches the new one. The free allowance has no room for two. Anything else in the list, a `delete` on `oci_core_volume.data` most of all, means stop.
-2. Pick a time away from the 03:00 UTC backup and the 04:00 UTC patch reboot, and away from a release. Take a fresh dump on the VM and check it says `result=ok`:
+2. Pick a time away from the 23:00 UTC backup and the 04:00 UTC patch reboot, and away from a release. Take a fresh dump on the VM and check it says `result=ok`:
 
    ```sh
    sudo systemctl start laneway-backup.service
@@ -250,9 +250,10 @@ Every change in [What a replace keeps](#what-a-replace-keeps) goes in as its own
    systemctl status laneway.service alloy.service
    sudo docker ps
    curl --fail http://127.0.0.1:8080/health/ready
+   grep -E 'HugePages_Total|Hugepagesize' /proc/meminfo
    ```
 
-   `docker ps` shows `laneway-api-1`, `laneway-postgres-1` and `laneway-cloudflared-1` running, and `/health/ready` answers `Healthy`. Then check `https://laneway-api.samwelomwenga.com/health/ready` from the laptop.
+   `docker ps` shows `laneway-api-1`, `laneway-postgres-1` and `laneway-cloudflared-1` running, and `/health/ready` answers `Healthy`. `HugePages_Total` is 1700 at a `Hugepagesize` of 2048 kB. Those 3.4 GB count as used memory, which keeps memory p95 above Oracle's 20% idle floor. Postgres runs with `huge_pages=on`, so it won't start if the kernel couldn't reserve them. Then check `https://laneway-api.samwelomwenga.com/health/ready` from the laptop.
 
 ## The tailnet node swap
 
