@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Testing;
 using Xunit;
 
@@ -313,6 +314,79 @@ public class BoardMemberTests : ApiTests
         using var response = await PutAsync($"{BoardMembersPath(board.Id)}/{ActorId}", new { role = "Observer" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task On_an_archived_board_adding_inviting_joining_and_changing_a_role_are_409_archived()
+    {
+        var workspace = await CreateWorkspaceAsync("Design");
+        var board = await CreateBoardAsync(workspace.Id, "Roadmap", BoardVisibility.Workspace);
+        var normal = await AddBoardMemberAsync(board.Id, BoardRole.Normal);
+        var outsider = await CreateUserAsync();
+        var joiner = await AddWorkspaceMemberAsync(workspace.Id, WorkspaceRole.Normal);
+        await SetBoardArchivedAsync(board.Id, true);
+
+        using var added = await PostAsync(BoardMembersPath(board.Id), new { userId = outsider.Id });
+        using var invited = await PostAsync(BoardMembersPath(board.Id), new { email = NewEmail() });
+        using var joined = await PostAsync(BoardMembersPath(board.Id), new { userId = joiner.Id }, joiner);
+        using var demoted = await PutAsync($"{BoardMembersPath(board.Id)}/{normal.Id}", new { role = "Observer" });
+
+        foreach (var response in new[] { added, invited, joined, demoted })
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            var error = Assert.Single(await response.ReadErrors());
+            Assert.Equal((ErrorCodes.Archived, "This board is archived."), (error.Code, error.Message));
+        }
+
+        var members = await FromDatabaseAsync(database => database.BoardMembers
+            .Where(member => member.BoardId == board.Id)
+            .ToDictionaryAsync(member => member.UserId, member => member.Role));
+        Assert.Equal(new Dictionary<Guid, BoardRole> { [ActorId] = BoardRole.Admin, [normal.Id] = BoardRole.Normal }, members);
+        Assert.False(await FromDatabaseAsync(database => database.Invites.AnyAsync()));
+    }
+
+    [Fact]
+    public async Task On_an_archived_board_an_unknown_user_is_still_400_before_the_archived_409()
+    {
+        var workspace = await CreateWorkspaceAsync("Design");
+        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
+        await SetBoardArchivedAsync(board.Id, true);
+
+        using var response = await PostAsync(BoardMembersPath(board.Id), new { userId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(ErrorCodes.NotFound, Assert.Single(await response.ReadErrors()).Code);
+    }
+
+    [Fact]
+    public async Task On_an_archived_board_changing_a_missing_member_is_still_404_before_the_archived_409()
+    {
+        var workspace = await CreateWorkspaceAsync("Design");
+        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
+        await SetBoardArchivedAsync(board.Id, true);
+
+        using var response = await PutAsync($"{BoardMembersPath(board.Id)}/{Guid.NewGuid()}", new { role = "Observer" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task On_an_archived_board_an_admin_removes_a_member_and_a_member_leaves()
+    {
+        var workspace = await CreateWorkspaceAsync("Design");
+        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
+        var normal = await AddBoardMemberAsync(board.Id, BoardRole.Normal);
+        var observer = await AddBoardMemberAsync(board.Id, BoardRole.Observer);
+        await SetBoardArchivedAsync(board.Id, true);
+
+        using var removed = await DeleteAsync($"{BoardMembersPath(board.Id)}/{normal.Id}");
+        using var left = await DeleteAsync($"{BoardMembersPath(board.Id)}/{observer.Id}", observer);
+
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NoContent], [removed.StatusCode, left.StatusCode]);
+        Assert.Equal([ActorId], await FromDatabaseAsync(database => database.BoardMembers
+            .Where(member => member.BoardId == board.Id)
+            .Select(member => member.UserId)
+            .ToListAsync()));
     }
 
     [Fact]

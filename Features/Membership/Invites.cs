@@ -146,6 +146,27 @@ public sealed class Invites(
     }
 
     /// <summary>
+    /// Marks every live invite for the place for deletion with the caller's next save. Pass what it returns to
+    /// <see cref="LogDropped"/> once that save commits.
+    /// </summary>
+    public async Task<List<Invite>> DropAsync(InvitePlace place, Guid placeId)
+    {
+        var live = await LiveIn(place, placeId).ToListAsync();
+        database.Invites.RemoveRange(live);
+        return live;
+    }
+
+    public void LogDropped(IEnumerable<Invite> dropped)
+    {
+        ArgumentNullException.ThrowIfNull(dropped);
+
+        foreach (var invite in dropped)
+        {
+            _log.InviteRevoked(actor.Id, invite);
+        }
+    }
+
+    /// <summary>
     /// Deletes every live invite for the user's current address and adds the user to each place they aren't in yet,
     /// as added by whoever sent the invite. Call it inside the transaction that proves the user owns the address, and
     /// pass what it returns to <see cref="LogConverted"/> once that transaction commits. See ADR 0010.

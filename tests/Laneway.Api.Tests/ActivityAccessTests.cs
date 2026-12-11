@@ -80,6 +80,30 @@ public class ActivityAccessTests : AccessMatrix
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
+    [Theory]
+    [InlineData(WorkspaceVisibility.Private)]
+    [InlineData(WorkspaceVisibility.Public)]
+    public async Task The_workspace_activity_rule_allows_exactly_who_reads_workspace_entries(WorkspaceVisibility visibility)
+    {
+        var callers = await CallersAsync();
+        var place = await SeedPlaceAsync(visibility, BoardVisibility.Private);
+        var entry = await SeedEntryAsync(ActivityType.UpdateWorkspace, place.WorkspaceId);
+
+        var failures = new List<string>();
+        foreach (var caller in Everyone)
+        {
+            var allowed = await AllowsActivityAsync(place.WorkspaceId, callers[caller]);
+            var reads = (await FilterAsync("type=updateWorkspace&pageSize=100", callers[caller])).Contains(entry);
+
+            if (allowed != reads)
+            {
+                failures.Add($"{caller}: the rule {(allowed ? "allows" : "refuses")} but the filter {(reads ? "shows" : "hides")} the entry");
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
     [Fact]
     public async Task Someone_who_joins_the_workspace_after_a_board_is_deleted_reads_none_of_its_history()
     {
@@ -177,6 +201,22 @@ public class ActivityAccessTests : AccessMatrix
         using var response = await GetAsync($"/api/v1/activity?{query}", caller);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.ReadPage<ActivityEntryDto>()).Entries.ConvertAll(entry => entry.Id);
+    }
+
+    private async Task<bool> AllowsActivityAsync(Guid workspaceId, TestUser caller)
+    {
+        using var response = await GetAsync($"/api/v1/workspaces/{workspaceId}/abilities", caller);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var rule = Assert.Single(
+            JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement
+                .GetProperty("data").GetProperty("rules").EnumerateArray(),
+            rule => rule.GetProperty("subject").EnumerateArray().Any(subject => subject.GetString() == "Activity"));
+        return !(rule.Has("inverted") && rule.GetProperty("inverted").GetBoolean());
     }
 
     private async Task<List<ApiError>> FilterErrorsAsync(string query, TestUser caller)

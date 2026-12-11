@@ -269,6 +269,11 @@ public class ListService : IListService
 
         var list = access.Target;
 
+        if (await _archive.OnBoardAsync(list.BoardId) is { } archived)
+        {
+            return ArchiveErrors.ReadOnly<bool>(archived, TreeItem.List);
+        }
+
         if (list.ArchivedAt == null)
         {
             return ArchiveErrors.NotArchived<bool>(TreeItem.List);

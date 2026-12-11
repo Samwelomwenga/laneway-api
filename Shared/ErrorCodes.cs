@@ -49,6 +49,7 @@ public static class ErrorCodes
     public const string RequiresBoardMember = "requiresBoardMember";
     public const string ReadOnlyRole = "readOnlyRole";
     public const string RequiresBoardAdmin = "requiresBoardAdmin";
+    public const string AlreadyBoardMember = "alreadyBoardMember";
     public const string RequiresWorkspaceMember = "requiresWorkspaceMember";
     public const string RequiresWorkspaceAdmin = "requiresWorkspaceAdmin";
     public const string CommentingDisabled = "commentingDisabled";

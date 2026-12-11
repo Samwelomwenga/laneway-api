@@ -117,7 +117,7 @@ public class AbilitiesTests : AccessMatrix
     }
 
     [Fact]
-    public async Task An_archived_board_inverts_every_write_but_archive_and_delete_for_an_admin()
+    public async Task An_archived_board_allows_an_admin_only_archive_delete_and_member_removal()
     {
         var place = await SeedPlaceAsync(WorkspaceVisibility.Private, BoardVisibility.Workspace, archived: true);
         var admin = (await CallersAsync())[Caller.BoardAdmin];
@@ -126,10 +126,51 @@ public class AbilitiesTests : AccessMatrix
 
         var board = Assert.Single(rules, rule => !rule.Inverted && rule.Subjects.Contains("Board"));
         Assert.Equal(["read", "delete", "archive"], board.Actions);
+        Assert.Contains(rules, rule => !rule.Inverted && rule.Conditions is null
+            && rule.Subjects.SequenceEqual(["BoardMember"]) && rule.Actions.Contains("delete"));
         Assert.All(rules.Where(rule => !rule.Inverted).SelectMany(rule => rule.Actions),
             action => Assert.Contains(action, new[] { "read", "delete", "archive" }));
-        Assert.All(rules.Where(rule => rule.Inverted),
-            rule => Assert.Equal("This board is archived. Restore the board first.", rule.Reason));
+    }
+
+    [Fact]
+    public async Task Each_archived_reason_is_the_message_its_write_route_refuses_with()
+    {
+        var place = await SeedPlaceAsync(WorkspaceVisibility.Private, BoardVisibility.Workspace, archived: true);
+        var callers = await CallersAsync();
+        var admin = callers[Caller.BoardAdmin];
+        var path = $"/api/v1/boards/{place.BoardId}/abilities";
+        var content = place.Content;
+
+        foreach (var (action, subject, write) in new (string, string, Func<Task<HttpResponseMessage>>)[]
+                 {
+                     ("update", "Board", () => PutAsync($"/api/v1/boards/{place.BoardId}", new { name = "Renamed" }, admin)),
+                     ("update", "BoardSettings", () => PutAsync($"/api/v1/boards/{place.BoardId}/settings", new
+                     {
+                         commenting = "Members", addingMembers = "Admins", selfJoin = false, visibility = "Workspace"
+                     }, admin)),
+                     ("move", "Board", () => PutAsync(
+                         $"/api/v1/boards/{place.BoardId}/workspace", new { workspaceId = place.WorkspaceId }, admin)),
+                     ("update", "List", () => PutAsync($"/api/v1/lists/{content.ListId}", new { name = "Renamed" }, admin)),
+                     ("archive", "List", () => PutAsync($"/api/v1/lists/{content.ListId}/archived", new { value = true }, admin)),
+                     ("delete", "List", () => DeleteAsync($"/api/v1/lists/{content.ArchivedListId}", admin)),
+                     ("delete", "Card", () => DeleteAsync($"/api/v1/cards/{content.ArchivedCardId}", admin)),
+                     ("update", "Card", () => PutAsync(
+                         $"/api/v1/cards/{content.CardId}", new { title = "Renamed", isDueComplete = false }, admin)),
+                     ("update", "Label", () => PutAsync($"/api/v1/labels/{content.LabelId}", new { name = "Renamed" }, admin)),
+                     ("update", "Attachment", () => PutAsync(
+                         $"/api/v1/attachments/{content.AttachmentId}", new { name = "Renamed" }, admin)),
+                     ("update", "Checklist", () => PutAsync(
+                         $"/api/v1/checklists/{content.ChecklistId}", new { name = "Renamed" }, admin)),
+                     ("update", "Comment", () => PutAsync(
+                         $"/api/v1/comments/{content.CommentIds[admin.Id]}", new { text = "Edited." }, admin)),
+                     ("create", "BoardMember", () => PostAsync(
+                         $"/api/v1/boards/{place.BoardId}/members", new { userId = callers[Caller.WorkspaceNormal].Id }, admin)),
+                     ("update", "BoardMember", () => PutAsync(
+                         $"/api/v1/boards/{place.BoardId}/members/{callers[Caller.BoardNormal].Id}", new { role = "Observer" }, admin))
+                 })
+        {
+            await AssertReasonAsync(path, admin, action, subject, write, HttpStatusCode.Conflict);
+        }
     }
 
     [Fact]
@@ -149,7 +190,12 @@ public class AbilitiesTests : AccessMatrix
     }
 
     private async Task AssertReasonAsync(
-        string path, TestUser caller, string action, string subject, Func<Task<HttpResponseMessage>> write)
+        string path,
+        TestUser caller,
+        string action,
+        string subject,
+        Func<Task<HttpResponseMessage>> write,
+        HttpStatusCode refusedWith = HttpStatusCode.Forbidden)
     {
         var rules = Rules(await AbilitiesAsync(path, caller));
         var rule = Assert.Single(rules, rule => rule.Inverted && rule.Conditions is null
@@ -157,7 +203,7 @@ public class AbilitiesTests : AccessMatrix
 
         using var refused = await write();
 
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.True(refusedWith == refused.StatusCode, $"{action} {subject}: {refused.StatusCode}");
         Assert.Equal(Assert.Single(await refused.ReadErrors()).Message, rule.Reason);
     }
 

@@ -241,6 +241,22 @@ public class CardRouteTests : ApiTests
     }
 
     [Fact]
+    public async Task Deleting_an_archived_card_in_an_archived_list_is_409_archived_and_keeps_it()
+    {
+        var list = await NewListAsync();
+        var card = await CreateCardAsync(list.Id, "Write the brief");
+        await SetCardArchivedAsync(card.Id, true);
+        await SetListArchivedAsync(list.Id, true);
+
+        using var response = await DeleteAsync($"/api/v1/cards/{card.Id}");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var error = Assert.Single(await response.ReadErrors());
+        Assert.Equal((ErrorCodes.Archived, "The list this card is on is archived."), (error.Code, error.Message));
+        Assert.Equal(card.Id, Assert.Single(await CardsAsync(list.Id, "archived=include")).Id);
+    }
+
+    [Fact]
     public async Task The_flat_card_collection_routes_are_gone()
     {
         var list = await NewListAsync();

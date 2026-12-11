@@ -629,6 +629,11 @@ public class CardService : ICardService
 
         var card = access.Target;
 
+        if (await _archive.OnListAsync(card.ListId) is { } archived)
+        {
+            return ArchiveErrors.ReadOnly<bool>(archived, TreeItem.Card);
+        }
+
         if (card.ArchivedAt == null)
         {
             return ArchiveErrors.NotArchived<bool>(TreeItem.Card);
