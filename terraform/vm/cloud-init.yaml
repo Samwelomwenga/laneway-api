@@ -23,6 +23,10 @@ write_files:
         }
       }
 
+  - path: /etc/sysctl.d/60-laneway-hugepages.conf
+    content: |
+      vm.nr_hugepages = 1700
+
   - path: /etc/systemd/journald.conf.d/laneway.conf
     content: |
       [Journal]
@@ -175,10 +179,10 @@ write_files:
   - path: /etc/systemd/system/laneway-backup.timer
     content: |
       [Unit]
-      Description=Laneway nightly backup at 03:00 UTC
+      Description=Laneway nightly backup at 23:00 UTC
 
       [Timer]
-      OnCalendar=*-*-* 03:00:00 UTC
+      OnCalendar=*-*-* 23:00:00 UTC
       Persistent=true
 
       [Install]
@@ -230,6 +234,7 @@ write_files:
         --advertise-tags=tag:laneway-vm --hostname=laneway --ssh
 
 runcmd:
+  - [sysctl, --load, /etc/sysctl.d/60-laneway-hugepages.conf]
   - [systemctl, restart, systemd-journald]
   - [/usr/local/sbin/laneway-data-volume]
   - /usr/local/sbin/laneway-vendor-packages && /usr/local/sbin/laneway-tailscale-join && systemctl mask --now ssh.service ssh.socket
