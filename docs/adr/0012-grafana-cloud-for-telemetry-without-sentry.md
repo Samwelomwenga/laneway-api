@@ -20,3 +20,4 @@ Laneway ships logs, traces, and metrics over OTLP to one Grafana Cloud stack on 
 - The app's token carries only the logs, traces, and metrics write scopes. No standing token can delete logs. A delete token is created only to purge a never-logged item that leaked, then revoked. That is access control, not cryptographic tamper evidence, and ADR 0004's exceptions say so.
 - Free allows 3 users. Each reader is named, with MFA. The free tier doesn't record who ran which query, so ASVS 16.4.2's read audit is a recorded exception.
 - Local dev ships to the Aspire Dashboard, not a local Grafana.
+- `lanewayapi` serves laneway-ui too, despite its name. Each repo has its own write-only token and its own service name, so revoking one leaves the other shipping. Both share every free-tier cap.

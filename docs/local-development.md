@@ -42,10 +42,12 @@ The API ships logs, traces, and metrics over OTLP when `OTEL_EXPORTER_OTLP_ENDPO
 
 ```sh
 docker run --rm -d --name aspire-dashboard \
-  -p 127.0.0.1:18888:18888 -p 127.0.0.1:4317:18889 \
+  -p 127.0.0.1:18888:18888 -p 127.0.0.1:4317:18889 -p 127.0.0.1:4318:18890 \
   -e ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true \
   mcr.microsoft.com/dotnet/aspire-dashboard:13.6
 ```
+
+Port 4317 takes OTLP over gRPC, which the API uses. Port 4318 takes OTLP over HTTP, which laneway-ui uses when you set its `OTEL_EXPORTER_OTLP_ENDPOINT` to `http://localhost:4318`. Both land on the same dashboard.
 
 Then run the API with these variables, from Doppler's `dev` config or your shell, and open http://localhost:18888:
 

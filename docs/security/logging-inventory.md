@@ -20,9 +20,10 @@ Production ships to one Grafana Cloud stack, `lanewayapi`, on the free tier, in 
 
 ## Host sources
 
-On the VM, Grafana Alloy reads the systemd journal and ships six sources to the same stack's Loki push endpoint, not the OTLP gateway. Its token holds `logs:write` alone, so revoking it leaves the app's telemetry running. Every line carries `deployment_environment_name="production"` and one of the `service_name` values below. Alloy drops any line that matches none of them, so the rest of the journal stays on the VM. The config is `terraform/vm/config.alloy`, and the `Alloy check` job in `terraform-vm.yml` runs `alloy fmt` and `alloy validate` on it before any plan.
+On the VM, Grafana Alloy reads the systemd journal and ships seven sources to the same stack's Loki push endpoint, not the OTLP gateway. Its token holds `logs:write` alone, so revoking it leaves the app's telemetry running. Every line carries `deployment_environment_name="production"` and one of the `service_name` values below. Alloy drops any line that matches none of them, so the rest of the journal stays on the VM. The config is `terraform/vm/config.alloy`, and the `Alloy check` job in `terraform-vm.yml` runs `alloy fmt` and `alloy validate` on it before any plan.
 
-- `laneway-boot`: the `api` container's stderr, journal identifier `laneway-api-1` at priority `err`. Only startup failures and Serilog's own errors go there. The container's stdout never ships. The identifier matches exactly, so a `laneway-ui-1` container would not ship either.
+- `laneway-boot`: the `api` container's stderr, journal identifier `laneway-api-1` at priority `err`. Only startup failures and Serilog's own errors go there. The container's stdout never ships. The identifier matches exactly, so `laneway-ui-1` lines never land here.
+- `laneway-ui-boot`: the laneway-ui container's stderr, identifier `laneway-ui-1` at priority `err`. Next prints startup failures and request errors there. It prints each request error twice, and nothing drops the second copy. The UI ships its own telemetry over OTLP, and its logging inventory lists what that holds. The container's stdout never ships.
 - `laneway-cloudflared`: the `cloudflared` container, identifier `laneway-cloudflared-1`, at `--loglevel info`. Debug lines never exist, since nothing turns them on.
 - `laneway-postgres`: the `postgres` container, identifier `laneway-postgres-1`. `log_error_verbosity=terse` leaves out DETAIL, HINT, QUERY, and CONTEXT, which can quote row values. `log_min_error_statement=panic` leaves out the STATEMENT line, and `log_connections=off` leaves out connection lines. As a backstop, Alloy drops any line that starts with `DETAIL:` or `STATEMENT:`, either at the start or after the first `] `, where the default `%m [%p] ` prefix ends.
 - `laneway-deploy`: `laneway-deploy`'s status lines and its `result=` line, identifier `laneway-deploy` exactly. Docker and efbundle output go under `laneway-deploy-output`, and `laneway-secrets` writes its errors under `laneway-secrets`. Neither ships.
@@ -31,7 +32,7 @@ On the VM, Grafana Alloy reads the systemd journal and ships six sources to the 
 
 ## Alerting
 
-Grafana alerts the operator from these logs and counters. OWASP A09 asks for alert thresholds and a playbook per alert. Every rule but log usage reads production alone. The uptime check probes the production hostname, so its rule filters on the check's `job` instead. Every threshold is a starting guess, retuned once real traffic exists. [The alerting runbook](../runbooks/alerting.md) has the queries and the thresholds.
+Grafana alerts the operator from these logs and counters. OWASP A09 asks for alert thresholds and a playbook per alert. Every rule but log usage reads production alone. The two uptime checks probe production hostnames, so their rules filter on each check's `job` instead. Every threshold is a starting guess, retuned once real traffic exists. [The alerting runbook](../runbooks/alerting.md) has the queries and the thresholds.
 
 | Rule | Source | Tier | Playbook |
 |---|---|---|---|
@@ -48,6 +49,7 @@ Grafana alerts the operator from these logs and counters. OWASP A09 asks for ale
 | Logging stopped | No Data on `dotnet.process.cpu.count` | page | [logging-stopped.md](../runbooks/alerts/logging-stopped.md) |
 | Backup failed | `laneway-backup` `result=failed` from the VM | notify | [backup-failed.md](../runbooks/alerts/backup-failed.md) |
 | Uptime check failing | Synthetic Monitoring `probe_all_success` on `/health/ready`, from London and North Virginia | page | [uptime-check-failing.md](../runbooks/alerts/uptime-check-failing.md) |
+| UI uptime check failing | Synthetic Monitoring `probe_all_success` on the UI's `/api/health`, from London and North Virginia | page | [ui-uptime-check-failing.md](../runbooks/alerts/ui-uptime-check-failing.md) |
 | No backup in 26 hours | No `laneway-backup` `result=ok` from the VM in 26 hours | notify | [no-backup-in-26-hours.md](../runbooks/alerts/no-backup-in-26-hours.md) |
 | Log usage | `bytes_over_time` over the whole stack | notify | [log-usage.md](../runbooks/alerts/log-usage.md) |
 

@@ -56,3 +56,9 @@ variable "production_hosted" {
   type        = bool
   default     = true
 }
+
+variable "ui_production_hosted" {
+  description = "Whether laneway-ui runs in production. Until it does, the UI uptime check stays disabled and every UI rule stays paused. The hand-started demo container on laneway-app doesn't count."
+  type        = bool
+  default     = false
+}
