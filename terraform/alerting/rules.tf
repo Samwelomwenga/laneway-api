@@ -1,11 +1,14 @@
 locals {
   playbooks = "https://github.com/Samwelomwenga/laneway-api/blob/main/docs/runbooks/alerts"
 
-  logs      = "{service_name=\"laneway-api\", deployment_environment_name=\"production\"}"
-  backups   = "{service_name=\"laneway-backup\", deployment_environment_name=\"production\"}"
-  metrics   = "deployment_environment_name=\"production\""
-  uptime    = "job=\"${grafana_synthetic_monitoring_check.ready.job}\""
-  ui_uptime = "job=\"${grafana_synthetic_monitoring_check.ui_health.job}\""
+  logs       = "{service_name=\"laneway-api\", deployment_environment_name=\"production\"}"
+  backups    = "{service_name=\"laneway-backup\", deployment_environment_name=\"production\"}"
+  metrics    = "deployment_environment_name=\"production\""
+  uptime     = "job=\"${grafana_synthetic_monitoring_check.ready.job}\""
+  ui_uptime  = "job=\"${grafana_synthetic_monitoring_check.ui_health.job}\""
+  ui_logs    = "{service_name=\"laneway-ui\", deployment_environment_name=\"production\"}"
+  ui_browser = "{service_name=\"laneway-ui\", deployment_environment_name=\"production\", kind=\"exception\"}"
+  ui_metrics = "service_name=\"laneway-ui\", deployment_environment_name=\"production\""
 
   groups = {
     "Every minute" = 60
@@ -182,6 +185,58 @@ locals {
       expr          = "sum(increase(probe_all_success_sum{${local.ui_uptime}}[15m])) / sum(increase(probe_all_success_count{${local.ui_uptime}}[15m]))"
       range         = 900
       fires_when    = { type = "lt", params = [0.5] }
+      no_data_state = "OK"
+      paused        = !var.ui_production_hosted
+    },
+    {
+      group         = "Every minute"
+      title         = "UI server error"
+      playbook      = "ui-server-error"
+      tier          = "page"
+      summary       = "The UI's server failed a request or its proxy threw."
+      source        = "logs"
+      expr          = "sum(count_over_time(${local.ui_logs} | scope_name=\"Laneway.Ui.Server\" | event_name=~\"RequestFailed|ProxyFailed\" [5m]))"
+      range         = 300
+      fires_when    = { type = "gt", params = [0] }
+      no_data_state = "OK"
+      paused        = !var.ui_production_hosted
+    },
+    {
+      group         = "Every minute"
+      title         = "UI telemetry stopped"
+      playbook      = "ui-telemetry-stopped"
+      tier          = "notify"
+      summary       = "The UI sent no runtime metrics for 10 minutes. Its server or its exporter is down."
+      source        = "metrics"
+      expr          = "count(count_over_time(nodejs_eventloop_utilization_ratio{${local.ui_metrics}}[10m]))"
+      range         = 600
+      fires_when    = { type = "lt", params = [1] }
+      no_data_state = "Alerting"
+      paused        = !var.ui_production_hosted
+    },
+    {
+      group         = "Every minute"
+      title         = "UI browser errors"
+      playbook      = "ui-browser-errors"
+      tier          = "notify"
+      summary       = "3 or more browser sessions reported an exception in 15 minutes, not counting API 5xx reports."
+      source        = "logs"
+      expr          = "count(sum by (session_id) (count_over_time(${local.ui_browser} | logfmt session_id, context_source | session_id!=\"\" | context_source!=\"api\" [15m])))"
+      range         = 900
+      fires_when    = { type = "gt", params = [2] }
+      no_data_state = "OK"
+      paused        = !var.ui_production_hosted
+    },
+    {
+      group         = "Every minute"
+      title         = "UI error reports dropped"
+      playbook      = "ui-error-reports-dropped"
+      tier          = "notify"
+      summary       = "/api/browser-errors hit its limit of 60 reports a minute and dropped some."
+      source        = "metrics"
+      expr          = "sum(increase(laneway_ui_faro_dropped_total{${local.ui_metrics}, reason=\"global_limit\"}[15m]))"
+      range         = 900
+      fires_when    = { type = "gt", params = [0] }
       no_data_state = "OK"
       paused        = !var.ui_production_hosted
     },

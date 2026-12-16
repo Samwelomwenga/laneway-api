@@ -50,6 +50,10 @@ Grafana alerts the operator from these logs and counters. OWASP A09 asks for ale
 | Backup failed | `laneway-backup` `result=failed` from the VM | notify | [backup-failed.md](../runbooks/alerts/backup-failed.md) |
 | Uptime check failing | Synthetic Monitoring `probe_all_success` on `/health/ready`, from London and North Virginia | page | [uptime-check-failing.md](../runbooks/alerts/uptime-check-failing.md) |
 | UI uptime check failing | Synthetic Monitoring `probe_all_success` on the UI's `/api/health`, from London and North Virginia | page | [ui-uptime-check-failing.md](../runbooks/alerts/ui-uptime-check-failing.md) |
+| UI server error | laneway-ui `Laneway.Ui.Server` `RequestFailed` or `ProxyFailed` | page | [ui-server-error.md](../runbooks/alerts/ui-server-error.md) |
+| UI telemetry stopped | No Data on laneway-ui's `nodejs.eventloop.utilization` | notify | [ui-telemetry-stopped.md](../runbooks/alerts/ui-telemetry-stopped.md) |
+| UI browser errors | Faro exceptions from 3 or more sessions, skipping `source: api` | notify | [ui-browser-errors.md](../runbooks/alerts/ui-browser-errors.md) |
+| UI error reports dropped | laneway-ui `laneway_ui_faro_dropped{reason=global_limit}` | notify | [ui-error-reports-dropped.md](../runbooks/alerts/ui-error-reports-dropped.md) |
 | No backup in 26 hours | No `laneway-backup` `result=ok` from the VM in 26 hours | notify | [no-backup-in-26-hours.md](../runbooks/alerts/no-backup-in-26-hours.md) |
 | Log usage | `bytes_over_time` over the whole stack | notify | [log-usage.md](../runbooks/alerts/log-usage.md) |
 
