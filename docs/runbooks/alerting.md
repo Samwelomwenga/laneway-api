@@ -23,10 +23,11 @@ A merge to `main` that touches `terraform/alerting` plans it in CI. The apply wa
 | [Logging stopped](alerts/logging-stopped.md) | No Data on `dotnet.process.cpu.count` | no data for 10 min | page |
 | [Backup failed](alerts/backup-failed.md) | LogQL, `laneway-backup` `result=failed` | any in 5 min | notify |
 | [Uptime check failing](alerts/uptime-check-failing.md) | Synthetic Monitoring `probe_all_success` on `/health/ready` | under 50% of runs pass in 10 min | page |
+| [UI uptime check failing](alerts/ui-uptime-check-failing.md) | Synthetic Monitoring `probe_all_success` on the UI's `/api/health` | under 50% of runs pass in 15 min | page |
 | [No backup in 26 hours](alerts/no-backup-in-26-hours.md) | LogQL `absent_over_time`, `laneway-backup` `result=ok` | none in 26 hours, checked hourly | notify |
 | [Log usage](alerts/log-usage.md) | LogQL `bytes_over_time`, whole stack | over 1.33 GB in a day | notify |
 
-Every rule filters on `deployment_environment_name="production"`, except log usage. The cap covers the whole stack, staging included, so that rule counts every stream. Uptime check failing filters on its check's `job`, `laneway-api-ready`, because Synthetic Monitoring metrics carry no environment label. Every threshold is a starting guess.
+Every rule filters on `deployment_environment_name="production"`, except log usage. The cap covers the whole stack, staging included, so that rule counts every stream. Uptime check failing filters on its check's `job`, `laneway-api-ready`, and UI uptime check failing on `laneway-ui-health`, because Synthetic Monitoring metrics carry no environment label. Every threshold is a starting guess.
 
 A rule whose query fails sends Grafana's `DatasourceError` alert, which routes to notify whatever the rule's tier. The notification policy groups by rule for 5 minutes, so a storm of 500s sends one page.
 
@@ -37,6 +38,8 @@ Logging stopped stays paused while `production_hosted` is false. Nothing runs in
 The two backup rules stay paused on the same flag. Backups that run on the VM before the flip may not reach Loki, so no backup in 26 hours could fire on its first hourly check. Both read the `laneway-backup` journal tag that Alloy ships from the VM. [The backup runbook](backup.md#logs) lists its `error=` values.
 
 The uptime check probes `https://laneway-api.samwelomwenga.com/health/ready` from London and North Virginia every 120 seconds, about 43,200 runs a month. A run passes on a 200 with the body `Healthy` within 5 seconds, over TLS and IPv4. Its own alerting stays off, `alert_sensitivity = "none"`, so uptime check failing is the only rule that reads it. The rule pages when under half the last 10 minutes' runs passed. One broken probe region keeps the ratio near half, and a quick rollback passes again inside the window, so neither pages. The check stays disabled and the rule paused while `production_hosted` is false. The provider reaches Synthetic Monitoring at `sm_url`, which defaults to `https://synthetic-monitoring-api-eu-west-2.grafana.net`. That host comes from the plugin's `apiHost` setting, not from the stack's region. The provider's own region table maps this stack to `eu-west`, which answers `403 tenant is disabled`. If `apiHost` ever changes, set `TF_VAR_SM_URL` in Doppler to match.
+
+The UI check, `laneway-ui-health`, probes `https://laneway-app.samwelomwenga.com/api/health` from the same two probes every 300 seconds, about 17,280 runs a month. Both checks together make about 60,480 of the free tier's 100,000. A run passes on a 200 with the body `ok` within 5 seconds, over TLS and IPv4. That route never calls the API, so an API outage doesn't fail it. UI uptime check failing pages when under half the last 15 minutes' runs passed, about 6 runs. A 10-minute window would hold only 4. The check stays disabled and the rule paused while `ui_production_hosted` is false. That flag defaults to `false` and is separate from `production_hosted`, so the hand-started demo UI on `laneway-app` never pages. The UI's go-live flips it.
 
 ## Before the first apply
 
@@ -137,6 +140,11 @@ Before the flip, the operator checked production by hand. Each check passed on t
 - One ad hoc run of the uptime check passes from both probes. 2026-11-15.
 
 If production goes down on purpose for more than 10 minutes, set the default back to `false` first. Otherwise logging stopped and uptime check failing page, and no backup in 26 hours notifies the next day.
+
+`ui_production_hosted` is a second flag, for laneway-ui. Its default is `false`, and it turns on the UI uptime check and UI uptime check failing. The UI's go-live flips it. Before the flip, check these by hand and write the date beside each:
+
+- `laneway-ui-1` stderr lines reach Loki as `{service_name="laneway-ui-boot"}`.
+- One ad hoc run of the `laneway-ui-health` check passes from both probes.
 
 ## Changing a rule
 

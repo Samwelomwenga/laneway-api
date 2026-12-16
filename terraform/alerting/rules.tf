@@ -1,10 +1,11 @@
 locals {
   playbooks = "https://github.com/Samwelomwenga/laneway-api/blob/main/docs/runbooks/alerts"
 
-  logs    = "{service_name=\"laneway-api\", deployment_environment_name=\"production\"}"
-  backups = "{service_name=\"laneway-backup\", deployment_environment_name=\"production\"}"
-  metrics = "deployment_environment_name=\"production\""
-  uptime  = "job=\"${grafana_synthetic_monitoring_check.ready.job}\""
+  logs      = "{service_name=\"laneway-api\", deployment_environment_name=\"production\"}"
+  backups   = "{service_name=\"laneway-backup\", deployment_environment_name=\"production\"}"
+  metrics   = "deployment_environment_name=\"production\""
+  uptime    = "job=\"${grafana_synthetic_monitoring_check.ready.job}\""
+  ui_uptime = "job=\"${grafana_synthetic_monitoring_check.ui_health.job}\""
 
   groups = {
     "Every minute" = 60
@@ -170,6 +171,19 @@ locals {
       fires_when    = { type = "lt", params = [0.5] }
       no_data_state = "OK"
       paused        = !var.production_hosted
+    },
+    {
+      group         = "Every minute"
+      title         = "UI uptime check failing"
+      playbook      = "ui-uptime-check-failing"
+      tier          = "page"
+      summary       = "Under half the uptime probe runs on the UI's /api/health passed in 15 minutes. The UI may be down."
+      source        = "metrics"
+      expr          = "sum(increase(probe_all_success_sum{${local.ui_uptime}}[15m])) / sum(increase(probe_all_success_count{${local.ui_uptime}}[15m]))"
+      range         = 900
+      fires_when    = { type = "lt", params = [0.5] }
+      no_data_state = "OK"
+      paused        = !var.ui_production_hosted
     },
     {
       group         = "Hourly"
