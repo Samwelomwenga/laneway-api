@@ -8,11 +8,11 @@ The only way in is Tailscale SSH. The VM has no inbound port, `sshd` is masked, 
 
 Any change to `user_data` destroys the instance and launches a new one. These change it:
 
-- any file cloud-init writes: `cloud-init.yaml`, `compose.yaml`, `config.alloy`, and the four `.sh` files in `terraform/vm`
+- any file cloud-init writes: `cloud-init.yaml`, `compose.yaml`, `compose.ui.yaml`, `config.alloy`, and the five `.sh` files in `terraform/vm`
 - `image_id` or `bootstrap_oci_cli_digest`
-- the three Vault secret OCIDs, or `backup_age_recipient`
+- the four Vault secret OCIDs, or `backup_age_recipient`
 
-A replace keeps everything on the 100 GB data volume. That's the Postgres data under `/mnt/data/postgres`, and the rendered env files, `images.env`, and the current and previous digests under `/var/lib/laneway`. The new VM finds them on first boot and starts the last good release. The reserved public IP moves to the new instance in place, so Brevo's Authorised IPs list needs no change. The tailnet IP stays the same once you do [the node swap](#the-tailnet-node-swap).
+A replace keeps everything on the 100 GB data volume. That's the Postgres data under `/mnt/data/postgres`, and the rendered env files, `images.env`, `ui-images.env`, and the current and previous digests under `/var/lib/laneway`. The new VM finds them on first boot and starts the last good release of the API and of the UI. The reserved public IP moves to the new instance in place, so Brevo's Authorised IPs list needs no change. The tailnet IP stays the same once you do [the node swap](#the-tailnet-node-swap).
 
 A replace loses the boot volume: Docker's image cache, the local journal, and anything installed by hand. Compose pulls the images again on first boot.
 
@@ -20,7 +20,7 @@ The data volume lives in one availability domain and has `prevent_destroy`, so t
 
 ## The Doppler keys the VM reads
 
-On every deploy, `laneway-secrets` downloads `laneway-db` `prd` and `laneway-api` `prd` and splits them into one env file per consumer. Every key below must exist before the first deploy. Set each value in the Doppler dashboard, never in a ticket, a commit, or a shell that logs. No value may hold a single quote or a newline, because `laneway-secrets` refuses to render one.
+On every deploy, `laneway-secrets` downloads `laneway-db` `prd`, `laneway-api` `prd` and `laneway-ui` `prd` and splits them into one env file per consumer. A UI deploy downloads only `laneway-ui` `prd`. Every key below must exist before the first deploy. Set each value in the Doppler dashboard, never in a ticket, a commit, or a shell that logs. No value may hold a single quote or a newline, because `laneway-secrets` refuses to render one.
 
 ### `laneway-db` `prd`
 
@@ -63,6 +63,12 @@ The API refuses to start without the signing keys, the Supabase keys, or the `BR
 
 `laneway-secrets` keeps `TUNNEL_TOKEN`, every `ALLOY_` key and every `DOPPLER_` key out of `api.env`, so keep those names exact. Its read-only service token goes into OCI Vault beside the `laneway-db` one.
 
+### `laneway-ui` `prd`
+
+This is the UI's config, and laneway-ui's repo owns its keys. The VM needs `LANEWAY_STORAGE_ORIGIN`, and `laneway-secrets` refuses to render `ui.env` without it. Every other key goes into `ui.env` too, except `PORT`, `HOSTNAME`, `NODE_ENV` and every `DOPPLER_` key. The image sets the first three.
+
+An API deploy renders `ui.env` as well, so it fails with `result=secrets-failed` if this config or its token is broken. It doesn't restart the UI, so a changed key reaches the UI on its next deploy. Its read-only service token goes into OCI Vault as `laneway-ui-doppler-token`.
+
 ### `laneway-backup` `prd`
 
 It holds the `age` private key that decrypts the backups. No service token ever exists for it, and nothing on the VM can read it. Make the project with one config, `prd`, then generate the key pair on the laptop. Install `age` first, with `sudo dnf install age` on Fedora. The private key goes from `age-keygen` into Doppler without touching disk, and the public key goes into `laneway-vm` for `terraform/vm`:
@@ -91,7 +97,7 @@ Then open `AGE_SECRET_KEY` in the Doppler dashboard and copy it into the passwor
 
 ## The first build
 
-Run it once, from the `terraform/vm` PR's branch, on the laptop. The `oci-bootstrap` apply and every `laneway-vm` key in [Plan terraform/vm from the laptop](terraform.md#plan-terraformvm-from-the-laptop) come first, except the three Vault secret OCIDs, which step 2 creates. So do the Doppler keys above and [the Tailscale setup](tailscale.md).
+Run it once, from the `terraform/vm` PR's branch, on the laptop. The `oci-bootstrap` apply and every `laneway-vm` key in [Plan terraform/vm from the laptop](terraform.md#plan-terraformvm-from-the-laptop) come first, except the four Vault secret OCIDs, which step 2 creates. So do the Doppler keys above and [the Tailscale setup](tailscale.md).
 
 Start a session and point the OCI CLI at it for the whole shell:
 
@@ -109,7 +115,7 @@ export OCI_CLI_PROFILE=laneway OCI_CLI_AUTH=security_token
    rm terraform/vm/tfplan
    ```
 
-2. Create the three Vault secrets. The snippets are for zsh. Each value goes from a hidden prompt into the CLI and never to disk or shell history. The VM's policy matches these exact names. The OCID each create prints goes straight into Doppler:
+2. Create the four Vault secrets. The snippets are for zsh. Each value goes from a hidden prompt into the CLI and never to disk or shell history. The VM's policy matches these exact names. The OCID each create prints goes straight into Doppler:
 
    ```sh
    compartment=$(doppler secrets get TF_VAR_COMPARTMENT_ID --project laneway-vm --config prd --plain)
@@ -125,10 +131,11 @@ export OCI_CLI_PROFILE=laneway OCI_CLI_AUTH=security_token
    }
    vault_secret laneway-db-doppler-token TF_VAR_LANEWAY_DB_DOPPLER_TOKEN_SECRET_ID
    vault_secret laneway-api-doppler-token TF_VAR_LANEWAY_API_DOPPLER_TOKEN_SECRET_ID
+   vault_secret laneway-ui-doppler-token TF_VAR_LANEWAY_UI_DOPPLER_TOKEN_SECRET_ID
    vault_secret laneway-vm-tailscale-client-secret TF_VAR_TAILSCALE_CLIENT_SECRET_SECRET_ID
    ```
 
-   Generate each read-only service token as in step 1 of [The two Doppler tokens](#the-two-doppler-tokens). Paste the tokens for `laneway-db` `prd` and `laneway-api` `prd` at the first two prompts, and the Tailscale OAuth client secret at the third. Give both Doppler tokens the shared expiry day in [the Terraform runbook](terraform.md#rotate-the-tokens-every-90-days). A failed create stops before Doppler, so it never blanks a key.
+   Generate each read-only service token as in step 1 of [The three Doppler tokens](#the-three-doppler-tokens). Paste the tokens for `laneway-db` `prd`, `laneway-api` `prd` and `laneway-ui` `prd` at the first three prompts, and the Tailscale OAuth client secret at the fourth. Give all three Doppler tokens the shared expiry day in [the Terraform runbook](terraform.md#rotate-the-tokens-every-90-days). A failed create stops before Doppler, so it never blanks a key.
 
 3. Terminate the placeholder A1 instance in the console, with "Permanently delete the attached boot volume" ticked. Then delete the VCN the launch wizard made for it. The placeholder holds the whole free A1 allowance, so the full apply can't launch while it runs.
 
@@ -210,7 +217,13 @@ gh workflow run deploy.yml --ref main -f tag=<tag>
 
 The run must end with `result=deployed`, and `curl https://laneway-api.samwelomwenga.com/health/ready` must answer `Healthy`. The first deploy has no previous release to roll back to, so a failed health check ends with `result=rollback-failed`. Once the host answers, add Brevo's webhook, as step 6 of [Brevo's Production steps](brevo.md#production) says.
 
-To deploy the live digests again without Actions, run `laneway-deploy` on the VM as [the two Doppler tokens](#the-two-doppler-tokens) shows.
+To deploy the live digests again without Actions, run `laneway-deploy` on the VM as [the three Doppler tokens](#the-three-doppler-tokens) shows.
+
+laneway-ui deploys its own image from its own repo, with `sudo laneway-ui-deploy <ui-digest>` over the same tailnet path. It reads `OCI_CLI_DIGEST` from `images.env`, so it fails with `error=api-not-deployed` until the API has deployed once. Its pin lives in `ui-images.env`, never in `images.env`. Both scripts take the same lock and wait up to 900 s for it. To deploy the live UI digest again by hand:
+
+```sh
+sudo laneway-ui-deploy "$(sed -n 's/^UI_DIGEST=//p' /var/lib/laneway/ui-images.env)"
+```
 
 ## A planned replace
 
@@ -247,13 +260,15 @@ Every change in [What a replace keeps](#what-a-replace-keeps) goes in as its own
 
    ```sh
    cloud-init status --long
-   systemctl status laneway.service alloy.service
+   systemctl status laneway.service laneway-ui.service alloy.service
    sudo docker ps
    curl --fail http://127.0.0.1:8080/health/ready
    grep -E 'HugePages_Total|Hugepagesize' /proc/meminfo
    ```
 
-   `docker ps` shows `laneway-api-1`, `laneway-postgres-1` and `laneway-cloudflared-1` running, and `/health/ready` answers `Healthy`. `HugePages_Total` is 1700 at a `Hugepagesize` of 2048 kB. Those 3.4 GB count as used memory, which keeps memory p95 above Oracle's 20% idle floor. Postgres runs with `huge_pages=on`, so it won't start if the kernel couldn't reserve them. Then check `https://laneway-api.samwelomwenga.com/health/ready` from the laptop.
+   `docker ps` shows `laneway-api-1`, `laneway-postgres-1`, `laneway-cloudflared-1` and `laneway-ui-1` running, and `/health/ready` answers `Healthy`. `HugePages_Total` is 1700 at a `Hugepagesize` of 2048 kB. Those 3.4 GB count as used memory, which keeps memory p95 above Oracle's 20% idle floor. Postgres runs with `huge_pages=on`, so it won't start if the kernel couldn't reserve them. Then check `https://laneway-api.samwelomwenga.com/health/ready` from the laptop, and check that `https://laneway-app.samwelomwenga.com/api/health` answers `ok`.
+
+   `laneway-ui.service` starts the UI only when `ui-images.env` exists. laneway-ui's first deploy writes that file, so the first replace with this unit leaves the UI down until that deploy.
 
 ## The tailnet node swap
 
@@ -337,15 +352,16 @@ Record what worked in the log below. The GRUB step is the part most likely to di
 
 ## Rotating the secrets in Vault
 
-OCI Vault holds three secrets, and the VM reads each by OCID, always the newest version. A new version keeps the OCID, so a rotation never changes `user_data` and never replaces the VM.
+OCI Vault holds four secrets, and the VM reads each by OCID, always the newest version. A new version keeps the OCID, so a rotation never changes `user_data` and never replaces the VM.
 
 | Secret | Value | Read by | Expires |
 |---|---|---|---|
 | `laneway-db-doppler-token` | read-only service token for `laneway-db` `prd` | `laneway-secrets`, on every deploy | 90 days |
 | `laneway-api-doppler-token` | read-only service token for `laneway-api` `prd` | `laneway-secrets`, on every deploy | 90 days |
+| `laneway-ui-doppler-token` | read-only service token for `laneway-ui` `prd` | `laneway-secrets`, on every API and UI deploy | 90 days |
 | `laneway-vm-tailscale-client-secret` | Tailscale OAuth client secret, `auth_keys` and `tag:laneway-vm` only | `laneway-tailscale-join`, on first boot | never |
 
-### The two Doppler tokens
+### The three Doppler tokens
 
 They share the 90-day rotation day in [the Terraform runbook](terraform.md#rotate-the-tokens-every-90-days). The env files on the data volume keep working when a token expires. Only the next deploy fails, with `result=secrets-failed`.
 
@@ -361,8 +377,8 @@ They share the 90-day rotation day in [the Terraform runbook](terraform.md#rotat
    unset value
    ```
 
-3. Repeat steps 1 and 2 for `laneway-api` `prd`, with `TF_VAR_LANEWAY_API_DOPPLER_TOKEN_SECRET_ID`.
-4. Redeploy the live digests on the VM, so `laneway-secrets` reads both new tokens:
+3. Repeat steps 1 and 2 for `laneway-api` `prd`, with `TF_VAR_LANEWAY_API_DOPPLER_TOKEN_SECRET_ID`, and for `laneway-ui` `prd`, with `TF_VAR_LANEWAY_UI_DOPPLER_TOKEN_SECRET_ID`.
+4. Redeploy the live digests on the VM, so `laneway-secrets` reads all three new tokens:
 
    ```sh
    sudo laneway-deploy $(. /var/lib/laneway/images.env && echo "$API_DIGEST $POSTGRES_DIGEST $CLOUDFLARED_DIGEST $OCI_CLI_DIGEST")

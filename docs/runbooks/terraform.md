@@ -60,7 +60,7 @@ Applying from a laptop works, but it skips the gate. Merge to `main` instead, an
 
 `terraform/oci-bootstrap` holds what lives at tenancy level or in IAM. That's the `laneway` compartment and a quota that leaves only the Always Free A1 allowance in it. It's also the identity domain app and trust that CI trades its GitHub token through, and the CI policy. Last, it holds the VM's dynamic group and that group's policies. CI can't change any of it. The CI principal manages everything inside the compartment and nothing outside it. So this root has no workflow, and the operator applies it by hand with a one-hour session token.
 
-It shares the `laneway-vm` Doppler project with `terraform/vm`, for the HCP token and the tenancy OCID. The Vault secret names, the backup bucket name, the token audience and the resource type are variables with defaults. `terraform/vm` repeats the same values. Neither root reads the other's state. The VM's policy grants `read secret-bundles` by secret name, so create the three Vault secrets with exactly the names in `vault_secret_names`. A secret under any other name stays unreadable to the VM.
+It shares the `laneway-vm` Doppler project with `terraform/vm`, for the HCP token and the tenancy OCID. The Vault secret names, the backup bucket name, the token audience and the resource type are variables with defaults. `terraform/vm` repeats the same values. Neither root reads the other's state. The VM's policy grants `read secret-bundles` by secret name, so create the four Vault secrets with exactly the names in `vault_secret_names`. A secret under any other name stays unreadable to the VM.
 
 Before the first apply:
 
@@ -110,7 +110,7 @@ Add these to `laneway-vm` `prd` once `oci-bootstrap` is applied:
 
 - `TF_VAR_COMPARTMENT_ID`, from `terraform -chdir=terraform/oci-bootstrap output -raw compartment_id`.
 - `OCI_TOKEN_EXCHANGE_CLIENT_ID`, `OCI_TOKEN_EXCHANGE_CLIENT_SECRET` and `OCI_TOKEN_EXCHANGE_DOMAIN_URL`, from the last step of the `oci-bootstrap` apply. The provider reads them from the environment.
-- `TF_VAR_LANEWAY_DB_DOPPLER_TOKEN_SECRET_ID`, `TF_VAR_LANEWAY_API_DOPPLER_TOKEN_SECRET_ID` and `TF_VAR_TAILSCALE_CLIENT_SECRET_SECRET_ID`, the OCIDs of the three Vault secrets, once the operator creates them. Until all three are set, a plan that includes the instance fails its precondition. A later change to them changes `user_data` and replaces the VM.
+- `TF_VAR_LANEWAY_DB_DOPPLER_TOKEN_SECRET_ID`, `TF_VAR_LANEWAY_API_DOPPLER_TOKEN_SECRET_ID`, `TF_VAR_LANEWAY_UI_DOPPLER_TOKEN_SECRET_ID` and `TF_VAR_TAILSCALE_CLIENT_SECRET_SECRET_ID`, the OCIDs of the four Vault secrets, once the operator creates them. Until all four are set, a plan that includes the instance fails its precondition. A later change to them changes `user_data` and replaces the VM.
 - `TF_VAR_BACKUP_AGE_RECIPIENT`, the `age1...` public key whose private key is `AGE_SECRET_KEY` in `laneway-backup` `prd`. The plan fails its precondition without it, and a later change replaces the VM. [The backup runbook](backup.md) says how the VM uses it.
 
 Start a session as in [Apply oci-bootstrap from the laptop](#apply-oci-bootstrap-from-the-laptop), then plan with `auth` switched to the session token:
@@ -143,7 +143,8 @@ Every token Laneway's infrastructure holds is in this table. The ones marked 90 
 | HCP owners team token | `TF_TOKEN_APP_TERRAFORM_IO` in every root's Doppler config | 90 days | step 1 below |
 | Grafana service account token, `terraform-alerting` | `TF_VAR_GRAFANA_AUTH` in `laneway-alerting` `prd` | 90 days | step 2 below |
 | Doppler service token per root | `DOPPLER_TOKEN` on both of the root's GitHub environments | 90 days | step 3 below |
-| Doppler read-only tokens for `laneway-db` `prd` and `laneway-api` `prd` | OCI Vault | 90 days | [the VM runbook](vm.md#the-two-doppler-tokens) |
+| Doppler read-only tokens for `laneway-db` `prd` and `laneway-api` `prd` | OCI Vault | 90 days | [the VM runbook](vm.md#the-three-doppler-tokens) |
+| Doppler read-only token for `laneway-ui` `prd`, `laneway-ui-doppler-token` | OCI Vault | 90 days | [the VM runbook](vm.md#the-three-doppler-tokens) |
 | Cloudflare Tunnel token | `TUNNEL_TOKEN` in `laneway-api` `prd` | never, but rotated every 90 days | [the Cloudflare runbook](cloudflare.md#the-tunnel-token) |
 | Cloudflare R2 token, `laneway-backup` | `R2_*` in `laneway-db` `prd` | 90 days | [the Cloudflare runbook](cloudflare.md#the-r2-token) |
 | Grafana access policy token, `laneway-vm-alloy-prd` | `ALLOY_LOKI_TOKEN` in `laneway-api` `prd` | 90 days | [the Grafana runbook](grafana.md#alloys-token) |
@@ -166,7 +167,7 @@ On the 90-day rotation day:
 3. Generate a new Doppler service token for each root. Set it as `DOPPLER_TOKEN` on both of that root's GitHub environments.
 4. Create a new Alloy token on the `laneway-vm-alloy` access policy, expiring on the next rotation day. Set it as `ALLOY_LOKI_TOKEN` in `laneway-api` `prd`.
 5. Refresh the Tunnel token and create a new R2 token, as in [the Cloudflare runbook](cloudflare.md#rotating-the-tokens). Stop before each one's redeploy step, since step 6 redeploys once for all of them.
-6. Rotate the `laneway-db` and `laneway-api` tokens in Vault, as in [the VM runbook](vm.md#the-two-doppler-tokens). Its redeploy also picks up the Alloy, Tunnel, and R2 tokens.
+6. Rotate the `laneway-db`, `laneway-api` and `laneway-ui` tokens in Vault, as in [the VM runbook](vm.md#the-three-doppler-tokens). Its redeploy also picks up the Alloy, Tunnel, and R2 tokens.
 7. Run each root's workflow by hand from the Actions tab on `main`. `plan` must pass.
 8. Revoke the old HCP, Grafana, Alloy, and R2 tokens and the old root Doppler tokens. Step 6 already revoked the old Vault ones, and the Tunnel refresh retired the old Tunnel token.
 9. Write the new expiry day here.

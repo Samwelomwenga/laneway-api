@@ -325,7 +325,7 @@ To fix a red run, read the `result=` value:
 - `deployed` never fails the job.
 - `rolled-back`, exit 20. The new release failed its health check, and the previous digests are serving again. Migrations stay applied. Read the API's logs in Grafana under `laneway-boot`, fix it, and release again.
 - `migration-failed`, exit 10. efbundle failed while the old release kept serving. Nothing else changed. Read `journalctl -t laneway-deploy-output -b` on the VM.
-- `secrets-failed`, exit 11. `laneway-secrets` couldn't read Doppler. Nothing changed. [The VM runbook](runbooks/vm.md#the-two-doppler-tokens) covers an expired token.
+- `secrets-failed`, exit 11. `laneway-secrets` couldn't read Doppler. Nothing changed. [The VM runbook](runbooks/vm.md#the-three-doppler-tokens) covers an expired token.
 - `rollback-failed`, exit 30. The previous digests failed their health check too, or there were none, as on the first deploy. The API is down. Go in over Tailscale SSH and read both journal tags.
 - `failed`, exit 1. The script stopped before the swap, on a bad digest, a pull, Postgres not healthy, a held lock, or the predeploy dump. The `error=` line above it names which. The old release still serves.
 - `unknown`. The job failed before the script printed anything. A red `Read the release` or `Verify the attestation` means the tag or its image is wrong. A red Tailscale step means the federation credential, its tag, or the tailnet policy changed, as [the Tailscale runbook](runbooks/tailscale.md#the-deploy-jobs-credential) says. A 403 from the token exchange means the credential's subject doesn't match the job's token. A ping that times out means the VM is down or its tailnet IP moved, as [the node swap](runbooks/vm.md#the-tailnet-node-swap) covers.

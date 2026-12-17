@@ -20,7 +20,7 @@ Both probes near 0 means the API is down for everyone. One probe near 0 and the 
 
 Noise looks like a deploy that took longer than usual, a Cloudflare incident, or a Grafana probe outage. Check the Cloudflare and Grafana status pages.
 
-An attack looks like the endpoint answering with a body or a certificate that isn't ours, or Cloudflare showing a second connector on the `laneway` Tunnel. Someone holding `TUNNEL_TOKEN` can run their own `cloudflared` and take traffic for the hostname. A flood that keeps the API too busy to answer looks the same as an outage from outside, so check Cloudflare's traffic graph for the hostname.
+An attack looks like the endpoint answering with a body or a certificate that isn't ours, or Cloudflare showing a second connector on the `Laneway-API` Tunnel. Someone holding `TUNNEL_TOKEN` can run their own `cloudflared` and take traffic for the hostname. A flood that keeps the API too busy to answer looks the same as an outage from outside, so check Cloudflare's traffic graph for the hostname.
 
 ## What to do
 

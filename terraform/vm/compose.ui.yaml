@@ -1,6 +1,7 @@
 name: laneway-ui
 services:
   ui:
+    container_name: laneway-ui-1
     image: ghcr.io/samwelomwenga/laneway-ui@${UI_DIGEST:?}
     env_file: /var/lib/laneway/secrets/ui.env
     restart: unless-stopped

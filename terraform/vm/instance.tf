@@ -9,6 +9,7 @@ locals {
   vault_secret_ids = {
     laneway_db_doppler_token  = var.laneway_db_doppler_token_secret_id
     laneway_api_doppler_token = var.laneway_api_doppler_token_secret_id
+    laneway_ui_doppler_token  = var.laneway_ui_doppler_token_secret_id
     tailscale_client_secret   = var.tailscale_client_secret_secret_id
   }
 
@@ -24,6 +25,8 @@ locals {
     postgres_initdb          = file("${path.module}/postgres-initdb.sh")
     laneway_secrets          = file("${path.module}/laneway-secrets.sh")
     laneway_deploy           = file("${path.module}/laneway-deploy.sh")
+    compose_ui               = file("${path.module}/compose.ui.yaml")
+    laneway_ui_deploy        = file("${path.module}/laneway-ui-deploy.sh")
     laneway_backup           = file("${path.module}/laneway-backup.sh")
     alloy_config             = file("${path.module}/config.alloy")
   }))
@@ -63,7 +66,7 @@ resource "oci_core_instance" "vm" {
   lifecycle {
     precondition {
       condition     = alltrue([for id in values(local.vault_secret_ids) : id != null])
-      error_message = "Create the three Vault secrets and set their OCIDs before the full apply. A later change to user_data replaces the VM."
+      error_message = "Create the four Vault secrets and set their OCIDs before the full apply. A later change to user_data replaces the VM."
     }
 
     precondition {
