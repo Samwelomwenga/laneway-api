@@ -48,7 +48,7 @@ new=(
 own='^(API|POSTGRES|CLOUDFLARED|OCI_CLI)_DIGEST='
 
 exec 9>/run/laneway-deploy.lock
-flock --wait 300 9 || abort locked
+flock --wait 900 9 || abort locked
 
 say "step=secrets"
 rendered=$(/usr/local/sbin/laneway-secrets "$4") || finish 11 secrets-failed
