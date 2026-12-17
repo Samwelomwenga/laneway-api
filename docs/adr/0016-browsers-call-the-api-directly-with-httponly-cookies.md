@@ -1,6 +1,8 @@
 # Browsers call the API directly with HttpOnly cookies
 
-laneway-ui is a Next app on the same VM and hostname as the API. The Cloudflare Tunnel sends `^/api/v[0-9]+/` to the API and everything else to Next. The browser calls `/api/v1/*` on that same origin for every read and write, auth included. No server-side Next code calls the API, so there is no relay. When a call gets a 401, the browser refreshes by itself and retries. JavaScript never sees a token. An XSS bug in the UI can act as the user while the page is open, but it can't carry a token away.
+Amended 2026-12-16.
+
+laneway-ui is a Next app on the same VM as the API. Both answer on `laneway-app.samwelomwenga.com`. On that hostname, the Cloudflare Tunnel sends `^/api/v[0-9]+/` to the API and everything else to Next. The browser calls `/api/v1/*` on that same origin for every read and write, auth included. No server-side Next code calls the API, so there is no relay. When a call gets a 401, the browser refreshes by itself and retries. JavaScript never sees a token. An XSS bug in the UI can act as the user while the page is open, but it can't carry a token away.
 
 ## The cookies
 
@@ -31,5 +33,6 @@ The cookies carry over from ADR 0015.
 
 ## Consequences
 
-- Moving the UI to its own subdomain, with the API on another, breaks `__Host-`, which forbids `Domain`. That move renames both cookies to `__Http-lnw_*`, adds a parent `Domain`, and puts the UI origin back in CORS. There is no relay allowlist to widen.
+- Browsers call the API only through `laneway-app`. The `laneway-api` hostname stays for Brevo's webhook, Scalar, and health checks. CORS is empty, so the browser's preflight blocks a call to it from a `laneway-app` page. `CsrfCheck` also rejects that Origin on the auth routes.
+- If the UI and the API ever move to separate hostnames, `__Host-` breaks, since it forbids `Domain`. That move renames both cookies to `__Http-lnw_*`, adds a parent `Domain`, and puts the UI origin back in CORS. There is no relay allowlist to widen.
 - A session belongs to a user, not to one of their accounts. Switching accounts never touches these cookies.
