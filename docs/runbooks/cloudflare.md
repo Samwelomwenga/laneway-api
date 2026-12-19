@@ -1,15 +1,15 @@
 # Cloudflare
 
-Cloudflare does two jobs for Laneway. A remote-managed Tunnel carries every request from the edge to the API on the VM, and an R2 bucket holds the second copy of each backup. This page covers setting up both, the edge settings on the `samwelomwenga.com` zone, and rotating their tokens. [The VM runbook](vm.md) covers the VM itself. [The backup runbook](backup.md) covers what goes in the bucket.
+Cloudflare does two jobs for Laneway. A remote-managed Tunnel carries every request from the edge to the API and the UI on the VM, and an R2 bucket holds the second copy of each backup. This page covers setting up both, the edge settings on the `samwelomwenga.com` zone, and rotating their tokens. [The VM runbook](vm.md) covers the VM itself. [The backup runbook](backup.md) covers what goes in the bucket.
 
 ## The Tunnel
 
-The VM has no inbound port. `cloudflared` runs on it as the `cloudflared` Compose service, dials out to Cloudflare, and forwards `laneway-api.samwelomwenga.com` to `http://api:8080` on the Compose network. TLS ends at Cloudflare's edge on the free Universal SSL certificate, so nothing on the VM issues or renews certificates.
+The VM has no inbound port. `cloudflared` runs on it as the `cloudflared` Compose service, dials out to Cloudflare, and forwards two hostnames on the Compose network. `laneway-api.samwelomwenga.com` goes to `http://api:8080`. `laneway-app.samwelomwenga.com` is the one browsers use, and it splits between the API and the UI by path. TLS ends at Cloudflare's edge on the free Universal SSL certificate, so nothing on the VM issues or renews certificates.
 
 The Tunnel is remote-managed. Its routes live in the dashboard, and the VM holds only its token. A route change needs no change on the VM and never replaces it.
 
 1. In the Cloudflare dashboard, open Zero Trust, then Networks, Tunnels. Click Create a tunnel and pick Cloudflared.
-2. Name it `laneway`.
+2. Name it `Laneway-API`.
 3. On the install page, pick Docker. The command it shows ends in `--token <token>`. Copy the token alone. Skip the install, since the VM runs the connector.
 4. In the Doppler dashboard, project `laneway-api`, config `prd`, add it as `TUNNEL_TOKEN`. `laneway-secrets` writes it alone into `cloudflared.env` and keeps it out of `api.env`.
 5. Open the tunnel's Routes tab and click Add published application:
@@ -24,10 +24,18 @@ The Tunnel is remote-managed. Its routes live in the dashboard, and the VM holds
    The scheme in the Service URL is the service type. Keep it `http://`, not the `https://` the placeholder shows. The API serves plain HTTP on the Compose network, so an `https://` URL makes `cloudflared` attempt TLS to Kestrel and every request fails.
 
    Leave every other setting at its default. Cloudflare creates a proxied CNAME for the host in the zone's DNS. If the save fails because a record exists, delete the old `laneway-api` record in DNS and save again.
+6. Add two more published applications for `laneway-app`, in this order:
 
-The Tunnel shows Inactive until the first deploy starts `cloudflared`. Then it shows Healthy, and `https://laneway-api.samwelomwenga.com/health/ready` answers `Healthy`.
+   | Subdomain | Domain | Path | Service URL |
+   |---|---|---|---|
+   | `laneway-app` | `samwelomwenga.com` | `^/api/v[0-9]+/` | `http://api:8080` |
+   | `laneway-app` | `samwelomwenga.com` | empty | `http://ui:3000` |
 
-If the UI moves onto the VM later, it gets its own public hostname on this same Tunnel, such as `laneway-app` to `http://ui:<port>`. That's a dashboard change. The Compose service it points at is the only VM change.
+   Cloudflare matches the routes from the top and takes the first match, so the API route must stay above the catch-all. The path is a regex. Keep the `^`, or a UI path such as `/boards/api/v1/` reaches the API. The UI's own `/api/health` and `/api/browser-errors` don't match it and go to the UI. `api` and `ui` are the Compose service names, both on the `laneway` network.
+
+The Tunnel shows Inactive until the first deploy starts `cloudflared`. Then it shows Healthy, and `https://laneway-api.samwelomwenga.com/health/ready` answers `Healthy`. Once laneway-ui has deployed, `https://laneway-app.samwelomwenga.com/api/health` answers `ok`.
+
+The routes stay manual. Terraform doesn't manage them.
 
 ## Edge settings
 
@@ -97,9 +105,9 @@ Both tokens get rotated on the shared 90-day rotation day in [the Terraform runb
 
 ### The Tunnel token
 
-1. In Zero Trust, Networks, Tunnels, open `laneway` and click Refresh token. Copy the new token. The running connector keeps its connection until it restarts.
+1. In Zero Trust, Networks, Tunnels, open `Laneway-API` and click Refresh token. Copy the new token. The running connector keeps its connection until it restarts.
 2. Set it as `TUNNEL_TOKEN` in `laneway-api` `prd`.
-3. Redeploy the live digests on the VM, as in [the VM runbook](vm.md#the-two-doppler-tokens). `cloudflared.env` changes, so Compose recreates `cloudflared` with the new token. The edge answers 502 for a few seconds while it reconnects.
+3. Redeploy the live digests on the VM, as in [the VM runbook](vm.md#the-three-doppler-tokens). `cloudflared.env` changes, so Compose recreates `cloudflared` with the new token. The edge answers 502 for a few seconds while it reconnects.
 4. Check the Tunnel shows Healthy.
 
 ### The R2 token

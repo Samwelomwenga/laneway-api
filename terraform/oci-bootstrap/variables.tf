@@ -37,6 +37,7 @@ variable "vault_secret_names" {
   default = [
     "laneway-db-doppler-token",
     "laneway-api-doppler-token",
+    "laneway-ui-doppler-token",
     "laneway-vm-tailscale-client-secret",
   ]
 }
