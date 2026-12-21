@@ -4,4 +4,4 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d
   oci-cli:
-    image: ghcr.io/oracle/oci-cli:20261125@sha256:8e1b4831170a37b89921da4094d242c7b74b8bd82e7c46ea340d7a09eab310a0
+    image: ghcr.io/oracle/oci-cli:20261216@sha256:acc72a0e65d6256de4aab37be315585f2f837263bb406eabda51860a3d061b04
