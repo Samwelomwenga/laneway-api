@@ -15,9 +15,9 @@ public class DataProtectionKeyTests : IAsyncLifetime
 
     public DataProtectionKeyTests(TestStack stack) => _stack = stack;
 
-    public async Task InitializeAsync() => _databaseId = await _stack.NewDatabaseAsync();
+    public async ValueTask InitializeAsync() => _databaseId = await _stack.NewDatabaseAsync();
 
-    public Task DisposeAsync() => _stack.DropDatabaseAsync(_databaseId);
+    public async ValueTask DisposeAsync() => await _stack.DropDatabaseAsync(_databaseId);
 
     [Fact]
     public async Task A_payload_protected_before_a_recreate_unprotects_after_it()

@@ -80,7 +80,7 @@ public abstract class ApiTests : IAsyncLifetime
             HandleCookies = false
         });
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _databaseId = await _stack.NewDatabaseAsync();
         _factory = new ApiFactory(_stack.ConnectionStringFor(_databaseId.Value));
@@ -88,7 +88,7 @@ public abstract class ApiTests : IAsyncLifetime
         ActorUser = await CreateUserAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         _client?.Dispose();
         _noRedirects?.Dispose();

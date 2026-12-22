@@ -26,14 +26,14 @@ public sealed class TestStack : IAsyncLifetime
         .AddEnvironmentVariables()
         .Build();
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _postgres.StartAsync();
         await MigrateTemplateAsync();
         await PrepareBucketAsync();
     }
 
-    public async Task DisposeAsync() => await _postgres.DisposeAsync();
+    public async ValueTask DisposeAsync() => await _postgres.DisposeAsync();
 
     public async Task<Guid> NewDatabaseAsync()
     {
