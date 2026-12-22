@@ -188,7 +188,7 @@ public class BearerTokenTests : ApiTests
     private static SymmetricSecurityKey TestKey() =>
         new(Convert.FromBase64String(ApiFactory.SigningKey)) { KeyId = ApiFactory.SigningKeyId };
 
-    private string Forge(TestUser user, SecurityKey key, string type = "at+jwt")
+    private string Forge(TestUser user, SecurityKey key)
     {
         var now = Time.GetUtcNow().UtcDateTime;
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(
@@ -198,7 +198,7 @@ public class BearerTokenTests : ApiTests
                 Audience = ApiFactory.Audience,
                 IssuedAt = now,
                 Expires = now.AddMinutes(15),
-                TokenType = type,
+                TokenType = AccessTokens.TokenType,
                 SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
                 Claims = new Dictionary<string, object>(StringComparer.Ordinal)
                 {
