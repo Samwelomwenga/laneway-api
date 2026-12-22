@@ -95,6 +95,7 @@ DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet test Laneway.Api.sln
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the codemap and the rules the code keeps
+- [AGENTS.md](AGENTS.md): what a coding agent reads first, including the rules for new tests
 - [GLOSSARY.md](GLOSSARY.md): the domain words
 - [docs/adr](docs/adr): architecture decision records
 - [docs/local-development.md](docs/local-development.md): running the API and the tests
