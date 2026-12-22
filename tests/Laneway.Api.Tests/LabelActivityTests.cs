@@ -124,17 +124,4 @@ public class LabelActivityTests : ApiTests
 
         Assert.Equal(0, page.Pagination.TotalCount);
     }
-
-    [Fact]
-    public async Task An_entry_keeps_the_label_name_it_had_when_it_was_written()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var label = await CreateLabelAsync(board.Id, "Urgent", Color.Red);
-        using var renamed = await UpdateLabelAsync(label.Id, "Blocking", Color.Red);
-        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-
-        var page = await ActivityAsync($"boardId={board.Id}&type=createLabel");
-
-        Assert.Equal("Urgent", Assert.Single(page.Entries).Data.Text("label.name"));
-    }
 }

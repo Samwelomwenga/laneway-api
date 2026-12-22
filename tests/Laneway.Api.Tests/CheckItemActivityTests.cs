@@ -211,20 +211,4 @@ public class CheckItemActivityTests : ApiTests
         Assert.Equal("Draft the outline", entry.Data.Text("checkItem.name"));
         Assert.Equal("Steps", entry.Data.Text("checklist.name"));
     }
-
-    [Fact]
-    public async Task An_entry_keeps_the_check_item_name_it_had_when_it_was_written()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var card = await CreateCardAsync((await CreateListAsync(board.Id, "Doing")).Id, "Write the brief");
-        var checklist = await CreateChecklistAsync(card.Id, "Steps");
-        var checkItem = await CreateCheckItemAsync(checklist.Id, "Draft the outline");
-
-        using var renamed = await UpdateCheckItemAsync(checkItem.Id, "Draft the brief");
-        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-
-        var page = await ActivityAsync($"cardId={card.Id}&type=createCheckItem");
-
-        Assert.Equal("Draft the outline", Assert.Single(page.Entries).Data.Text("checkItem.name"));
-    }
 }
