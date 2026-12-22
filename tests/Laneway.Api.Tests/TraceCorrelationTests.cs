@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
+[Collection(TelemetryCollection.Name)]
 public class TraceCorrelationTests : ApiTests
 {
     public TraceCorrelationTests(TestStack stack) : base(stack)

@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class UndoEmailChangeTests : ApiTests
 {
     private const string NewPassword = "quiet harbor lantern";

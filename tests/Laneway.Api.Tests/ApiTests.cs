@@ -80,15 +80,21 @@ public abstract class ApiTests : IAsyncLifetime
             HandleCookies = false
         });
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
+        if (TestContext.Current.Test?.Traits.TryGetValue("Category", out var categories) == true
+            && categories.Contains("Storage"))
+        {
+            await _stack.PrepareBucketOnceAsync();
+        }
+
         _databaseId = await _stack.NewDatabaseAsync();
         _factory = new ApiFactory(_stack.ConnectionStringFor(_databaseId.Value));
         _client = _factory.CreateApiClient();
         ActorUser = await CreateUserAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         _client?.Dispose();
         _noRedirects?.Dispose();

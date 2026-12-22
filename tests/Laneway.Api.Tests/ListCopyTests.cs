@@ -6,7 +6,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class ListCopyTests : ApiTests
 {
     private const string BulkCards = """
@@ -370,6 +369,7 @@ public class ListCopyTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_kept_file_gets_its_own_object_under_the_new_card()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");

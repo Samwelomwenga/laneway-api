@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class CardCopyTests : ApiTests
 {
     public CardCopyTests(TestStack stack) : base(stack)
@@ -291,6 +290,7 @@ public class CardCopyTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_kept_file_gets_its_own_object_under_the_new_card()
     {
         var list = await NewListAsync();
@@ -311,6 +311,7 @@ public class CardCopyTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_copy_clears_the_outbox_rows_it_wrote_for_its_new_objects()
     {
         var list = await NewListAsync();
@@ -323,6 +324,7 @@ public class CardCopyTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_cover_points_at_the_copied_attachment()
     {
         var list = await NewListAsync();
@@ -338,6 +340,7 @@ public class CardCopyTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_copy_without_attachments_keeps_the_cover_color_and_drops_the_cover_image()
     {
         var list = await NewListAsync();

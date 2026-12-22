@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class AttachmentActivityTests : ApiTests
 {
     public AttachmentActivityTests(TestStack stack) : base(stack)
@@ -11,6 +10,7 @@ public class AttachmentActivityTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task Uploading_a_file_writes_an_add_entry_naming_its_card_list_board_and_workspace()
     {
         var workspace = await CreateWorkspaceAsync("Design");
@@ -56,6 +56,7 @@ public class AttachmentActivityTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task Renaming_an_attachment_writes_an_update_entry_holding_the_old_name()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
@@ -77,6 +78,7 @@ public class AttachmentActivityTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task An_attachment_put_that_changes_nothing_writes_no_entry()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
@@ -92,6 +94,7 @@ public class AttachmentActivityTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task Deleting_an_attachment_that_was_no_cover_writes_a_delete_entry_without_was_cover()
     {
         var workspace = await CreateWorkspaceAsync("Design");
@@ -114,6 +117,7 @@ public class AttachmentActivityTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task Deleting_the_attachment_a_card_covers_itself_with_writes_was_cover()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
@@ -152,6 +156,7 @@ public class AttachmentActivityTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task Swapping_a_colour_cover_for_an_image_puts_the_colour_under_old()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
@@ -173,6 +178,7 @@ public class AttachmentActivityTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task Clearing_an_image_cover_puts_the_attachment_under_old_and_leaves_no_cover()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
@@ -192,6 +198,7 @@ public class AttachmentActivityTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task Sending_the_cover_a_card_already_has_writes_no_entry()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
@@ -220,6 +227,7 @@ public class AttachmentActivityTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_deleted_attachment_still_reads_its_entries_through_its_cards_id()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");

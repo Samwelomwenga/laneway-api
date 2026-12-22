@@ -8,7 +8,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class DeliveryRetryTests : ApiTests
 {
     public DeliveryRetryTests(TestStack stack) : base(stack)

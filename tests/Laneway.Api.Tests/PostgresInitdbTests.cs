@@ -25,9 +25,9 @@ public sealed class PostgresInitdbTests : IAsyncLifetime
             fileMode: Unix.FileMode755)
         .Build();
 
-    public Task InitializeAsync() => _postgres.StartAsync();
+    public async ValueTask InitializeAsync() => await _postgres.StartAsync();
 
-    public async Task DisposeAsync() => await _postgres.DisposeAsync();
+    public async ValueTask DisposeAsync() => await _postgres.DisposeAsync();
 
     [Fact]
     public async Task The_app_role_reads_and_writes_tables_the_migrator_created()

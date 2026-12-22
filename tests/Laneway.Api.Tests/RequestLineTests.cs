@@ -7,7 +7,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class RequestLineTests : ApiTests
 {
     private const string Ip = "203.0.113.7";

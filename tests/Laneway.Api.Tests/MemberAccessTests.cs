@@ -2,7 +2,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class MemberAccessTests : AccessMatrix
 {
     public MemberAccessTests(TestStack stack) : base(stack)

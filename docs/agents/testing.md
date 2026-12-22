@@ -43,9 +43,15 @@ Don't edit or delete an existing test to make your change pass. If an old expect
 
 Don't use `Task.Delay` or `Thread.Sleep` to wait in a test. Move time with `Time`, the `FakeTimeProvider` on `ApiTests`.
 
+## Storage and telemetry
+
+A test that uploads, downloads or copies a file object needs `[Trait("Category", "Storage")]`. PRs skip those tests, and main runs them.
+
+A class that reads OpenTelemetry spans or metrics needs `[Collection(TelemetryCollection.Name)]`, so it runs alone. Every other class runs in parallel with no collection.
+
 ## Running one area
 
-The full suite takes over 20 minutes. While you work, run the class you touched:
+The full suite takes about five minutes. While you work, run the class you touched:
 
 ```sh
 DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet test Laneway.Api.sln --filter "FullyQualifiedName~CardCopyTests"

@@ -2,7 +2,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class PlainShapeTests : ApiTests
 {
     public PlainShapeTests(TestStack stack) : base(stack)

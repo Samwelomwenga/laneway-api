@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class AttachmentRouteTests : ApiTests
 {
     public AttachmentRouteTests(TestStack stack) : base(stack)
@@ -12,6 +11,7 @@ public class AttachmentRouteTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task An_attachment_reads_at_its_own_url()
     {
         var card = await NewCardAsync();
@@ -27,6 +27,7 @@ public class AttachmentRouteTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_file_downloads_from_its_content_url()
     {
         var card = await NewCardAsync();
@@ -38,6 +39,7 @@ public class AttachmentRouteTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task An_attachment_renames_at_its_own_url()
     {
         var card = await NewCardAsync();
@@ -91,6 +93,7 @@ public class AttachmentRouteTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task The_card_lists_and_creates_files_and_links_as_before()
     {
         var card = await NewCardAsync();
@@ -117,6 +120,7 @@ public class AttachmentRouteTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_file_url_is_its_content_url_and_a_link_url_is_the_link()
     {
         var card = await NewCardAsync();
@@ -131,6 +135,7 @@ public class AttachmentRouteTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task An_image_cover_url_is_the_attachment_content_url()
     {
         var card = await NewCardAsync();
@@ -144,6 +149,7 @@ public class AttachmentRouteTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task The_storage_key_still_names_the_card()
     {
         var card = await NewCardAsync();
@@ -158,6 +164,7 @@ public class AttachmentRouteTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task The_by_id_routes_under_the_card_are_gone()
     {
         var card = await NewCardAsync();

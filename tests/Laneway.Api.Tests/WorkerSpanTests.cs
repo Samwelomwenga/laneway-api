@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
+[Collection(TelemetryCollection.Name)]
 public class WorkerSpanTests : ApiTests
 {
     public WorkerSpanTests(TestStack stack) : base(stack)

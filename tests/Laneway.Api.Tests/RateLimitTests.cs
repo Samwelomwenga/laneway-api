@@ -8,7 +8,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class RateLimitTests : ApiTests
 {
     private const int ProfileReadsInCreateUser = 1;

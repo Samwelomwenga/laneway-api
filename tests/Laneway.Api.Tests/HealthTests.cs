@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
+[Collection(TelemetryCollection.Name)]
 public class HealthTests : ApiTests
 {
     private static readonly Action<IWebHostBuilder> UnreachablePostgres = builder => builder.UseSetting(

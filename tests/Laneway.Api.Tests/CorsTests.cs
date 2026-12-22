@@ -8,7 +8,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class CorsTests : ApiTests
 {
     private const string LocalWebApp = "http://localhost:3000";

@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class ForgotPasswordTests : ApiTests
 {
     public ForgotPasswordTests(TestStack stack) : base(stack)
@@ -100,9 +99,10 @@ public class ForgotPasswordTests : ApiTests
         for (var ask = 0; ask < 5; ask++)
         {
             using var sent = await ForgotPasswordAsync(ActorUser.User.Email);
+            await Brevo.AwaitSendsAsync(ask + 1);
         }
 
-        var fifth = (await Brevo.AwaitSendsAsync(5))[4].TokenFrom(AppRoutes.ResetPassword);
+        var fifth = Brevo.Sends[4].TokenFrom(AppRoutes.ResetPassword);
 
         using var capped = await ForgotPasswordAsync(ActorUser.User.Email);
 

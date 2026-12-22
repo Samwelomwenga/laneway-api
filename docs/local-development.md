@@ -29,11 +29,17 @@ The API listens on http://localhost:5062. The API reference is at http://localho
 
 ## Run the tests
 
-The suite needs Docker for Testcontainers and the local Supabase stack. [docs/ci.md](ci.md#mainyml) covers the user secrets the tests read and the polling variable.
+The suite needs Docker for Testcontainers. Only the tests with the `Storage` trait need the local Supabase stack. [docs/ci.md](ci.md#mainyml) covers the user secrets they read and the polling variable.
 
 ```sh
 supabase start
 DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet test Laneway.Api.sln
+```
+
+To skip the storage tests and run without Supabase:
+
+```sh
+DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet test Laneway.Api.sln --filter "Category!=Storage"
 ```
 
 ## Telemetry

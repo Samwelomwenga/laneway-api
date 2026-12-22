@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class ActivityRouteTests : ApiTests
 {
     public ActivityRouteTests(TestStack stack) : base(stack)

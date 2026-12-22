@@ -2,7 +2,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class AttachmentAccessTests : AccessMatrix
 {
     public AttachmentAccessTests(TestStack stack) : base(stack)
@@ -20,6 +19,7 @@ public class AttachmentAccessTests : AccessMatrix
             GetAsync($"/api/v1/attachments/{place.Content.AttachmentId}", caller), routeObject: "Attachment");
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task GET_an_attachments_content()
     {
         await StoreMatrixFileAsync();
@@ -29,6 +29,7 @@ public class AttachmentAccessTests : AccessMatrix
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public Task POST_a_file_attachment() =>
         RunBoardRowAsync(Act.EditBoard, 201, (place, caller) =>
         {

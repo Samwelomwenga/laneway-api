@@ -13,7 +13,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class BearerTokenTests : ApiTests
 {
     public BearerTokenTests(TestStack stack) : base(stack)

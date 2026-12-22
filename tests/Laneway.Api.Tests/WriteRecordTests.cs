@@ -33,7 +33,6 @@ public class WriteRecordTests
     }
 }
 
-[Collection(ApiCollection.Name)]
 public class StoredCopyBodyTests : ApiTests
 {
     public StoredCopyBodyTests(TestStack stack) : base(stack)

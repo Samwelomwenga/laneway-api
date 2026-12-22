@@ -2,7 +2,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class CardAccessTests : AccessMatrix
 {
     public CardAccessTests(TestStack stack) : base(stack)
@@ -66,6 +65,7 @@ public class CardAccessTests : AccessMatrix
             routeObject: "Card");
 
     [Fact]
+    [Trait("Category", "Storage")]
     public Task POST_a_card_copy() =>
         RunMoveRowAsync(Act.ReadBoard, "listId", 201, (from, to, caller) =>
             PostAsync($"/api/v1/cards/{from.Content.CardId}/copies", new { listId = to.Content.ListId }, caller),
