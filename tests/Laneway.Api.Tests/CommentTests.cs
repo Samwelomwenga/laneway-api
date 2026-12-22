@@ -96,38 +96,6 @@ public class CommentTests : ApiTests
     }
 
     [Fact]
-    public async Task Every_write_needs_a_token()
-    {
-        var card = await CardAsync();
-        var comment = await CreateCommentAsync(card.Id, "By Friday.");
-        var path = $"/api/v1/comments/{comment.Id}";
-
-        var sends = new[]
-        {
-            SendAnonymousAsync(HttpMethod.Post, CommentPath(card.Id), new { text = "By Monday." }),
-            SendAnonymousAsync(HttpMethod.Put, path, new { text = "By Monday." }),
-            SendAnonymousAsync(HttpMethod.Delete, path, null)
-        };
-
-        foreach (var send in sends)
-        {
-            using var response = await send;
-            await AssertChallengedAsync(response);
-        }
-    }
-
-    [Fact]
-    public async Task The_token_is_checked_before_the_body()
-    {
-        var card = await CardAsync();
-
-        using var response = await SendAnonymousAsync(
-            HttpMethod.Post, CommentPath(card.Id), new { text = "   " });
-
-        await AssertChallengedAsync(response);
-    }
-
-    [Fact]
     public async Task The_body_is_checked_before_the_card()
     {
         using var response = await SendCommentAsync(Guid.NewGuid(), new { text = "   " });

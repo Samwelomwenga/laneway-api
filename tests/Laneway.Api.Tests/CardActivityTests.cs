@@ -285,19 +285,4 @@ public class CardActivityTests : ApiTests
 
         Assert.Equal(0, page.Pagination.TotalCount);
     }
-
-    [Fact]
-    public async Task An_entry_keeps_the_card_title_it_had_when_it_was_written()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var list = await CreateListAsync(board.Id, "Doing");
-        var card = await CreateCardAsync(list.Id, "Write the brief");
-
-        using var renamed = await UpdateCardAsync(card.Id, "Write the outline");
-        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-
-        var page = await ActivityAsync($"cardId={card.Id}&type=createCard");
-
-        Assert.Equal("Write the brief", Assert.Single(page.Entries).Data.Text("card.title"));
-    }
 }

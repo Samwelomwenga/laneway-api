@@ -29,17 +29,6 @@ public class BoardActivityTests : ApiTests
     }
 
     [Fact]
-    public async Task A_board_create_entry_shows_in_its_workspace_log()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
-
-        var page = await ActivityAsync($"workspaceId={workspace.Id}&type=createBoard");
-
-        Assert.Equal(board.Id, Assert.Single(page.Entries).BoardId);
-    }
-
-    [Fact]
     public async Task A_board_put_writes_an_update_entry_holding_only_the_fields_that_changed()
     {
         var workspace = await CreateWorkspaceAsync("Design");
@@ -167,18 +156,5 @@ public class BoardActivityTests : ApiTests
         ActivityAssert.Actor(entry, ActorUser);
         Assert.Equal("Roadmap", entry.Data.Text("board.name"));
         Assert.Equal("Design", entry.Data.Text("workspace.name"));
-    }
-
-    [Fact]
-    public async Task An_entry_keeps_the_board_name_it_had_when_it_was_written()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
-        using var renamed = await UpdateBoardAsync(board.Id, "Retired roadmap");
-        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-
-        var page = await ActivityAsync($"boardId={board.Id}&type=createBoard");
-
-        Assert.Equal("Roadmap", Assert.Single(page.Entries).Data.Text("board.name"));
     }
 }

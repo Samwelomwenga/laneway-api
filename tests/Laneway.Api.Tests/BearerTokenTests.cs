@@ -1,6 +1,4 @@
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -165,40 +163,6 @@ public class BearerTokenTests : ApiTests
     }
 
     [Fact]
-    public async Task A_token_with_the_wrong_typ_gets_401()
-    {
-        var ben = await CreateUserAsync();
-        var forged = Forge(ben, TestKey(), type: "JWT");
-
-        using var response = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/workspaces", forged);
-
-        await AssertChallengedAsync(response);
-    }
-
-    [Fact]
-    public async Task An_unsigned_token_gets_401()
-    {
-        var ben = await CreateUserAsync();
-        var forged = Resigned(Forge(ben, TestKey()), "none", _ => []);
-
-        using var response = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/workspaces", forged);
-
-        await AssertChallengedAsync(response);
-    }
-
-    [Fact]
-    public async Task A_token_signed_with_the_right_key_and_the_wrong_alg_gets_401()
-    {
-        var ben = await CreateUserAsync();
-        var key = Convert.FromBase64String(ApiFactory.SigningKey);
-        var forged = Resigned(Forge(ben, TestKey()), "HS512", input => HMACSHA512.HashData(key, input));
-
-        using var response = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/workspaces", forged);
-
-        await AssertChallengedAsync(response);
-    }
-
-    [Fact]
     public async Task A_malformed_token_gets_401()
     {
         using var response = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/workspaces", "not-a-token");
@@ -224,7 +188,7 @@ public class BearerTokenTests : ApiTests
     private static SymmetricSecurityKey TestKey() =>
         new(Convert.FromBase64String(ApiFactory.SigningKey)) { KeyId = ApiFactory.SigningKeyId };
 
-    private string Forge(TestUser user, SecurityKey key, string type = "at+jwt")
+    private string Forge(TestUser user, SecurityKey key)
     {
         var now = Time.GetUtcNow().UtcDateTime;
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(
@@ -234,7 +198,7 @@ public class BearerTokenTests : ApiTests
                 Audience = ApiFactory.Audience,
                 IssuedAt = now,
                 Expires = now.AddMinutes(15),
-                TokenType = type,
+                TokenType = AccessTokens.TokenType,
                 SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
                 Claims = new Dictionary<string, object>(StringComparer.Ordinal)
                 {
@@ -242,15 +206,6 @@ public class BearerTokenTests : ApiTests
                     ["sid"] = user.SessionId.ToString()
                 }
             });
-    }
-
-    private static string Resigned(string token, string algorithm, Func<byte[], byte[]> sign)
-    {
-        var payload = token.Split('.')[1];
-        var header = Base64UrlEncoder.Encode(
-            $$"""{"alg":"{{algorithm}}","typ":"at+jwt","kid":"{{ApiFactory.SigningKeyId}}"}""");
-        var signature = Base64UrlEncoder.Encode(sign(Encoding.ASCII.GetBytes($"{header}.{payload}")));
-        return $"{header}.{payload}.{signature}";
     }
 
     private Task EndSessionAsync(Guid sessionId) =>

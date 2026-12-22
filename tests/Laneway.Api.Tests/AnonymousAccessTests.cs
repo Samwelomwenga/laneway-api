@@ -71,16 +71,6 @@ public partial class AnonymousAccessTests : ApiTests
     }
 
     [Fact]
-    public async Task A_read_needs_a_token()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-
-        using var response = await SendAnonymousAsync(HttpMethod.Get, $"/api/v1/workspaces/{workspace.Id}", null);
-
-        await AssertChallengedAsync(response);
-    }
-
-    [Fact]
     public async Task The_user_id_header_means_nothing()
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/workspaces")

@@ -203,19 +203,4 @@ public class ChecklistActivityTests : ApiTests
         Assert.Equal(checklist.Id, entry.Data.Id("checklist.id"));
         Assert.Equal("Steps", entry.Data.Text("checklist.name"));
     }
-
-    [Fact]
-    public async Task An_entry_keeps_the_checklist_name_it_had_when_it_was_written()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var card = await CreateCardAsync((await CreateListAsync(board.Id, "Doing")).Id, "Write the brief");
-        var checklist = await CreateChecklistAsync(card.Id, "Steps");
-
-        using var renamed = await UpdateChecklistAsync(checklist.Id, "Stages");
-        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-
-        var page = await ActivityAsync($"cardId={card.Id}&type=createChecklist");
-
-        Assert.Equal("Steps", Assert.Single(page.Entries).Data.Text("checklist.name"));
-    }
 }

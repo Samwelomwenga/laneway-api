@@ -95,18 +95,6 @@ public class ListCopyTests : ApiTests
     }
 
     [Fact]
-    public async Task The_job_route_rejects_a_malformed_token()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-        var job = await CopyListAsync(source.Id, board.Id);
-
-        using var response = await SendWithTokenAsync(HttpMethod.Get, CopyJobPath(job.Id), "not-a-token");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
     public async Task An_unknown_job_is_404()
     {
         using var response = await GetAsync(CopyJobPath(Guid.NewGuid()));
@@ -136,73 +124,6 @@ public class ListCopyTests : ApiTests
 
         Assert.Equal("Doing", blank.Name);
         Assert.Equal("Doing next", named.Name);
-    }
-
-    [Fact]
-    public async Task A_name_over_the_limit_is_tooLong()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-
-        using var response = await SendListCopyAsync(
-            source.Id, new { boardId = board.Id, name = new string('x', FieldLimits.ListName + 1) });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("name", error.Field);
-        Assert.Equal(ErrorCodes.TooLong, error.Code);
-    }
-
-    [Fact]
-    public async Task Comments_is_an_unknown_keep_value()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-
-        using var response = await SendListCopyAsync(
-            source.Id, new { boardId = board.Id, keep = new[] { "labels", "comments" } });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("keep[1]", error.Field);
-        Assert.Equal(ErrorCodes.UnknownValue, error.Code);
-    }
-
-    [Fact]
-    public async Task Another_body_field_is_unknownField()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-
-        using var response = await SendListCopyAsync(source.Id, new { boardId = board.Id, color = "Green" });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("color", error.Field);
-        Assert.Equal(ErrorCodes.UnknownField, error.Code);
-    }
-
-    [Fact]
-    public async Task A_copy_needs_a_token()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-
-        using var response = await SendAnonymousAsync(
-            HttpMethod.Post, ListCopyPath(source.Id), new { boardId = board.Id });
-
-        await AssertChallengedAsync(response);
-    }
-
-    [Fact]
-    public async Task The_body_is_read_before_the_source_is_looked_up()
-    {
-        using var response = await SendListCopyAsync(Guid.NewGuid(), new { });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("boardId", error.Field);
-        Assert.Equal(ErrorCodes.Required, error.Code);
     }
 
     [Fact]

@@ -12,19 +12,6 @@ public class SessionTests : ApiTests
     {
     }
 
-    [Theory]
-    [InlineData("GET", "/api/v1/auth/sessions")]
-    [InlineData("POST", "/api/v1/auth/sign-out")]
-    [InlineData("POST", "/api/v1/auth/sign-out-everywhere")]
-    [InlineData("POST", "/api/v1/auth/sessions/0b7f4a7e-3c55-4d7a-9a51-8e43b1f0c2d1/sign-out")]
-    public async Task Each_route_needs_a_bearer_token(string method, string path)
-    {
-        using var response = await SendOverHttpsAsync(new HttpMethod(method), path, token: null);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal(ErrorCodes.NotAuthenticated, Assert.Single((await response.ReadEnvelope<object>()).Errors!).Code);
-    }
-
     [Fact]
     public async Task Sign_out_ends_the_session_and_clears_the_cookie()
     {

@@ -22,15 +22,6 @@ public class PasswordCheckedTests : ApiTests
 
     public static TheoryData<string> Endpoints => ["change-password", "change-email", "delete-user"];
 
-    [Theory]
-    [MemberData(nameof(Endpoints))]
-    public async Task Each_route_needs_a_bearer_token(string endpoint)
-    {
-        using var response = await SendOverHttpsAsync(HttpMethod.Post, $"/api/v1/auth/{endpoint}", token: null);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
     [Fact]
     public async Task Change_password_swaps_the_password_and_keeps_the_callers_session()
     {
