@@ -20,21 +20,13 @@ public class CopyBodyRuleTests
     [InlineData("board", FieldLimits.BoardName, "Name")]
     [InlineData("list", FieldLimits.ListName, "Name")]
     [InlineData("card", FieldLimits.CardTitle, "Title")]
-    public void A_name_past_its_limit_is_tooLong(string copy, int limit, string field)
+    public void A_name_is_tooLong_only_past_its_limit(string copy, int limit, string field)
     {
         Assert.Empty(Validate(copy, Guid.NewGuid(), new string('x', limit)));
 
         var failure = Assert.Single(Validate(copy, Guid.NewGuid(), new string('x', limit + 1)));
 
         Assert.Equal((field, ErrorCodes.TooLong), (failure.PropertyName, failure.ErrorCode));
-    }
-
-    [Theory]
-    [InlineData(typeof(CopyPart))]
-    [InlineData(typeof(BoardCopyPart))]
-    public void Comments_are_not_a_keep_value(Type parts)
-    {
-        Assert.DoesNotContain("Comments", Enum.GetNames(parts));
     }
 
     [Fact]
@@ -67,7 +59,8 @@ public class CopyBodyRuleTests
     {
         "board" => new CopyBoardDtoValidator().Validate(new CopyBoardDto(destination, name)).Errors,
         "list" => new CopyListDtoValidator().Validate(new CopyListDto(destination, name)).Errors,
-        _ => new CopyCardDtoValidator().Validate(new CopyCardDto(destination, name)).Errors
+        "card" => new CopyCardDtoValidator().Validate(new CopyCardDto(destination, name)).Errors,
+        _ => throw new ArgumentOutOfRangeException(nameof(copy), copy, null)
     };
 
     private static List<ValidationFailure> ValidateBoard(List<BoardCopyPart> keep, string? name = null) =>

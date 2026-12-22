@@ -24,6 +24,21 @@ public class CopyBodyTests : ApiTests
     }
 
     [Fact]
+    public async Task A_rule_on_a_keep_entry_names_the_entry_in_camel_case()
+    {
+        var workspace = await CreateWorkspaceAsync("Design");
+        var source = await CreateBoardAsync(workspace.Id, "Sprint 14");
+
+        using var response = await SendBoardCopyAsync(
+            source.Id, new { workspaceId = workspace.Id, keep = new[] { "checklists" } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = Assert.Single(await response.ReadErrors());
+        Assert.Equal("keep[0]", error.Field);
+        Assert.Equal(ErrorCodes.RequiresCards, error.Code);
+    }
+
+    [Fact]
     public async Task An_unknown_keep_value_is_unknownValue_on_its_index()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
