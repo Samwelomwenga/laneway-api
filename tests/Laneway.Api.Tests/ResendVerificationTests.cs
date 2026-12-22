@@ -81,12 +81,14 @@ public class ResendVerificationTests : ApiTests
     {
         var email = NewEmail();
         using var signUp = await SignUpAsync(SignUpBody(email));
+        await Brevo.AwaitSendsAsync(1);
         for (var resend = 0; resend < 4; resend++)
         {
             using var sent = await ResendVerificationAsync(email);
+            await Brevo.AwaitSendsAsync(resend + 2);
         }
 
-        var fifth = (await Brevo.AwaitSendsAsync(5))[4].TokenFrom(AppRoutes.VerifyEmail);
+        var fifth = Brevo.Sends[4].TokenFrom(AppRoutes.VerifyEmail);
 
         using var capped = await ResendVerificationAsync(email);
 
