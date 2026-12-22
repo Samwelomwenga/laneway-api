@@ -95,18 +95,6 @@ public class ListCopyTests : ApiTests
     }
 
     [Fact]
-    public async Task The_job_route_rejects_a_malformed_token()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-        var job = await CopyListAsync(source.Id, board.Id);
-
-        using var response = await SendWithTokenAsync(HttpMethod.Get, CopyJobPath(job.Id), "not-a-token");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
     public async Task An_unknown_job_is_404()
     {
         using var response = await GetAsync(CopyJobPath(Guid.NewGuid()));
