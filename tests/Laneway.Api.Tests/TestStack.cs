@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +38,7 @@ public sealed class TestStack : IAsyncLifetime
     public async Task<Guid> NewDatabaseAsync()
     {
         var id = Guid.NewGuid();
-        await RunAsync($"""CREATE DATABASE "{DatabaseName(id)}" TEMPLATE "{TemplateDatabase}" """);
+        await ChangeDatabaseAsync(DatabaseChange.Create, id);
         return id;
     }
 
@@ -50,7 +51,7 @@ public sealed class TestStack : IAsyncLifetime
             NpgsqlConnection.ClearPool(pooled);
         }
 
-        await RunAsync($"""DROP DATABASE IF EXISTS "{DatabaseName(id)}" WITH (FORCE)""");
+        await ChangeDatabaseAsync(DatabaseChange.Drop, id);
     }
 
     private static string DatabaseName(Guid id) => $"test_{id:n}";
@@ -175,13 +176,22 @@ public sealed class TestStack : IAsyncLifetime
         new("The test run needs Supabase:Url and Supabase:ServiceRoleKey in user secrets, and "
             + "'supabase start' up on this project's own ports.");
 
-    private async Task RunAsync(string sql)
+    [SuppressMessage("Security", "CA2100", Justification = "The only input is a database name built from a Guid.")]
+    private async Task ChangeDatabaseAsync(DatabaseChange change, Guid id)
     {
-        var result = await _postgres.ExecScriptAsync(sql);
-        if (result.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"psql failed: {result.Stderr}");
-        }
+        var sql = change == DatabaseChange.Create
+            ? $"""CREATE DATABASE "{DatabaseName(id)}" TEMPLATE "{TemplateDatabase}" """
+            : $"""DROP DATABASE IF EXISTS "{DatabaseName(id)}" WITH (FORCE)""";
+        await using var connection = new NpgsqlConnection(ConnectionStringFor("postgres", pooling: true));
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private enum DatabaseChange
+    {
+        Create,
+        Drop
     }
 
     // The template stays unpooled, because Postgres refuses to copy a database that has a connection open.
