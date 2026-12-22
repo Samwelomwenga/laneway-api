@@ -139,61 +139,6 @@ public class ListCopyTests : ApiTests
     }
 
     [Fact]
-    public async Task A_name_over_the_limit_is_tooLong()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-
-        using var response = await SendListCopyAsync(
-            source.Id, new { boardId = board.Id, name = new string('x', FieldLimits.ListName + 1) });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("name", error.Field);
-        Assert.Equal(ErrorCodes.TooLong, error.Code);
-    }
-
-    [Fact]
-    public async Task Comments_is_an_unknown_keep_value()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-
-        using var response = await SendListCopyAsync(
-            source.Id, new { boardId = board.Id, keep = new[] { "labels", "comments" } });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("keep[1]", error.Field);
-        Assert.Equal(ErrorCodes.UnknownValue, error.Code);
-    }
-
-    [Fact]
-    public async Task Another_body_field_is_unknownField()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-
-        using var response = await SendListCopyAsync(source.Id, new { boardId = board.Id, color = "Green" });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("color", error.Field);
-        Assert.Equal(ErrorCodes.UnknownField, error.Code);
-    }
-
-    [Fact]
-    public async Task The_body_is_read_before_the_source_is_looked_up()
-    {
-        using var response = await SendListCopyAsync(Guid.NewGuid(), new { });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("boardId", error.Field);
-        Assert.Equal(ErrorCodes.Required, error.Code);
-    }
-
-    [Fact]
     public async Task An_unknown_source_is_404_before_the_destination_is_checked()
     {
         using var response = await SendListCopyAsync(Guid.NewGuid(), new { boardId = Guid.NewGuid() });

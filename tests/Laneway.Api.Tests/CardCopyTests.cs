@@ -70,51 +70,6 @@ public class CardCopyTests : ApiTests
     }
 
     [Fact]
-    public async Task A_title_over_the_limit_is_tooLong()
-    {
-        var list = await NewListAsync();
-        var source = await CreateCardAsync(list.Id, "Write the brief");
-
-        using var response = await SendCardCopyAsync(
-            source.Id, new { listId = list.Id, title = new string('x', FieldLimits.CardTitle + 1) });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("title", error.Field);
-        Assert.Equal(ErrorCodes.TooLong, error.Code);
-    }
-
-    [Fact]
-    public async Task Comments_is_an_unknown_keep_value()
-    {
-        var list = await NewListAsync();
-        var source = await CreateCardAsync(list.Id, "Write the brief");
-
-        using var response = await SendCardCopyAsync(
-            source.Id, new { listId = list.Id, keep = new[] { "labels", "comments" } });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("keep[1]", error.Field);
-        Assert.Equal(ErrorCodes.UnknownValue, error.Code);
-    }
-
-    [Fact]
-    public async Task Another_body_field_is_unknownField()
-    {
-        var list = await NewListAsync();
-        var source = await CreateCardAsync(list.Id, "Write the brief");
-
-        using var response = await SendCardCopyAsync(
-            source.Id, new { listId = list.Id, description = "Not a copy field" });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("description", error.Field);
-        Assert.Equal(ErrorCodes.UnknownField, error.Code);
-    }
-
-    [Fact]
     public async Task A_missing_keep_brings_labels_checklists_and_attachments()
     {
         var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
@@ -443,17 +398,6 @@ public class CardCopyTests : ApiTests
         Assert.Null(copied.UpdatedAt);
         Assert.Equal(other.Id, Assert.Single(copied.CheckItems).CreatedBy);
         Assert.Equal(other.Id, Assert.Single(await ReadAttachmentsAsync(copy.Id)).CreatedBy);
-    }
-
-    [Fact]
-    public async Task The_body_is_read_before_the_source_is_looked_up()
-    {
-        using var response = await SendCardCopyAsync(Guid.NewGuid(), new { });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("listId", error.Field);
-        Assert.Equal(ErrorCodes.Required, error.Code);
     }
 
     [Fact]

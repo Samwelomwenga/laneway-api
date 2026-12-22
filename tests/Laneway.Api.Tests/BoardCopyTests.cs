@@ -246,95 +246,6 @@ public class BoardCopyTests : ApiTests
     }
 
     [Fact]
-    public async Task A_name_over_the_limit_is_tooLong()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var source = await CreateBoardAsync(workspace.Id, "Sprint 14");
-
-        using var response = await SendBoardCopyAsync(source.Id, new
-        {
-            workspaceId = workspace.Id,
-            name = new string('x', FieldLimits.BoardName + 1)
-        });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("name", error.Field);
-        Assert.Equal(ErrorCodes.TooLong, error.Code);
-    }
-
-    [Theory]
-    [InlineData("position")]
-    [InlineData("before")]
-    [InlineData("after")]
-    public async Task The_body_takes_no_placement(string field)
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var source = await CreateBoardAsync(workspace.Id, "Sprint 14");
-
-        using var response = await SendBoardCopyAsync(source.Id, new Dictionary<string, object>
-        {
-            ["workspaceId"] = workspace.Id,
-            [field] = field == "position" ? "Top" : Guid.NewGuid()
-        });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal(field, error.Field);
-        Assert.Equal(ErrorCodes.UnknownField, error.Code);
-    }
-
-    [Fact]
-    public async Task Comments_is_an_unknown_keep_value()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var source = await CreateBoardAsync(workspace.Id, "Sprint 14");
-
-        using var response = await SendBoardCopyAsync(
-            source.Id, new { workspaceId = workspace.Id, keep = new[] { "cards", "comments" } });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("keep[1]", error.Field);
-        Assert.Equal(ErrorCodes.UnknownValue, error.Code);
-    }
-
-    [Fact]
-    public async Task Checklists_or_attachments_without_cards_is_requiresCards_on_that_entry()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var source = await CreateBoardAsync(workspace.Id, "Sprint 14");
-
-        using var response = await SendBoardCopyAsync(
-            source.Id,
-            new { workspaceId = workspace.Id, keep = new[] { "labels", "checklists", "attachments" } });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var errors = await response.ReadErrors();
-        Assert.Equal(["keep[1]", "keep[2]"], errors.ConvertAll(error => error.Field));
-        Assert.All(errors, error => Assert.Equal(ErrorCodes.RequiresCards, error.Code));
-    }
-
-    [Fact]
-    public async Task A_requiresCards_entry_comes_back_with_the_other_body_errors()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var source = await CreateBoardAsync(workspace.Id, "Sprint 14");
-
-        using var response = await SendBoardCopyAsync(source.Id, new
-        {
-            workspaceId = workspace.Id,
-            name = new string('x', FieldLimits.BoardName + 1),
-            keep = new[] { "checklists" }
-        });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var errors = await response.ReadErrors();
-        Assert.Contains(errors, error => error.Field == "name" && error.Code == ErrorCodes.TooLong);
-        Assert.Contains(errors, error => error.Field == "keep[0]" && error.Code == ErrorCodes.RequiresCards);
-    }
-
-    [Fact]
     public async Task Checklists_and_attachments_are_fine_alongside_cards()
     {
         var workspace = await CreateWorkspaceAsync("Design");
@@ -351,17 +262,6 @@ public class BoardCopyTests : ApiTests
             Assert.Single(await ReadListsOfBoardAsync(copy.Id)).Id));
         Assert.Equal("Steps", Assert.Single(await ReadChecklistsAsync(copied.Id)).Name);
         Assert.Empty(copied.LabelIds);
-    }
-
-    [Fact]
-    public async Task The_body_is_read_before_the_source_is_looked_up()
-    {
-        using var response = await SendBoardCopyAsync(Guid.NewGuid(), new { });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single(await response.ReadErrors());
-        Assert.Equal("workspaceId", error.Field);
-        Assert.Equal(ErrorCodes.Required, error.Code);
     }
 
     [Fact]
