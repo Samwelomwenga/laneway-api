@@ -179,7 +179,7 @@ app.MapGet("/", () => Results.Redirect("/scalar/v1")).AllowAnonymous().ExcludeFr
 
 app.UseCors();
 app.UseAuthentication();
-app.UseRateLimiter();
+app.UseRateLimits();
 app.RefusePlainHttp(app.Environment);
 app.RefuseFailedBearerTokens();
 app.UseAuthorization();

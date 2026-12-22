@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 
 namespace Laneway.Api;
 
@@ -48,12 +47,24 @@ public static class RateLimits
         new(Webhook, 600, TimeSpan.FromMinutes(1), CountsBy.Ip)
     }.ToDictionary(limit => limit.Policy, StringComparer.Ordinal);
 
+    // ASP.NET's rate limiting middleware starts a timer it never stops, and that timer keeps every stopped host
+    // alive. The container owns this limiter, so stopping the host stops its timers.
     public static IServiceCollection AddRateLimits(this IServiceCollection services) =>
-        services.AddRateLimiter(options =>
+        services.AddSingleton(_ => new StackedRateLimiter(Buckets));
+
+    public static IApplicationBuilder UseRateLimits(this IApplicationBuilder app) =>
+        app.Use(async (context, next) =>
         {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.GlobalLimiter = new StackedRateLimiter(Buckets);
-            options.OnRejected = RejectAsync;
+            var limiter = context.RequestServices.GetRequiredService<StackedRateLimiter>();
+            using var lease = await limiter.AcquireAsync(context, cancellationToken: context.RequestAborted);
+            if (lease.IsAcquired)
+            {
+                await next(context);
+            }
+            else
+            {
+                await RejectAsync(context, lease, context.RequestAborted);
+            }
         });
 
     private static IEnumerable<Bucket> Buckets(HttpContext context)
@@ -79,19 +90,19 @@ public static class RateLimits
         }
     }
 
-    private static async ValueTask RejectAsync(OnRejectedContext context, CancellationToken cancellationToken)
+    private static async Task RejectAsync(HttpContext http, RateLimitLease lease, CancellationToken cancellationToken)
     {
-        if (!context.Lease.TryGetMetadata(RefusedLease.RefusedBy, out var limit) || limit is null)
+        if (!lease.TryGetMetadata(RefusedLease.RefusedBy, out var limit) || limit is null)
         {
             throw new InvalidOperationException("A refused lease didn't name its rate limit.");
         }
 
-        var http = context.HttpContext;
         var services = http.RequestServices;
         services.GetRequiredService<ILoggerFactory>().CreateLogger(AuthLog.Category)
             .RateLimited(limit.Policy, limit.CountsBy == CountsBy.Sub ? ActorOf(http) : null);
         services.GetRequiredService<AuthMeter>().RateLimited(limit.Policy);
 
+        http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
         http.Response.Headers.RetryAfter = Math.Ceiling(limit.Segment.TotalSeconds).ToString(CultureInfo.InvariantCulture);
         await http.Response.WriteApiResponseAsync(
             ApiResponse<object>.ErrorResponse(
@@ -205,6 +216,22 @@ internal sealed class StackedRateLimiter(Func<HttpContext, IEnumerable<Bucket>> 
         }
 
         base.Dispose(disposing);
+    }
+
+    protected override async ValueTask DisposeAsyncCore()
+    {
+        List<PartitionedRateLimiter<string>> limiters;
+        lock (_gate)
+        {
+            limiters = [.. _limiters.Values];
+        }
+
+        foreach (var limiter in limiters)
+        {
+            await limiter.DisposeAsync();
+        }
+
+        await base.DisposeAsyncCore();
     }
 
     private bool Has(Bucket bucket, int permitCount) =>
