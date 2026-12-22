@@ -41,10 +41,17 @@ public sealed class TestStack : IAsyncLifetime
         return id;
     }
 
-    public string ConnectionStringFor(Guid id) => ConnectionStringFor(DatabaseName(id));
+    public string ConnectionStringFor(Guid id) => ConnectionStringFor(DatabaseName(id), pooling: true);
 
-    public Task DropDatabaseAsync(Guid id) =>
-        RunAsync($"""DROP DATABASE IF EXISTS "{DatabaseName(id)}" WITH (FORCE)""");
+    public async Task DropDatabaseAsync(Guid id)
+    {
+        await using (var pooled = new NpgsqlConnection(ConnectionStringFor(id)))
+        {
+            NpgsqlConnection.ClearPool(pooled);
+        }
+
+        await RunAsync($"""DROP DATABASE IF EXISTS "{DatabaseName(id)}" WITH (FORCE)""");
+    }
 
     private static string DatabaseName(Guid id) => $"test_{id:n}";
 
@@ -177,12 +184,12 @@ public sealed class TestStack : IAsyncLifetime
         }
     }
 
-    // Pooling off, so a database has no connection left to stop it being copied or dropped.
-    private string ConnectionStringFor(string database) =>
+    // The template stays unpooled, because Postgres refuses to copy a database that has a connection open.
+    private string ConnectionStringFor(string database, bool pooling = false) =>
         new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString())
         {
             Database = database,
-            Pooling = false
+            Pooling = pooling
         }.ConnectionString;
 }
 
