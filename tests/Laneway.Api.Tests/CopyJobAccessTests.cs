@@ -109,6 +109,7 @@ public class CopyJobAccessTests : AccessMatrix
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_board_copy_is_Private_with_default_settings_and_the_actor_as_its_only_member()
     {
         var callers = await CallersAsync();

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -34,6 +35,8 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
     public const string SenderEmail = "no-reply@laneway.test";
 
     public const string WebhookSigningKey = "brevo-webhook-test-key-that-is-long-enough";
+
+    private const string UnusedStorageUrl = "http://127.0.0.1:9";
 
     private readonly string _connectionString;
 
@@ -65,6 +68,16 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         return client;
     }
 
+    private static void AddStoragePlaceholderUnderRealSettings(IConfigurationBuilder configuration) =>
+        configuration.Sources.Insert(0, new MemoryConfigurationSource
+        {
+            InitialData = new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["Supabase:Url"] = UnusedStorageUrl,
+                ["Supabase:ServiceRoleKey"] = "unused"
+            }
+        });
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -72,6 +85,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:DefaultConnection", _connectionString);
         builder.UseSetting(TelemetryPipeline.OtlpEndpoint, string.Empty);
+        builder.ConfigureAppConfiguration(AddStoragePlaceholderUnderRealSettings);
         builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(
             new Dictionary<string, string?>(StringComparer.Ordinal)
             {

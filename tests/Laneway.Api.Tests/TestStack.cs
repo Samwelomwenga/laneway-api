@@ -31,14 +31,19 @@ public sealed class TestStack : IAsyncLifetime
         .AddEnvironmentVariables()
         .Build();
 
+    private readonly Lazy<Task> _bucket;
+
+    public TestStack() => _bucket = new(PrepareBucketAsync);
+
     public async ValueTask InitializeAsync()
     {
         await _postgres.StartAsync();
         await MigrateTemplateAsync();
-        await PrepareBucketAsync();
     }
 
     public async ValueTask DisposeAsync() => await _postgres.DisposeAsync();
+
+    public Task PrepareBucketOnceAsync() => _bucket.Value;
 
     public async Task<Guid> NewDatabaseAsync()
     {

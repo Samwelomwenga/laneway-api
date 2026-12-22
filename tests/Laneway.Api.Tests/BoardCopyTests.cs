@@ -180,6 +180,7 @@ public class BoardCopyTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task A_kept_file_gets_its_own_object_under_the_new_card()
     {
         var workspace = await CreateWorkspaceAsync("Design");

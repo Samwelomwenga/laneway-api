@@ -35,6 +35,7 @@ public class CardViewTests : ApiTests
     }
 
     [Fact]
+    [Trait("Category", "Storage")]
     public async Task The_card_view_holds_its_attachments_newest_first()
     {
         var card = await NewCardAsync();
