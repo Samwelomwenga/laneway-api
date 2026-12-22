@@ -1,6 +1,6 @@
 # CI
 
-PRs run no tests. A green PR means the code builds and passes the checks below. The full suite runs after the merge, on every push to main, as [main.yml](#mainyml) says. Run `dotnet test` before you push, so main doesn't go red.
+PRs run every test except the storage tests, as [Tests](#tests) says. The full suite, storage tests included, runs after the merge on every push to main, as [main.yml](#mainyml) says.
 
 Every PR to main runs two workflows. `.github/workflows/ci.yml` holds the `CI` workflow with every check but one. `.github/workflows/pr-title.yml` holds `PR title`. A new push to the same PR cancels the run still going for the older commit. Each section heading is the check name GitHub shows on the PR. These sections are the exceptions: [main.yml](#mainyml) runs after the merge, [release.yml](#releaseyml) on a tag, [deploy.yml](#deployyml) on a release or a dispatch, [rescan.yml](#rescanyml) on a schedule, and [Terraform alerting](#terraform-alerting) and [Terraform vm](#terraform-vm) on `main` after a merge. The `main` ruleset requires these names, and [docs/runbooks/repo-setup.md](runbooks/repo-setup.md) says what happens if one changes.
 
@@ -29,6 +29,24 @@ To fix a red run:
 - The build step failed on a warning. `TreatWarningsAsErrors` is on in `Directory.Build.props`, so any compiler warning fails the build. Fix the warning. The log names the file and line.
 - The build step failed on a CA rule. It shouldn't. `CodeAnalysisTreatWarningsAsErrors` is false, so CA warnings don't fail the build. If one does, someone changed the props.
 - The pending model changes step failed with `Changes have been made to the model since the last migration`. An entity or its configuration changed with no migration. Run `dotnet ef migrations add <Name>`, strip the BOM from the new `.cs` files so `dotnet format` passes, and commit the migration with the change.
+
+## Tests
+
+The check builds the `.sln` in Release and runs every test without the `Storage` trait. Testcontainers starts `postgres:18` in the runner's Docker. No Supabase stack starts, so the job has no storage URL or key. The test hosts get a placeholder for both, which keeps `AttachmentStorage` from refusing to start. A test that reaches storage with the placeholder fails with `Connection refused (127.0.0.1:9)`.
+
+```sh
+DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet test Laneway.Api.sln --filter "Category!=Storage"
+```
+
+A test that uploads, downloads or copies a file object needs `[Trait("Category", "Storage")]`. `ApiTests` sets up the storage bucket before the first test with that trait, so the other tests run without `supabase start`. The storage tests still run on every push to main.
+
+xUnit runs test classes in parallel, four at a time, as `xunit.runner.json` in the test project sets. The classes that read OpenTelemetry spans or metrics sit in the `telemetry` collection, which runs alone, because the listeners see the whole process.
+
+To fix a red run:
+
+- A test failed. The log names the test and the failed assertion. Run its class locally with `dotnet test Laneway.Api.sln --filter <ClassName>`.
+- A test failed with `Connection refused (127.0.0.1:9)`. It reaches storage. Add the `Storage` trait to it.
+- Many tests failed in 1 ms each, with `The configured user limit (1024) on the number of inotify instances has been reached`. The polling variable is missing from the test step. Put it back.
 
 ## Secret scan
 
@@ -222,7 +240,7 @@ Runs on main share the concurrency group `main` with `cancel-in-progress: false`
 
 ### Tests
 
-The job runs the full suite, the same `dotnet test` you run locally. Testcontainers starts `postgres:18` in the runner's Docker. Storage comes from the local Supabase stack. The workflow pins the Supabase CLI version in its `supabase/setup-cli` step. `supabase start -x` leaves out every service storage doesn't need, so only the database, Kong, storage-api and auth (`gotrue`) start. Storage runs fine without `gotrue`, but `supabase status` prints no keys while it is stopped. The test step reads `API_URL` and `SERVICE_ROLE_KEY` from `supabase status -o env` and hands them to the tests as `Supabase__Url` and `Supabase__ServiceRoleKey`. They are the local stack's public demo keys, not secrets.
+The job runs the full suite, the same `dotnet test` you run locally. It is the only place the storage tests run in CI. Testcontainers starts `postgres:18` in the runner's Docker. Storage comes from the local Supabase stack. The workflow pins the Supabase CLI version in its `supabase/setup-cli` step. `supabase start -x` leaves out every service storage doesn't need, so only the database, Kong, storage-api and auth (`gotrue`) start. Storage runs fine without `gotrue`, but `supabase status` prints no keys while it is stopped. The test step reads `API_URL` and `SERVICE_ROLE_KEY` from `supabase status -o env` and hands them to the tests as `Supabase__Url` and `Supabase__ServiceRoleKey`. They are the local stack's public demo keys, not secrets.
 
 The test step sets `DOTNET_USE_POLLING_FILE_WATCHER=1`. Every test host watches the appsettings files. Without polling, a full run uses up the inotify instances and the later tests fail in 1 ms each.
 
@@ -241,7 +259,7 @@ To fix a red run:
 - A test failed. The log names the test and the failed assertion. Run its class locally with `dotnet test Laneway.Api.sln --filter <ClassName>`, and fix it in a new PR.
 - Many tests failed in 1 ms each, with `The configured user limit (1024) on the number of inotify instances has been reached`. The polling variable is missing from the test step. Put it back.
 - `Start storage` failed. The log names the service. If the CLI says a name after `-x` is unknown, take the current name from `supabase start --help`.
-- Every test failed with `The test run needs Supabase:Url and Supabase:ServiceRoleKey`. `supabase status -o env` printed no `SERVICE_ROLE_KEY`. Check that `gotrue` isn't in the `-x` list. If it isn't, the CLI renamed the variables. Run `supabase status -o env` locally on the pinned version and fix the names in the test step.
+- Every storage test failed with `The test run needs Supabase:Url and Supabase:ServiceRoleKey`. `supabase status -o env` printed no `SERVICE_ROLE_KEY`. Check that `gotrue` isn't in the `-x` list. If it isn't, the CLI renamed the variables. Run `supabase status -o env` locally on the pinned version and fix the names in the test step.
 
 ### Scans on main
 

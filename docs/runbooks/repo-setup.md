@@ -6,7 +6,7 @@ Everything on this page lives in GitHub and Doppler settings, not in the repo. N
 
 ## Renaming a check blocks every PR
 
-The `main` ruleset requires nine checks by name. If a job's `name:` changes in a workflow and the ruleset still lists the old name, GitHub waits for a check that never reports. Every open PR stays blocked, this one included.
+The `main` ruleset requires ten checks by name. If a job's `name:` changes in a workflow and the ruleset still lists the old name, GitHub waits for a check that never reports. Every open PR stays blocked, this one included.
 
 A job that calls a reusable workflow reports as `<caller job> / <called job>`. `Image build / Build and scan` is the `Image build` job in `ci.yml` calling the `Build and scan` job in `image.yml`. Renaming either half renames the check, so a change to `image.yml` alone can block every PR.
 
@@ -27,6 +27,7 @@ GitHub's evaluate mode for rulesets is Enterprise only, so there is no dry run. 
 2. Set up [Doppler and Telegram](#doppler-and-telegram).
 3. Open a test PR. Confirm these checks report, spelled exactly like this:
    - `Build & format`
+   - `Tests`
    - `Secret scan`
    - `Vulnerable packages`
    - `Trivy filesystem scan`
@@ -79,8 +80,8 @@ Rules:
   - Require conversation resolution before merging: on.
   - Allowed merge methods: squash only.
 - Require status checks to pass:
-  - Require branches to be up to date before merging: on. A PR's checks then run on the tree that lands, so two PRs that pass alone can't merge into a main that fails to build. The cost is that each merge makes every other open PR update its branch and rerun CI. A merge queue would batch that, but merge queues need an organization-owned repo, and this one is user-owned. PRs run no tests, so a test break still shows up only in `main.yml`, after the merge.
-  - Add the nine checks from step 3 of the rollout. Pin each one to the GitHub Actions app, integration id `15368`. Then a commit status with the same name from some other source can't satisfy the check.
+  - Require branches to be up to date before merging: on. A PR's checks then run on the tree that lands, so two PRs that pass alone can't merge into a main that fails to build. The cost is that each merge makes every other open PR update its branch and rerun CI. A merge queue would batch that, but merge queues need an organization-owned repo, and this one is user-owned. PRs skip the storage tests, so a storage break still shows up only in `main.yml`, after the merge.
+  - Add the ten checks from step 3 of the rollout. Pin each one to the GitHub Actions app, integration id `15368`. Then a commit status with the same name from some other source can't satisfy the check.
 - Require code scanning results:
   - Tool: CodeQL.
   - Alerts: errors. Security alerts: high or higher.
