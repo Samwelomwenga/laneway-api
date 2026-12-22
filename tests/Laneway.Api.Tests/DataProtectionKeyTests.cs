@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class DataProtectionKeyTests : IAsyncLifetime
 {
     private const string Purpose = "Laneway.Tests";

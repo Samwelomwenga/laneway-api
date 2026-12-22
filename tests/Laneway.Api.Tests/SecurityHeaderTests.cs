@@ -11,7 +11,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class SecurityHeaderTests : ApiTests
 {
     private const string Proxy = "10.0.0.7";

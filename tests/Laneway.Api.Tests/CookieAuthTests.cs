@@ -6,7 +6,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class CookieAuthTests : ApiTests
 {
     private static readonly object Workspace = new { name = "Design", visibility = "Public" };

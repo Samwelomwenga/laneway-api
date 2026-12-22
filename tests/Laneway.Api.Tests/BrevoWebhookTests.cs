@@ -14,7 +14,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class BrevoWebhookTests : ApiTests
 {
     private const string Path = "/api/v1/webhooks/brevo";

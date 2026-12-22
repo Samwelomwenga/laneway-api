@@ -10,7 +10,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public partial class AnonymousAccessTests : ApiTests
 {
     private static readonly WebApplicationFactoryClientOptions OverHttps = new()

@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public sealed class OpenApiRequestBodyTests : ApiTests
 {
     private static readonly SortedDictionary<string, string[]> RequiredFields = new(StringComparer.Ordinal)

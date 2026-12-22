@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class ChecklistActivityTests : ApiTests
 {
     public ChecklistActivityTests(TestStack stack) : base(stack)

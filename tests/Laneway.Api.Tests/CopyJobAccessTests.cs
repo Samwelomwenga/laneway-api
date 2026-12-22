@@ -6,7 +6,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class CopyJobAccessTests : AccessMatrix
 {
     public CopyJobAccessTests(TestStack stack) : base(stack)

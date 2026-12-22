@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class ForgotPasswordTests : ApiTests
 {
     public ForgotPasswordTests(TestStack stack) : base(stack)

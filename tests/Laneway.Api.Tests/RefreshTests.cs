@@ -11,7 +11,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class RefreshTests : ApiTests
 {
     public RefreshTests(TestStack stack) : base(stack)

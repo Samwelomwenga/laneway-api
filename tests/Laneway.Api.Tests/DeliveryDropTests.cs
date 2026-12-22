@@ -9,7 +9,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class DeliveryDropTests : ApiTests
 {
     private const string Secret = "raw-token-that-must-not-outlive-the-delivery";

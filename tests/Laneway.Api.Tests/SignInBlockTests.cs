@@ -9,7 +9,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class SignInBlockTests : ApiTests
 {
     private const string WrongPassword = "not the password";

@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class CopyJobListTests : ApiTests
 {
     private const string CopyJobsPath = "/api/v1/copy-jobs";

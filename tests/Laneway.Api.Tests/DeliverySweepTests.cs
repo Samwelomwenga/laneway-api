@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class DeliverySweepTests : ApiTests
 {
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);

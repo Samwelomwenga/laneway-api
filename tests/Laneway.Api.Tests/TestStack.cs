@@ -9,6 +9,8 @@ using Supabase.Storage.Interfaces;
 using Testcontainers.PostgreSql;
 using Xunit;
 
+[assembly: AssemblyFixture(typeof(Laneway.Api.Tests.TestStack))]
+
 namespace Laneway.Api.Tests;
 
 public sealed class TestStack : IAsyncLifetime
@@ -17,8 +19,11 @@ public sealed class TestStack : IAsyncLifetime
 
     private const string TemplateDatabase = "laneway_template";
 
+    // DROP DATABASE forces a checkpoint, and every test drops one. The data is thrown away, so the flags skip the
+    // disk flushes those checkpoints would wait on.
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
         .WithDatabase(TemplateDatabase)
+        .WithCommand("-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
         .Build();
 
     private readonly IConfiguration _configuration = new ConfigurationBuilder()
@@ -203,8 +208,9 @@ public sealed class TestStack : IAsyncLifetime
         }.ConnectionString;
 }
 
-[CollectionDefinition(Name)]
-public sealed class ApiCollection : ICollectionFixture<TestStack>
+// OpenTelemetry listens for spans and metrics across the whole process, so a test that reads them runs alone.
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class TelemetryCollection
 {
-    public const string Name = "api";
+    public const string Name = "telemetry";
 }

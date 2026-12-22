@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
+[Collection(TelemetryCollection.Name)]
 public class CanaryTests : ApiTests
 {
     private const string Password = "canary heron ledger 7f3a";

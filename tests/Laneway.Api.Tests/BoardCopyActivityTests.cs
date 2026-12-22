@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class BoardCopyActivityTests : ApiTests
 {
     public BoardCopyActivityTests(TestStack stack) : base(stack)

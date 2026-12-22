@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class CardRouteTests : ApiTests
 {
     private static readonly DateTime Due = new(2026, 10, 1, 9, 0, 0, DateTimeKind.Utc);

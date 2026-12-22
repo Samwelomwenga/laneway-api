@@ -6,7 +6,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class SignUpVerificationTests : ApiTests
 {
     public SignUpVerificationTests(TestStack stack) : base(stack)

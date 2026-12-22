@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Laneway.Api.Tests;
 
-[Collection(ApiCollection.Name)]
 public class PasswordChangedNoticeTests : ApiTests
 {
     private const string Firefox =
