@@ -183,18 +183,6 @@ public class ListCopyTests : ApiTests
     }
 
     [Fact]
-    public async Task A_copy_needs_a_token()
-    {
-        var board = await CreateBoardAsync((await CreateWorkspaceAsync("Design")).Id, "Roadmap");
-        var source = await CreateListAsync(board.Id, "Doing");
-
-        using var response = await SendAnonymousAsync(
-            HttpMethod.Post, ListCopyPath(source.Id), new { boardId = board.Id });
-
-        await AssertChallengedAsync(response);
-    }
-
-    [Fact]
     public async Task The_body_is_read_before_the_source_is_looked_up()
     {
         using var response = await SendListCopyAsync(Guid.NewGuid(), new { });

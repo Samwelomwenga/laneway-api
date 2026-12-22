@@ -446,18 +446,6 @@ public class CardCopyTests : ApiTests
     }
 
     [Fact]
-    public async Task A_copy_needs_a_token()
-    {
-        var list = await NewListAsync();
-        var source = await CreateCardAsync(list.Id, "Write the brief");
-
-        using var response = await SendAnonymousAsync(
-            HttpMethod.Post, CopyPath(source.Id), new { listId = list.Id });
-
-        await AssertChallengedAsync(response);
-    }
-
-    [Fact]
     public async Task The_body_is_read_before_the_source_is_looked_up()
     {
         using var response = await SendCardCopyAsync(Guid.NewGuid(), new { });

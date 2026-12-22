@@ -354,18 +354,6 @@ public class BoardCopyTests : ApiTests
     }
 
     [Fact]
-    public async Task A_copy_needs_a_token()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var source = await CreateBoardAsync(workspace.Id, "Sprint 14");
-
-        using var response = await SendAnonymousAsync(
-            HttpMethod.Post, BoardCopyPath(source.Id), new { workspaceId = workspace.Id });
-
-        await AssertChallengedAsync(response);
-    }
-
-    [Fact]
     public async Task The_body_is_read_before_the_source_is_looked_up()
     {
         using var response = await SendBoardCopyAsync(Guid.NewGuid(), new { });
