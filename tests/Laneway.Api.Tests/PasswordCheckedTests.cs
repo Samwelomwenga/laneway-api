@@ -165,7 +165,7 @@ public class PasswordCheckedTests : ApiTests
     }
 
     [Fact]
-    public async Task Delete_user_deletes_the_caller_and_ends_every_session()
+    public async Task Delete_user_ends_every_session_and_leaves_sign_in_open()
     {
         var other = await SignInForTokenAsync();
 
@@ -175,21 +175,21 @@ public class PasswordCheckedTests : ApiTests
         using var profile = await GetAsync("/api/v1/profile");
         Assert.Equal(HttpStatusCode.Unauthorized, profile.StatusCode);
         using var signIn = await SignInAsync(TestUser.Password);
-        Assert.Equal(HttpStatusCode.Unauthorized, signIn.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
         var user = await FromDatabaseAsync(database =>
             database.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(u => u.Id == ActorId));
-        Assert.Equal(Time.GetUtcNow().UtcDateTime, user.DeletedAt!.Value, TimeSpan.FromMilliseconds(1));
+        Assert.Null(user.DeletedAt);
         foreach (var sid in new[] { ActorUser.SessionId, SessionOf(other) })
         {
-            Assert.Equal(SessionEndReason.UserDeleted, (await SessionAsync(sid)).EndReason);
+            Assert.Equal(SessionEndReason.DeletionRequested, (await SessionAsync(sid)).EndReason);
         }
 
         Assert.Equal(
-            ["UserDeleted", "UserDeleted"],
+            ["DeletionRequested", "DeletionRequested"],
             Logs().Where(log => log.Id.Name == "SessionEnded").Select(log => log.GetStructuredStateValue("endReason")));
-        var deleted = Assert.Single(Logs(), log => log.Id.Name == "UserDeleted");
-        Assert.Equal(ActorId.ToString(), deleted.GetStructuredStateValue("sub"));
-        Assert.Equal(ActorUser.SessionId.ToString(), deleted.GetStructuredStateValue("sid"));
+        var requested = Assert.Single(Logs(), log => log.Id.Name == "DeletionRequested");
+        Assert.Equal(ActorId.ToString(), requested.GetStructuredStateValue("sub"));
+        Assert.Equal(ActorUser.SessionId.ToString(), requested.GetStructuredStateValue("sid"));
     }
 
     [Fact]
