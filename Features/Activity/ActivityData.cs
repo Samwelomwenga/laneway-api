@@ -446,6 +446,11 @@ public sealed record UpdateCardCoverData(
 public sealed record CommentData(
     ActorRef Actor, WorkspaceRef Workspace, BoardRef Board, ListRef List, CardRef Card);
 
+public interface INamesMember
+{
+    MemberRef Member { get; }
+}
+
 public sealed record MemberRef(Guid Id, string Username, string FirstName, string LastName)
 {
     public static MemberRef Of(User user)
@@ -456,12 +461,12 @@ public sealed record MemberRef(Guid Id, string Username, string FirstName, strin
 }
 
 public sealed record AddMemberData<TRole>(
-    ActorRef Actor, WorkspaceRef Workspace, BoardRef? Board, MemberRef Member, TRole Role);
+    ActorRef Actor, WorkspaceRef Workspace, BoardRef? Board, MemberRef Member, TRole Role) : INamesMember;
 
 public sealed record ChangeMemberRoleData<TRole>(
-    ActorRef Actor, WorkspaceRef Workspace, BoardRef? Board, MemberRef Member, RoleChange<TRole> Role);
+    ActorRef Actor, WorkspaceRef Workspace, BoardRef? Board, MemberRef Member, RoleChange<TRole> Role) : INamesMember;
 
 public sealed record RemoveMemberData<TRole>(
-    ActorRef Actor, WorkspaceRef Workspace, BoardRef? Board, MemberRef Member, TRole Role);
+    ActorRef Actor, WorkspaceRef Workspace, BoardRef? Board, MemberRef Member, TRole Role) : INamesMember;
 
 public sealed record RoleChange<TRole>(TRole Old, TRole New);

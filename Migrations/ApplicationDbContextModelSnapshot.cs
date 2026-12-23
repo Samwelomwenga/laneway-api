@@ -120,6 +120,10 @@ namespace Laneway.Api.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.PrimitiveCollection<Guid[]>("UserIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
                     b.Property<Guid?>("WorkspaceId")
                         .HasColumnType("uuid");
 
@@ -130,6 +134,10 @@ namespace Laneway.Api.Migrations
                         .HasFilter("\"Type\" = 'Comment'");
 
                     b.HasIndex("CreatedBy");
+
+                    b.HasIndex("UserIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("UserIds"), "gin");
 
                     b.HasIndex("BoardId", "CreatedAt", "Id")
                         .IsDescending(false, true, true);

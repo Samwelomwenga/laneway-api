@@ -32,6 +32,7 @@ public sealed class ActivityWriter
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(data);
 
+        var payload = data(actor);
         var entry = new ActivityEntry
         {
             Id = Guid.NewGuid(),
@@ -45,12 +46,16 @@ public sealed class ActivityWriter
             FromWorkspaceId = place.FromWorkspaceId,
             FromBoardId = place.FromBoardId,
             FromListId = place.FromListId,
-            Data = JsonSerializer.SerializeToDocument(data(actor), DataOptions)
+            UserIds = UserIdsOf(actor, payload),
+            Data = JsonSerializer.SerializeToDocument(payload, DataOptions)
         };
 
         _context.ActivityEntries.Add(entry);
         return entry;
     }
+
+    private static Guid[] UserIdsOf<TData>(ActorRef actor, TData payload) =>
+        payload is INamesMember named && named.Member.Id != actor.Id ? [actor.Id, named.Member.Id] : [actor.Id];
 
     private static JsonSerializerOptions BuildDataOptions()
     {

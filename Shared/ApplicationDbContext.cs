@@ -341,6 +341,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 entity.HasIndex(place, nameof(ActivityEntry.CreatedAt), nameof(ActivityEntry.Id))
                     .IsDescending(false, true, true);
             }
+            entity.HasIndex(e => e.UserIds).HasMethod("gin");
             entity.HasIndex(e => e.CardId)
                 .HasDatabaseName("IX_ActivityEntries_CardId_Comment")
                 .HasFilter($"\"Type\" = '{nameof(ActivityType.Comment)}'");
