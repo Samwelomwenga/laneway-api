@@ -40,6 +40,7 @@ public class DeliveryDropTests : ApiTests
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal),
             TimeSpan.FromSeconds(1));
+        await deliveries.WaitForMeasurementsAsync(1, TimeSpan.FromSeconds(5));
         Assert.Equal(["expired"], deliveries.GetMeasurementSnapshot().Select(m => m.Tags["result"]));
     }
 
@@ -72,6 +73,7 @@ public class DeliveryDropTests : ApiTests
         Assert.Empty(Brevo.Sends);
         var dropped = Assert.Single(await AwaitLogsAsync("DeliveryDropped", 1));
         Assert.Equal("userDeleted", dropped.GetStructuredStateValue("reason"));
+        await deliveries.WaitForMeasurementsAsync(1, TimeSpan.FromSeconds(5));
         Assert.Equal(["dropped"], deliveries.GetMeasurementSnapshot().Select(m => m.Tags["result"]));
     }
 

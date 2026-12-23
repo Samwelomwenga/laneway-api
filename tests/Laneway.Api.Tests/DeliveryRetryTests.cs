@@ -63,11 +63,12 @@ public class DeliveryRetryTests : ApiTests
 
         await AwaitDeliveryAsync(DeliveryStatus.Failed);
         Assert.Equal(4, Brevo.Sends.Count);
-        var failed = Assert.Single(Logs(), log => log.Id.Name == "DeliveryFailed");
+        var failed = Assert.Single(await AwaitLogsAsync("DeliveryFailed", 1));
         Assert.Equal(MessageLog.Category, failed.Category);
         Assert.Equal(LogLevel.Warning, failed.Level);
         Assert.Equal("retriesExhausted", failed.GetStructuredStateValue("reason"));
         Assert.Equal("503", failed.GetStructuredStateValue("status"));
+        await deliveries.WaitForMeasurementsAsync(1, TimeSpan.FromSeconds(5));
         Assert.Equal(["failed"], deliveries.GetMeasurementSnapshot().Select(m => m.Tags["result"]));
         Assert.Equal(["email"], deliveries.GetMeasurementSnapshot().Select(m => m.Tags["channel"]));
     }
@@ -117,6 +118,7 @@ public class DeliveryRetryTests : ApiTests
         Assert.Equal(LogLevel.Error, failed.Level);
         Assert.Equal("rejected", failed.GetStructuredStateValue("reason"));
         Assert.Equal(code, failed.GetStructuredStateValue("code"));
+        await deliveries.WaitForMeasurementsAsync(1, TimeSpan.FromSeconds(5));
         Assert.Equal(["failed"], deliveries.GetMeasurementSnapshot().Select(m => m.Tags["result"]));
     }
 
@@ -129,6 +131,7 @@ public class DeliveryRetryTests : ApiTests
 
         await AwaitDeliveryAsync(DeliveryStatus.Sent);
         await AwaitLogsAsync("DeliverySent", 1);
+        await deliveries.WaitForMeasurementsAsync(1, TimeSpan.FromSeconds(5));
         Assert.Equal(["sent"], deliveries.GetMeasurementSnapshot().Select(m => m.Tags["result"]));
     }
 
