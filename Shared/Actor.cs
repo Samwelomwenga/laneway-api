@@ -15,9 +15,12 @@ public sealed class Actor
 
     public bool HasSession => _sessionId is not null;
 
-    public void Resolve(Guid id, Guid? sessionId = null)
+    public DateOnly? AcceptedTerms { get; private set; }
+
+    public void Resolve(Guid id, Guid? sessionId = null, DateOnly? acceptedTerms = null)
     {
         _id = id;
         _sessionId = sessionId;
+        AcceptedTerms = acceptedTerms;
     }
 }

@@ -69,12 +69,6 @@ public class SignUpTermsTests : ApiTests
         Assert.False(await FromDatabaseAsync(database => database.Users.AnyAsync(user => user.Email == email)));
     }
 
-    private DateTime StoredNow()
-    {
-        var ticks = Time.GetUtcNow().UtcTicks;
-        return new DateTime(ticks - ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
-    }
-
     private Task<User> UserByEmailAsync(string email) =>
         FromDatabaseAsync(database => database.Users.AsNoTracking().SingleAsync(u => u.Email == email));
 

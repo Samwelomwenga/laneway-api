@@ -122,6 +122,7 @@ builder.Services.AddScoped<Invites>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ITermsService, TermsService>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -183,6 +184,7 @@ app.UseRateLimits();
 app.RefusePlainHttp(app.Environment);
 app.RefuseFailedBearerTokens();
 app.UseAuthorization();
+app.UseTermsGate();
 
 app.MapControllers();
 app.MapHealthProbes();

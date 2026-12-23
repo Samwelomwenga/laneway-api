@@ -58,6 +58,7 @@ public static class ErrorCodes
     public const string InvalidToken = "invalidToken";
     public const string EmailNotVerified = "emailNotVerified";
     public const string StaleTerms = "staleTerms";
+    public const string TermsNotAccepted = "termsNotAccepted";
 
     public static FrozenSet<string> All { get; } = typeof(ErrorCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)

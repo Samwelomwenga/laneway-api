@@ -14,6 +14,7 @@ public class ProfileController : ApiControllerBase
     }
 
     [HttpGet]
+    [OpenBeforeTermsAccepted]
     public async Task<ActionResult<ApiResponse<UserDto>>> GetProfile()
     {
         var response = await _userService.GetProfileAsync();

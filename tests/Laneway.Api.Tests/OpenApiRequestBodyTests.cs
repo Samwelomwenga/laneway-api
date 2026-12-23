@@ -7,6 +7,7 @@ public sealed class OpenApiRequestBodyTests : ApiTests
 {
     private static readonly SortedDictionary<string, string[]> RequiredFields = new(StringComparer.Ordinal)
     {
+        ["AcceptTermsDto"] = ["termsVersion"],
         ["AddBoardMemberDto"] = [],
         ["AddWorkspaceMemberDto"] = [],
         ["ArchivedDto"] = ["value"],

@@ -98,6 +98,7 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("sign-out")]
+    [OpenBeforeTermsAccepted]
     [Authorize]
     public async Task<ActionResult> SignOutOfThisSession()
     {
@@ -105,6 +106,7 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("sign-out-everywhere")]
+    [OpenBeforeTermsAccepted]
     [Authorize]
     public async Task<ActionResult> SignOutEverywhere()
     {
@@ -165,6 +167,7 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("delete-user")]
+    [OpenBeforeTermsAccepted]
     [RateLimited(RateLimits.PasswordCheck)]
     [Authorize]
     public async Task<ActionResult> DeleteUser([FromBody] DeleteUserDto deleteUserDto)

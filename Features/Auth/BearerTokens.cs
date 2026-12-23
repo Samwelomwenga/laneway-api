@@ -85,20 +85,25 @@ public sealed class BearerEvents(
             return;
         }
 
-        var live = await database.Sessions
+        var standing = await database.Sessions
             .Where(Session.ActiveAt(time.GetUtcNow().UtcDateTime))
-            .AnyAsync(
-                session => session.Id == sessionId
-                    && session.UserId == userId
-                    && database.Users.Any(user => user.Id == session.UserId),
-                context.HttpContext.RequestAborted);
-        if (!live)
+            .Where(session => session.Id == sessionId
+                && session.UserId == userId
+                && database.Users.Any(user => user.Id == session.UserId))
+            .Select(session => new
+            {
+                AcceptedTerms = database.TermsAcceptances
+                    .Where(acceptance => acceptance.UserId == session.UserId)
+                    .Max(acceptance => (DateOnly?)acceptance.TermsVersion)
+            })
+            .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+        if (standing is null)
         {
             Reject(context, AccessTokenRejection.SessionEnded, token.Kid);
             return;
         }
 
-        actor.Resolve(userId, sessionId);
+        actor.Resolve(userId, sessionId, standing.AcceptedTerms);
     }
 
     public override Task AuthenticationFailed(AuthenticationFailedContext context)
