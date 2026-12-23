@@ -1,0 +1,223 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+
+namespace Laneway.Api;
+
+public sealed partial class AccountPurger : BackgroundService
+{
+    [LoggerMessage(EventId = 1, EventName = "SweepFailed", Level = LogLevel.Warning,
+        Message = "A purge run failed before it reached any user. The next run retries it.")]
+    private static partial void SweepFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 2, EventName = "PurgeFailed", Level = LogLevel.Warning,
+        Message = "Purging user {UserId} failed and rolled back. The next run retries it.")]
+    private static partial void PurgeFailed(ILogger logger, Guid userId, Exception exception);
+
+    [LoggerMessage(EventId = 3, EventName = "PurgeOverdue", Level = LogLevel.Warning,
+        Message = "{Overdue} users are more than a day past their deletion date and still not purged.")]
+    private static partial void PurgeOverdue(ILogger logger, int overdue);
+
+    [LoggerMessage(EventId = 4, EventName = "UserPurged", Level = LogLevel.Information,
+        Message = "Purged user {UserId}.")]
+    private static partial void UserPurged(ILogger logger, Guid userId);
+
+    public static readonly TimeSpan OverdueAfter = TimeSpan.FromDays(1);
+
+    private const int ActivityBatchSize = 500;
+
+    private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
+
+    private readonly IServiceScopeFactory _scopes;
+    private readonly TimeProvider _time;
+    private readonly ILogger<AccountPurger> _logger;
+
+    public AccountPurger(IServiceScopeFactory scopes, TimeProvider time, ILogger<AccountPurger> logger)
+    {
+        _scopes = scopes;
+        _time = time;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var ticks = new PeriodicTimer(Interval);
+        while (await ticks.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                await PurgeAsync(stoppingToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                SweepFailed(_logger, exception);
+            }
+        }
+    }
+
+    public async Task<int> PurgeAsync(CancellationToken token)
+    {
+        var now = _time.GetUtcNow().UtcDateTime;
+        List<Guid> due;
+        await using (var scope = _scopes.CreateAsyncScope())
+        {
+            due = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
+                .Where(User.DueForPurgeAt(now))
+                .OrderBy(user => user.DeletionDate)
+                .Select(user => user.Id)
+                .ToListAsync(token);
+        }
+
+        if (due.Count == 0)
+        {
+            return 0;
+        }
+
+        using var span = WorkerSpans.Worker.StartRoot(nameof(AccountPurger));
+        var purged = 0;
+        foreach (var userId in due)
+        {
+            try
+            {
+                if (await PurgeUserAsync(userId, now, token))
+                {
+                    purged++;
+                    UserPurged(_logger, userId);
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                PurgeFailed(_logger, userId, exception);
+            }
+        }
+
+        await using (var scope = _scopes.CreateAsyncScope())
+        {
+            var overdue = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
+                .CountAsync(User.DueForPurgeAt(now - OverdueAfter), token);
+            if (overdue > 0)
+            {
+                PurgeOverdue(_logger, overdue);
+            }
+        }
+
+        return purged;
+    }
+
+    private async Task<bool> PurgeUserAsync(Guid userId, DateTime now, CancellationToken token)
+    {
+        await using var scope = _scopes.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await context.Database.BeginTransactionAsync(token);
+
+        // Cancel-deletion updates the same row, so this claim waits on a cancel in flight and then finds no date.
+        var claimed = await context.Users
+            .Where(user => user.Id == userId)
+            .Where(User.DueForPurgeAt(now))
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(user => user.FirstName, User.DeletedFirstName)
+                .SetProperty(user => user.LastName, User.DeletedLastName)
+                .SetProperty(user => user.Username, User.DeletedUsername)
+                .SetProperty(user => user.Email, string.Empty)
+                .SetProperty(user => user.PasswordHash, string.Empty)
+                .SetProperty(user => user.PhoneNumber, (string?)null)
+                .SetProperty(user => user.ProfilePictureUrl, (Uri?)null)
+                .SetProperty(user => user.Bio, (string?)null)
+                .SetProperty(user => user.Location, (string?)null)
+                .SetProperty(user => user.AgeConfirmedAt, (DateTime?)null)
+                .SetProperty(user => user.DeletedAt, now)
+                .SetProperty(user => user.PurgedAt, now)
+                .SetProperty(user => user.UpdatedAt, now)
+                .SetProperty(user => user.UpdatedBy, userId), token);
+        if (claimed == 0)
+        {
+            return false;
+        }
+
+        await context.Accounts.IgnoreQueryFilters().Where(a => a.UserId == userId).ExecuteDeleteAsync(token);
+        await context.TermsAcceptances.Where(a => a.UserId == userId).ExecuteDeleteAsync(token);
+
+        await DeleteSoleMemberWorkspacesAsync(context, userId, token);
+        await context.WorkspaceMembers.Where(m => m.UserId == userId).ExecuteDeleteAsync(token);
+        await context.BoardMembers.Where(m => m.UserId == userId).ExecuteDeleteAsync(token);
+        await RenameInActivityAsync(context, userId, token);
+
+        await transaction.CommitAsync(token);
+        return true;
+    }
+
+    private static async Task DeleteSoleMemberWorkspacesAsync(
+        ApplicationDbContext context, Guid userId, CancellationToken token)
+    {
+        var workspaceIds = await context.WorkspaceMembers
+            .Where(member => member.UserId == userId)
+            .Select(member => member.WorkspaceId)
+            .Where(id => !context.WorkspaceMembers.Any(other => other.WorkspaceId == id && other.UserId != userId))
+            .ToListAsync(token);
+        if (workspaceIds.Count == 0)
+        {
+            return;
+        }
+
+        var boards = await context.Boards.Where(board => workspaceIds.Contains(board.WorkspaceId)).ToListAsync(token);
+        foreach (var board in boards)
+        {
+            await context.KeepBoardReadersAsync(board);
+        }
+
+        context.Boards.RemoveRange(boards);
+        await context.SaveChangesAsync(token);
+        await context.WorkSpaces.Where(workspace => workspaceIds.Contains(workspace.Id)).ExecuteDeleteAsync(token);
+        context.ChangeTracker.Clear();
+    }
+
+    private static async Task RenameInActivityAsync(ApplicationDbContext context, Guid userId, CancellationToken token)
+    {
+        var after = Guid.Empty;
+        while (true)
+        {
+            var entries = await context.ActivityEntries
+                .Where(entry => entry.UserIds.Contains(userId) && entry.Id.CompareTo(after) > 0)
+                .OrderBy(entry => entry.Id)
+                .Take(ActivityBatchSize)
+                .ToListAsync(token);
+            foreach (var entry in entries)
+            {
+                entry.Data = JsonSerializer.SerializeToDocument(Renamed(entry.Data.RootElement, $"{userId}"));
+            }
+
+            await context.SaveChangesAsync(token);
+            context.ChangeTracker.Clear();
+            if (entries.Count < ActivityBatchSize)
+            {
+                return;
+            }
+
+            after = entries[^1].Id;
+        }
+    }
+
+    private static JsonNode? Renamed(JsonElement element, string userId) => element.ValueKind switch
+    {
+        JsonValueKind.Object => RenamedObject(element, userId),
+        JsonValueKind.Array => new JsonArray([.. element.EnumerateArray().Select(item => Renamed(item, userId))]),
+        _ => JsonValue.Create(element)
+    };
+
+    private static JsonObject RenamedObject(JsonElement element, string userId)
+    {
+        var namesUser = element.TryGetProperty("username", out _)
+            && element.TryGetProperty("id", out var id)
+            && id.ValueKind == JsonValueKind.String
+            && id.GetString() == userId;
+        return new JsonObject(element.EnumerateObject().Select(property => KeyValuePair.Create<string, JsonNode?>(
+            property.Name,
+            (namesUser, property.Name) switch
+            {
+                (true, "username") => User.DeletedUsername,
+                (true, "firstName") => User.DeletedFirstName,
+                (true, "lastName") => User.DeletedLastName,
+                _ => Renamed(property.Value, userId)
+            })));
+    }
+}

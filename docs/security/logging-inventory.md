@@ -120,7 +120,7 @@ Each request starts a fresh root trace. The API ignores an inbound `traceparent`
 
 Deliveries and copy jobs store their origin's `traceparent`, which is the span that added the row. `DeliveryWorker` starts a `DeliveryAttempt` span under the `Laneway.Message` source for each send attempt, and `CopyJobWorker` starts a `CopyJobAttempt` span under `Laneway.CopyJob`. Each attempt is its own root trace with a link to that origin, so a retry hours later doesn't stretch the request's trace. A row added outside a request has no `traceparent`, and its span has no link. Brevo webhooks are requests with their own traces and no link to a delivery.
 
-Timed workers make a span only when a poll finds work. `DeliverySweep` and `CopyJobSweep` start a root span under their worker's source. `AuthSweeper`, `SessionSweeper`, `InviteSweeper`, and `PendingObjectDrainer` start one under `Laneway.Worker`. The sampler drops any database or HTTP client span with no parent, so an empty poll ships nothing. Its log entries, such as a failed poll, carry no trace id, and the category names the worker.
+Timed workers make a span only when a poll finds work. `DeliverySweep` and `CopyJobSweep` start a root span under their worker's source. `AuthSweeper`, `SessionSweeper`, `InviteSweeper`, `AccountPurger`, and `PendingObjectDrainer` start one under `Laneway.Worker`. The sampler drops any database or HTTP client span with no parent, so an empty poll ships nothing. Its log entries, such as a failed poll, carry no trace id, and the category names the worker.
 
 A passing health probe ships no spans. `ProbeTraceDrop` clears the Recorded flag on every span under a `/health/live` or `/health/ready` request unless the span itself failed. A failed probe ships its server span with error status, and the failed Postgres span when there is one.
 
@@ -296,6 +296,10 @@ Sweepers, drainers, copy jobs, and attachment cleanup log under their class name
 | `Laneway.Api.AuthSweeper` | 1 | `SweepFailed` | Warning | the exception |
 | `Laneway.Api.SessionSweeper` | 1 | `SweepFailed` | Warning | the exception |
 | `Laneway.Api.InviteSweeper` | 1 | `SweepFailed` | Warning | the exception |
+| `Laneway.Api.AccountPurger` | 1 | `SweepFailed` | Warning | the exception |
+| `Laneway.Api.AccountPurger` | 2 | `PurgeFailed` | Warning | `UserId`, and the exception |
+| `Laneway.Api.AccountPurger` | 3 | `PurgeOverdue` | Warning | `Overdue` |
+| `Laneway.Api.AccountPurger` | 4 | `UserPurged` | Information | `UserId` |
 | `Laneway.Api.PendingObjectDrainer` | 1 | `ObjectsAlreadyGone` | Information | `Missing`, `Batch` |
 | `Laneway.Api.PendingObjectDrainer` | 2 | `DrainFailed` | Warning | the exception |
 | `Laneway.Api.ObjectCopies` | 1 | `CleanupFailed` | Warning | `Count`, and the exception |
@@ -306,7 +310,7 @@ Sweepers, drainers, copy jobs, and attachment cleanup log under their class name
 | `Laneway.Api.ListCopyRunner` | 1 | `CopyBodyUnreadable` | Error | `JobId`, and the exception |
 | `Laneway.Api.BoardCopyRunner` | 1 | `CopyBodyUnreadable` | Error | `JobId`, and the exception |
 
-A failed sweep, drain, or poll keeps the batches it already finished, and the next run picks up what is left. `ObjectsAlreadyGone` counts pending deletes whose object was already gone from storage. The drainer treats them as done. Both `CleanupFailed` events leave the objects to the pending delete outbox. The `AttachmentService` one fires during the request, after a failed create. `CopyJobThrew` fails the job once it threw on its last attempt. `CopyJobGaveUp` is a job claimed again after its last attempt, which fails with `internalError`. `CopyBodyUnreadable` is a stored copy body missing a field the runner needs, which also fails the job with `internalError`.
+A failed sweep, drain, or poll keeps the batches it already finished, and the next run picks up what is left. `AccountPurger` runs hourly and purges each user past their deletion date in their own transaction. `PurgeFailed` rolls back that one user and the next run retries them. `UserId` is the only thing either event says about the user, and the exception carries no row values, since `Program.cs` refuses `Include Error Detail`. `PurgeOverdue` counts users more than a day past their date and still not purged. `ObjectsAlreadyGone` counts pending deletes whose object was already gone from storage. The drainer treats them as done. Both `CleanupFailed` events leave the objects to the pending delete outbox. The `AttachmentService` one fires during the request, after a failed create. `CopyJobThrew` fails the job once it threw on its last attempt. `CopyJobGaveUp` is a job claimed again after its last attempt, which fails with `internalError`. `CopyBodyUnreadable` is a stored copy body missing a field the runner needs, which also fails the job with `internalError`.
 
 ## Unexpected errors
 

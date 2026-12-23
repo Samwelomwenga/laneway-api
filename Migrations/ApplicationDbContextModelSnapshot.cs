@@ -1005,6 +1005,9 @@ namespace Laneway.Api.Migrations
                     b.Property<string>("ProfilePictureUrl")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("PurgedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("SignInBlockedUntil")
                         .HasColumnType("timestamp with time zone");
 

@@ -74,6 +74,8 @@ builder.Services.AddSingleton<AuthSweeper>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AuthSweeper>());
 builder.Services.AddSingleton<InviteSweeper>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<InviteSweeper>());
+builder.Services.AddSingleton<AccountPurger>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<AccountPurger>());
 builder.Services.AddSingleton<Passwords>();
 builder.Services.AddHttpClient<BreachedPasswords>(BreachedPasswords.Configure).RemoveAllLoggers();
 builder.Services.AddScoped<PasswordPolicy>();

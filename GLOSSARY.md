@@ -131,7 +131,7 @@ A user who asked to be deleted and can still undo it until their deletion date, 
 _Avoid_: Leaving user, deactivated user
 
 **Deleted user**:
-A user who is gone for good. The work they did stays, and their activity entries still show their name, but the user can no longer be looked up.
+A user who is gone for good. Once a pending deletion's date passes, the purge erases their email, name, and profile and keeps only their id. Work they did in shared places stays and shows "Deleted user", and so do their activity entries. Names other people typed into text stay as typed. The user can no longer be looked up, and their email and username can sign up again.
 _Avoid_: Removed user, inactive user, disabled user
 
 **Terms version**:
