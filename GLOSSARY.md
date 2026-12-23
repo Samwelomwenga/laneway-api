@@ -126,6 +126,10 @@ _Avoid_: Permissions, rights
 The user who makes a change. Every change has exactly one.
 _Avoid_: Creator, current user
 
+**Pending deletion**:
+A user who asked to be deleted and is waiting out the 14 days before the deletion date. Their sessions ended when they asked. They keep their memberships, email, and username, and other members see them marked as leaving. They can still sign in, but that session can only read their own user, cancel, and sign out. They don't count as an admin when another admin's leaving or role change needs one. Cancelling clears the date and restores everything.
+_Avoid_: Deactivated, scheduled for removal
+
 **Deleted user**:
 A user who is gone for good. The work they did stays, and their activity entries still show their name, but the user can no longer be looked up.
 _Avoid_: Removed user, inactive user, disabled user
@@ -143,7 +147,7 @@ The notice that tells users what Laneway does with their personal data. Users re
 _Avoid_: Privacy terms, privacy consent
 
 **Session**:
-One stretch of a user being signed in on one device. It starts when the user signs in or uses their verification link. It ends when they sign out, sign out everywhere, or are deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A user can have several at once.
+One stretch of a user being signed in on one device. It starts when the user signs in or uses their verification link. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A user can have several at once.
 _Avoid_: Login, token family
 
 **Password reset**:

@@ -11,6 +11,7 @@ Every link Laneway puts in an email points at a page in the web app. This file l
 | `/reset-password` | `token` | `POST /api/v1/auth/reset-password {token, newPassword}` | `ResetPassword` |
 | `/confirm-email-change` | `token` | `POST /api/v1/auth/confirm-email-change {token}` | `ConfirmEmailChange` |
 | `/undo-email-change` | `token` | `POST /api/v1/auth/undo-email-change {token, recentPassword, newPassword}` | `EmailChanged` |
+| `/sign-in` | none | `POST /api/v1/auth/sign-in {email, password}` | `DeletionScheduled` |
 | `/sign-up` | `email` | `POST /api/v1/auth/sign-up` | `InviteSent` |
 | `/unsubscribe-invites` | `token` | `POST /api/v1/invites/unsubscribe {token}` | `InviteSent` |
 
@@ -33,3 +34,7 @@ The page takes an email and always gets a 202, whether or not a user has that ad
 ## The sign-up page from an invite
 
 An invite links to `/sign-up#email=…`, with the invited address in the fragment. The page fills the email field from it and clears the fragment with `history.replaceState`. The person can still edit the field. Only the invited address joins the place, once its verification link is used.
+
+## The sign-in link in `DeletionScheduled`
+
+Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so only the password signs the user in. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every route but `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
