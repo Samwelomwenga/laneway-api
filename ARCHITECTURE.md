@@ -28,7 +28,7 @@ Wires every service, filter, and hosted service. It refuses to start without a c
 
 ### `Features/<Slice>/`
 
-One folder per area of the product: `Account`, `Activity`, `Attachment`, `Auth`, `Board`, `Card`, `CheckItem`, `Checklist`, `Comment`, `CopyJob`, `Label`, `List`, `Membership`, `Message`, `User`, and `WorkSpace`. A slice holds its own files, named after the slice:
+One folder per area of the product: `Account`, `Activity`, `Attachment`, `Auth`, `Board`, `Card`, `CheckItem`, `Checklist`, `Comment`, `CopyJob`, `Label`, `List`, `Membership`, `Message`, `Terms`, `User`, and `WorkSpace`. A slice holds its own files, named after the slice:
 
 - `<Slice>Controller.cs` maps routes to service calls and holds no rules.
 - `<Slice>Dtos.cs` holds the request and response shapes.
@@ -37,7 +37,7 @@ One folder per area of the product: `Account`, `Activity`, `Attachment`, `Auth`,
 - `<Slice>Service.cs` holds the interface and the class that does the work.
 - The entity, such as `Card.cs`.
 
-`Membership` also holds `Readable`, the authorization queries every other slice calls. `Message` holds the outgoing email queue and the Brevo webhook. `CopyJob` holds the worker that runs list and board copies.
+`Membership` also holds `Readable`, the authorization queries every other slice calls. `Message` holds the outgoing email queue and the Brevo webhook. `CopyJob` holds the worker that runs list and board copies. `Terms` holds the current terms and privacy policy versions and each user's terms acceptances.
 
 ### `Shared/`
 

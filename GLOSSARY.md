@@ -87,7 +87,7 @@ _Avoid_: Note, reply
 ### People
 
 **User**:
-A person who works on boards.
+A person who works on boards. A user is 18 or older.
 _Avoid_: Account
 
 **Account**:
@@ -129,6 +129,18 @@ _Avoid_: Creator, current user
 **Deleted user**:
 A user who is gone for good. The work they did stays, and their activity entries still show their name, but the user can no longer be looked up.
 _Avoid_: Removed user, inactive user, disabled user
+
+**Terms version**:
+One published wording of the terms of service, named by the date it takes effect. Only a material change makes a new terms version. A fixed typo does not.
+_Avoid_: Terms revision, terms update
+
+**Terms acceptance**:
+A user's agreement to one terms version, at one time. A user makes one at sign-up and one each time a new terms version takes effect. It is a contract, not consent.
+_Avoid_: Consent, agreement
+
+**Privacy policy**:
+The notice that tells users what Laneway does with their personal data. Users read it. They do not accept it.
+_Avoid_: Privacy terms, privacy consent
 
 **Session**:
 One stretch of a user being signed in on one device. It starts when the user signs in or uses their verification link. It ends when they sign out, sign out everywhere, or are deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A user can have several at once.
