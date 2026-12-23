@@ -1,0 +1,67 @@
+# Retention schedule
+
+How long Laneway keeps personal data in each store, and what removes it. This is the working copy of the schedule that reg 19 of the Data Protection (General) Regulations 2021 asks for. It also meets ASVS 14.1.2 and 14.2.4. The privacy policy states the main periods, and the yearly audit at the bottom checks that the two agree.
+
+Each row shows the store as it is today. "The accounts PR" below means the accounts and export PR of the data protection build, which brings Pending deletion, the purge, and the export. A PR that changes a store, its period, or what removes it changes its row in the same diff. A row marked "not built yet" names the store a later PR adds, and that PR fills the row in. [The controller's records](data-protection.md) list the processors behind each outside store.
+
+## Postgres
+
+| Store | Purpose | Period | What removes it | Code or config |
+|---|---|---|---|---|
+| User row and profile | The account itself | Today, forever. Leaving sets `DeletedAt`, deletes memberships and tokens, and ends sessions, but keeps the row with its email, names, and profile. The accounts PR changes this to the life of the account, then the purge 14 days after a deletion request. | Nothing today. Later, `AccountPurger` | `AuthService.DeleteUserAsync` |
+| Accounts | Sign-in methods tied to a user | As the user row | Nothing today. Later, the purge | `Features/Account/` |
+| Terms acceptance rows and `AgeConfirmedAt` | Proof the user accepted each terms version and confirmed their age | Not built yet. Life of the account | The purge deletes the rows and clears the column | Added by the accounts PR |
+| Export records | When the user downloaded their data, for the 5-a-day limit and the Profile row | Not built yet. 1 year, or the purge | A sweeper, and the purge | Added by the accounts PR |
+| Work content: workspaces, boards, lists, cards, checklists, labels, attachment rows | The product | Until a user deletes it | The delete itself | Each feature's service |
+| Activity entries in a live board | History and comments, per [ADR 0002](../adr/0002-activity-entries-hold-comments-and-outlive-items.md) | Life of the board, deleted cards and lists included | The board's deletion starts the next row's clock | `Features/Activity/` |
+| Activity entries and former readers of a deleted workspace or board | Let former readers read or copy what they need | Today, forever. The accounts PR changes this to 90 days after the deletion. | Nothing today. Later, an hourly sweeper | `Features/Membership/FormerReader.cs` |
+| Sessions and their refresh tokens | Sign-in, and the session list in Profile | 30 days after the session ends | `SessionSweeper`, hourly. Refresh tokens go with their session by cascade | `SessionSweeper.KeptAfterFinish` |
+| Auth tokens: verify, reset, email change, undo | One-time links | Until they expire | `AuthSweeper`, hourly | `AuthToken` |
+| Password history | Blocks reusing a recent password | 14 days after the password is replaced | `AuthSweeper` | `PasswordHistoryEntry.KeptFor` |
+| Unverified users | Sign-ups that never verified | 7 days after sign-up or the last change | `AuthSweeper` | `AuthSweeper.UnverifiedLife` |
+| Deliveries | What email went to which address, and its status | 30 days | `DeliverySweep`, run by `DeliveryWorker` | `DeliverySweep.DeliveryLife` |
+| Invites | Pending invites to an email address | Until they expire, 30 days after they are sent | `InviteSweeper`, hourly | `Invites.Lifetime` |
+| Copy jobs | Background board and list copies | 7 days after the job finishes | `CopyJobSweep`, run by `CopyJobWorker` | `CopyJobSweep.JobLife` |
+| Suppressions | Addresses that bounced, complained, or unsubscribed, so Laneway never mails them again | Forever, by the communication map's decision | Nothing | `Features/Message/Suppression.cs` |
+| Brevo log outbox rows | The address to erase from Brevo's logs after a purge | Not built yet. Until Brevo confirms the delete, at most 30 days | The erasure worker | Added by the accounts PR |
+
+## Files and outside stores
+
+| Store | Purpose | Period | What removes it | Code or config |
+|---|---|---|---|---|
+| Attachment files in Supabase Storage | Files users upload to cards | Follow the attachment row, about a minute after it goes. Supabase's own system logs may stay 365 days under its DPA s.11.2(b). | `PendingObjectDrainer`, every minute | `Features/Attachment/PendingObjectDrainer.cs` |
+| Erasure ledger in Supabase Storage | Replays deletion requests and cancels after a restore | Not built yet. 90 days per object | The erasure worker | Added by the accounts PR |
+| Backups in OCI Object Storage | Restore after loss or corruption | `daily/` and `predeploy/` 30 days, `monthly/` 365 days | OCI lifecycle rules | `terraform/vm/backups.tf` |
+| Backups in Cloudflare R2, bucket `laneway-backups` | The one copy outside Oracle | `daily/` and `predeploy/` 30 days, `monthly/` 365 days | R2 lifecycle rules. The Cloudflare dashboard sets the rules, not Terraform. | [The Cloudflare runbook](../runbooks/cloudflare.md) |
+| Grafana Cloud logs and traces, Faro error reports | Security, abuse handling, and debugging | Up to 30 days. 14 today on the free tier | Grafana's stack retention. Logs keep the full client IP for those 14 days. | [The logging inventory](logging-inventory.md) |
+| VM journal | Host and container logs on the VM | Up to 2 GB, no time limit | journald's size cap | `terraform/vm/cloud-init.yaml`, `journald.conf.d/laneway.conf` |
+| Brevo transactional logs | Delivery records and email bodies, which Brevo keeps for spam checks | 1 month, the shortest Brevo allows. Brevo stores no previews, because the setting is off. | Brevo's retention setting. Later, the purge also calls `DELETE /v3/smtp/log/{address}` for the purged address | Brevo account settings, set by hand |
+| Cloudflare edge analytics | Traffic stats for the tunnel's hostnames | At least 31 days | Cloudflare's own retention. Laneway has no setting. | None |
+| Grafana IRM notification logs | Which alert went where | 30 days | Grafana's own retention. Laneway has no setting. | None |
+| Grafana alert groups | Alert history | No automatic end | The yearly audit deletes resolved groups older than 30 days by hand | None |
+
+Brevo also tracks clicks on links in Laneway's emails, and only Enterprise customers can turn that off. Two settings limit it. Anonymous transactional tracking is on, so a click is kept without the contact or the IP. "Track contacts whose consent is unknown" is set to No, so opens count only in aggregate. Both sit under Settings in the one Brevo account behind the shared dev and prd key.
+
+## The controller's own records
+
+These live in one private Google Sheet, in the Google account behind the privacy inbox. [The controller's records](data-protection.md#where-the-private-logs-live) say more.
+
+| Store | Purpose | Period | What removes it |
+|---|---|---|---|
+| Rights request log, and the mail threads | Proof each request was answered in time | 2 years after the request closes | The controller deletes the row and the thread by hand |
+| Breach log, and the notices sent | The s.43(8) record of every incident, reported or not | 5 years after the incident closes | The controller deletes the row by hand |
+
+## Yearly audit
+
+Once a year, and whenever a new store or processor arrives, the controller audits:
+
+- this file, row by row, against the code and config it names
+- [the controller's records](data-protection.md)
+- [the breach runbook](../runbooks/breach.md), the ODPC form's fields, and each processor's notice channel
+- that the privacy policy's periods agree with this file
+
+The audit also deletes Grafana alert groups resolved more than 30 days ago, and rows past their period in the private sheet. Each audit adds a line below.
+
+| Date | What it found and changed |
+|---|---|
+| | No audit has run yet. The first is due by 2027-12-31. |
