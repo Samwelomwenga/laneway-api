@@ -1,14 +1,10 @@
 using System.Net;
-using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Laneway.Api.Tests;
 
-public partial class TermsGateTests : ApiTests
+public class TermsGateTests : ApiTests
 {
     private static readonly DateOnly OldTerms = new(2026, 12, 22);
 
@@ -20,12 +16,12 @@ public partial class TermsGateTests : ApiTests
     public async Task Only_the_allow_list_takes_a_request_from_a_user_on_old_terms()
     {
         await SetAcceptedTermsAsync(OldTerms);
-        var routes = SignedInRoutes();
+        var routes = SignedInRoute.All(Services);
         var passed = new List<string>();
         foreach (var route in routes)
         {
             using var response = await SendWithTokenAsync(
-                new HttpMethod(route.Method), Filled(route.Template), await StartSessionAsync(ActorId));
+                route.HttpMethod, route.Filled(), await StartSessionAsync(ActorId));
             if (response.StatusCode != HttpStatusCode.Forbidden)
             {
                 passed.Add(route.ToString());
@@ -106,23 +102,4 @@ public partial class TermsGateTests : ApiTests
             .Where(a => a.UserId == ActorId)
             .OrderBy(a => a.AcceptedAt)
             .ToListAsync());
-
-    private List<Route> SignedInRoutes() =>
-        Services.GetRequiredService<EndpointDataSource>().Endpoints
-            .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null)
-            .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["GET"])
-                .Select(method => new Route(method, "/" + endpoint.RoutePattern.RawText!.TrimStart('/'))))
-            .Distinct()
-            .ToList();
-
-    private static string Filled(string template) => Parameter().Replace(template, Guid.NewGuid().ToString());
-
-    [GeneratedRegex(@"\{[^}]+\}")]
-    private static partial Regex Parameter();
-
-    private sealed record Route(string Method, string Template)
-    {
-        public override string ToString() => $"{Method} {Template}";
-    }
 }
