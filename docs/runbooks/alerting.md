@@ -2,7 +2,7 @@
 
 Grafana alerts the operator in two tiers. Page goes to Grafana IRM and Telegram. IRM pushes to the mobile app, then emails after 15 minutes without an ack. Notify goes to email and Telegram. No SMS and no phone calls. The rota is the operator alone.
 
-`terraform/alerting` holds the contact points, the notification policy tree, the IRM escalation, and the rules. The repo is the source of truth. Provenance stays on, so the Grafana UI locks what Terraform made, and a change made there is drift. Each rule links its playbook in [alerts/](alerts/) from its `runbook_url`.
+`terraform/alerting` holds the contact points, their message template, the notification policy tree, the IRM escalation, and the rules. The repo is the source of truth. Provenance stays on, so the Grafana UI locks what Terraform made, and a change made there is drift. Each rule links its playbook in [alerts/](alerts/) from its `runbook_url`.
 
 A merge to `main` that touches `terraform/alerting` plans it in CI. The apply waits for the operator to approve the `alerting` environment. [The Terraform runbook](terraform.md) covers the state, the secrets, and the tokens every root shares. The three IRM notification rules are the one part Terraform doesn't manage. The operator sets them by hand.
 
@@ -32,6 +32,8 @@ A merge to `main` that touches `terraform/alerting` plans it in CI. The apply wa
 | [Log usage](alerts/log-usage.md) | LogQL `bytes_over_time`, whole stack | over 1.33 GB in a day | notify |
 
 Every rule filters on `deployment_environment_name="production"`, except log usage. The cap covers the whole stack, staging included, so that rule counts every stream. Uptime check failing filters on its check's `job`, `laneway-api-ready`, and UI uptime check failing on `laneway-ui-health`, because Synthetic Monitoring metrics carry no environment label. Every threshold is a starting guess.
+
+Every message uses the `Laneway` template in `routing.tf`. It prints each alert's title, summary, value of query `A`, and playbook link. It takes the title from `alertname` and prints no other label, except that a `DatasourceError` message names the failed rule from `rulename`. Keep each rule's main query on ref id `A`, or its message loses the value.
 
 A rule whose query fails sends Grafana's `DatasourceError` alert, which routes to notify whatever the rule's tier. The notification policy groups by rule for 5 minutes, so a storm of 500s sends one page.
 
@@ -126,7 +128,8 @@ On 2026-10-29 every step passed. All twelve rule queries ran in Explore without 
 
 1. In Alerting, open Contact points. On `Laneway page`, click Test. The phone gets a push, and Telegram gets a message. Leave the IRM alert group unacknowledged for 15 minutes, and the email arrives. Then acknowledge it.
 2. On `Laneway notify`, click Test. Email and Telegram each get a message.
-3. Write the date each one passed here.
+3. Check that no email or Telegram message shows a label, such as `instance=Grafana`. Each starts with `Firing: TestAlert`.
+4. Write the date each one passed here.
 
 Both passed on 2026-11-02, after the first apply through CI.
 
@@ -154,4 +157,4 @@ If production goes down on purpose for more than 10 minutes, set the default bac
 
 ## Changing a rule
 
-Edit `terraform/alerting/rules.tf`, its playbook, its row in the Rules table above, and its row in the Alerting section of [the logging inventory](../security/logging-inventory.md#alerting) in the same diff. Every rule names a `playbook`, and `AlertPlaybookTests` fails when the file is missing, lacks the five headings, or the inventory row's title, tier, or playbook disagrees with `rules.tf`. Merge the PR, read the change list, and approve the gate.
+Edit `terraform/alerting/rules.tf`, its playbook, its row in the Rules table above, and its row in the Alerting section of [the logging inventory](../security/logging-inventory.md#alerting) in the same diff. No title, summary, or annotation may hold an IP, user id, `sub`, email, or name. A per-person label, like `clientIp`, goes on a notify rule only, where the message template hides it. Every rule names a `playbook`, and `AlertPlaybookTests` fails when the file is missing, lacks the five headings, or the inventory row's title, tier, or playbook disagrees with `rules.tf`. Merge the PR, read the change list, and approve the gate.
