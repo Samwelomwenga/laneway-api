@@ -28,4 +28,4 @@ An attack looks like many routes from one `clientIp`, or one `sub`, in a short b
 
 ## When to escalate
 
-Escalate to an incident when the same address or `sub` also shows an access change or a 2xx on the routes it was probing. That means a guess may have landed.
+[Escalate to an incident](../breach.md) when the same address or `sub` also shows an access change or a 2xx on the routes it was probing. That means a guess may have landed.

@@ -29,4 +29,4 @@ A 401 after nobody touched the key can mean someone revoked or rotated it in the
 
 ## When to escalate
 
-Escalate to an incident if Brevo blocked the account, or the Brevo security log shows a login nobody made. Both mean more than a broken key.
+[Escalate to an incident](../breach.md) if Brevo blocked the account, or the Brevo security log shows a login nobody made. Both mean more than a broken key.

@@ -35,4 +35,4 @@ An attack looks like many `accountFound: false` lines, which means someone is tr
 
 ## When to escalate
 
-Escalate to an incident when a success follows a run of failures from the same address against a different account, or when the run lasts past an hour with the limiter already refusing. Neither has a page today, so the operator decides.
+[Escalate to an incident](../breach.md) when a success follows a run of failures from the same address against a different account, or when the run lasts past an hour with the limiter already refusing. Neither has a page today, so the operator decides.

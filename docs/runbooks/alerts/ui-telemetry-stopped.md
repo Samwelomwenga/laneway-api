@@ -37,4 +37,4 @@ An attack looks like metrics going quiet while the UI still answers requests. So
 
 ## When to escalate
 
-Escalate to an incident when the token works, the keys are in place, and the export still stops, or when someone changed the `laneway-ui-otlp` access policy or the Doppler keys without a planned edit.
+[Escalate to an incident](../breach.md) when the token works, the keys are in place, and the export still stops, or when someone changed the `laneway-ui-otlp` access policy or the Doppler keys without a planned edit.

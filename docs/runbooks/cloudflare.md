@@ -60,10 +60,18 @@ R2 holds the second copy of every dump. R2 needs a card on the Cloudflare accoun
    | Rule name | Prefix | Action |
    |---|---|---|
    | `daily` | `daily/` | delete objects 30 days after upload |
-   | `monthly` | `monthly/` | delete objects 365 days after upload |
+   | `monthly` | `monthly/` | delete objects 90 days after upload |
    | `predeploy` | `predeploy/` | delete objects 30 days after upload |
 
 3. Leave Public access off. Leave CORS empty.
+4. Read the rules back from the laptop. A trailing space in the `daily` prefix once kept every daily dump forever. Only this read-back shows a fault like that:
+
+   ```sh
+   cf r2 buckets lifecycle get laneway-backups \
+     | jq -r '.rules[] | [.id, (.conditions.prefix // "-" | @json), (.deleteObjectsTransition.condition.maxAge // "-")] | @tsv'
+   ```
+
+   Check every line. `daily` and `predeploy` need prefixes `"daily/"` and `"predeploy/"` with `2592000`, which is 30 days in seconds. `monthly` needs `"monthly/"` with `7776000`, which is 90 days. The default multipart abort rule shows dashes.
 
 ### The token
 

@@ -32,4 +32,4 @@ An attack looks like a change right after an [admin granted](admin-granted.md) a
 
 ## When to escalate
 
-Escalate to an incident when a board that held private data was public and nobody meant it. Anything read while it was public counts as exposed, and the owners need to know.
+[Escalate to an incident](../breach.md) when a board that held private data was public and nobody meant it. Anything read while it was public counts as exposed, and the owners need to know.

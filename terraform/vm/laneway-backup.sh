@@ -6,10 +6,12 @@ case ${1:-} in
   nightly)
     prefix=daily
     caller_holds_deploy_lock=false
+    check_ages=true
     ;;
   predeploy)
     prefix=predeploy
     caller_holds_deploy_lock=true
+    check_ages=false
     ;;
   *)
     echo "usage: laneway-backup nightly|predeploy" >&2
@@ -99,6 +101,44 @@ for object in "${objects[@]}"; do
   output rclone --config /dev/null copyto "$sealed" "r2:$R2_BUCKET/$object" ||
     { say "error=r2-upload-failed object=$object"; failed=1; }
 done
+
+list_oci() {
+  docker run --rm --network host "ghcr.io/oracle/oci-cli@$OCI_CLI_DIGEST" \
+    --auth instance_principal --region "$REGION" \
+    os object list --namespace "$OBJECT_STORAGE_NAMESPACE" --bucket-name "$BACKUP_BUCKET" \
+    --all --fields name,timeCreated 2> >(systemd-cat -t laneway-backup-output) |
+    jq -r '.data[]? | "\(.name) \(."time-created"[0:19] + "Z" | fromdateiso8601)"'
+}
+
+list_r2() {
+  TZ=UTC rclone --config /dev/null lsjson --recursive --files-only --use-server-modtime "r2:$R2_BUCKET" \
+    2> >(systemd-cat -t laneway-backup-output) |
+    jq -r '.[] | "\(.Path) \(.ModTime[0:19] + "Z" | fromdateiso8601)"'
+}
+
+oldest_per_prefix() {
+  awk -v store="$1" -v now="$(date -u +%s)" '
+    { split($1, path, "/"); count[path[1]]++
+      if (!(path[1] in oldest) || $2 < oldest[path[1]]) oldest[path[1]] = $2 }
+    END {
+      n = split("daily monthly predeploy", prefixes, " ")
+      for (i = 1; i <= n; i++) {
+        p = prefixes[i]
+        if (count[p] == 0) print "store=" store " prefix=" p " objects=0"
+        else print "store=" store " prefix=" p " objects=" count[p] " oldest_hours=" int((now - oldest[p]) / 3600)
+      }
+    }'
+}
+
+if [ "$check_ages" = true ]; then
+  for store in oci r2; do
+    if listing=$("list_$store"); then
+      while read -r line; do say "$line"; done < <(oldest_per_prefix "$store" <<<"$listing")
+    else
+      say "error=list-failed store=$store"
+    fi
+  done
+fi
 [ "$failed" -eq 0 ] || exit 1
 
 result=ok

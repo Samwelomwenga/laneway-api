@@ -32,4 +32,4 @@ An attack looks like the timer disabled, or Alloy stopped, and nobody on the rot
 
 ## When to escalate
 
-Escalate to an incident when someone stopped the timer or Alloy and nobody on the rota did it. Escalate too when the newest dump in R2 is over 48 hours old and the next run still fails.
+[Escalate to an incident](../breach.md) when someone stopped the timer or Alloy and nobody on the rota did it. Escalate too when the newest dump in R2 is over 48 hours old and the next run still fails.

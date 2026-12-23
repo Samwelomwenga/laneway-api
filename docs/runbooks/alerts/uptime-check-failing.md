@@ -44,4 +44,4 @@ An attack looks like the endpoint answering with a body or a certificate that is
 
 ## When to escalate
 
-Escalate to an incident when the endpoint answers with content that isn't ours, the Tunnel shows a connector you didn't start, or `TUNNEL_TOKEN` changed in Doppler without a planned rotation.
+[Escalate to an incident](../breach.md) when the endpoint answers with content that isn't ours, the Tunnel shows a connector you didn't start, or `TUNNEL_TOKEN` changed in Doppler without a planned rotation.

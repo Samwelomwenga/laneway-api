@@ -26,4 +26,4 @@ An attack looks like `missing` or `malformed` from addresses that aren't Brevo's
 
 ## When to escalate
 
-Escalate when a probing address also shows `WebhookEventUnmatched` lines. That means it holds a valid token, which is a leak. Follow "If a token leaks" in the Brevo runbook.
+[Escalate to an incident](../breach.md) when a probing address also shows `WebhookEventUnmatched` lines. That means it holds a valid token, which is a leak. Follow "If a token leaks" in the Brevo runbook.

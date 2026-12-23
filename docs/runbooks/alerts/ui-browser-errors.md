@@ -37,4 +37,4 @@ An attack looks like many sessions in a few seconds with the same report, or val
 
 ## When to escalate
 
-Escalate to an incident when a report's `value` holds data that shouldn't leave the browser, such as a token or an email address, or when the stack points at a script that isn't ours.
+[Escalate to an incident](../breach.md) when a report's `value` holds data that shouldn't leave the browser, such as a token or an email address, or when the stack points at a script that isn't ours.
