@@ -31,6 +31,7 @@ write_files:
     content: |
       [Journal]
       SystemMaxUse=2G
+      MaxRetentionSec=30day
 
   - path: /etc/apt/preferences.d/alloy
     content: |

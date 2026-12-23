@@ -3,7 +3,7 @@ data "oci_objectstorage_namespace" "tenancy" {}
 locals {
   backup_retention_days = {
     daily     = 30
-    monthly   = 365
+    monthly   = 90
     predeploy = 30
   }
 }

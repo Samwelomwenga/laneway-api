@@ -4,7 +4,7 @@ Tier: notify. The threshold is a starting guess. Retune it once real nights have
 
 ## What fired
 
-`laneway-backup` on the VM wrote `result=failed`. The script writes that line whenever a run ends without uploading the dump to both buckets. The nightly run starts at 23:00 UTC. The predeploy run starts inside `laneway-deploy` before the migration, and a failed predeploy dump stops that deploy with `error=predeploy-dump-failed` under `laneway-deploy`. The rule pauses whenever `production_hosted` is false in the Terraform.
+`laneway-backup` on the VM wrote `result=failed` or `error=list-failed`. The script writes `result=failed` whenever a run ends without uploading the dump to both buckets. It writes `error=list-failed` when the nightly age check can't list a bucket, even though the dump uploaded and the run ends `result=ok`. The nightly run starts at 23:00 UTC. The predeploy run starts inside `laneway-deploy` before the migration, and a failed predeploy dump stops that deploy with `error=predeploy-dump-failed` under `laneway-deploy`. The rule pauses whenever `production_hosted` is false in the Terraform.
 
 ## The first query to run
 
@@ -28,7 +28,7 @@ An attack looks like an upload refused for permission when nobody touched the po
 
 ## What to do
 
-1. Read the `error=` line and match it against the table in [the backup runbook](../backup.md#logs).
+1. Read the `error=` line and match it against the table in [the backup runbook](../backup.md#logs). For `list-failed`, skip step 3, since the dump is safe. The next nightly run lists again.
 2. Fix the cause. `dump-failed` usually means `laneway-postgres-1` isn't running, so check `docker ps` first.
 3. Take a dump now with `sudo systemctl start laneway-backup.service`, then check the log for `result=ok`.
 4. If the failure stopped a deploy, run the deploy again once a dump succeeds.
@@ -36,4 +36,4 @@ An attack looks like an upload refused for permission when nobody touched the po
 
 ## When to escalate
 
-Escalate to an incident when uploads fail on permission and nobody changed the policy or the token, or when the recipient changed in Doppler without a planned apply. Escalate too when no run has succeeded for a day, since the [no backup in 26 hours](no-backup-in-26-hours.md) alert fires next and the newest good dump keeps getting older.
+[Escalate to an incident](../breach.md) when uploads fail on permission and nobody changed the policy or the token, or when the recipient changed in Doppler without a planned apply. Escalate too when no run has succeeded for a day, since the [no backup in 26 hours](no-backup-in-26-hours.md) alert fires next and the newest good dump keeps getting older.

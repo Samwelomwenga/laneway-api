@@ -185,7 +185,7 @@ public class InviteTests : ApiTests
 
         var joined = await SignUpAndVerifyAsync(email, ip);
 
-        var verify = ServerSpan("api/v1/auth/verify-email");
+        var verify = await ServerSpanAsync("api/v1/auth/verify-email");
         var added = AccessLogs("MemberAdded").Where(log => log.GetStructuredStateValue("memberSub") == joined.ToString());
         Assert.Equal(
             [

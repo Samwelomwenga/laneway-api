@@ -32,4 +32,4 @@ An attack looks like a grant from a `sub` that just signed in from a new address
 
 ## When to escalate
 
-Escalate to an incident when the grant is followed by deletes, removals of other admins, or a [made public](made-public.md) alert on the same target.
+[Escalate to an incident](../breach.md) when the grant is followed by deletes, removals of other admins, or a [made public](made-public.md) alert on the same target.

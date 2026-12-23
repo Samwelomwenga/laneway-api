@@ -91,7 +91,7 @@ Four kinds of processing rest on legitimate interest, under s.30(1)(b)(vi) for t
 
 ## Standing rules
 
-- No alert title, summary, label, or annotation reaches a message with an IP, user id, `sub`, email, or name. Today Grafana's default template prints every label, and "One clientIp burst" groups by `clientIp`, so its messages carry an IP. A custom template on both contact points that prints no labels fixes it, and that change also adds the rule to [the logging inventory](logging-inventory.md) and [the alerting runbook](../runbooks/alerting.md).
+- No alert title, summary, label, or annotation reaches a message with an IP, user id, `sub`, email, or name. The `Laneway` message template in `terraform/alerting/routing.tf` prints no label but the rule name, so "One clientIp burst" can carry a `clientIp` label and its messages still hold no IP. [The logging inventory](logging-inventory.md#alerting) and [the alerting runbook](../runbooks/alerting.md#changing-a-rule) hold the rule too.
 - Adding web vitals, Faro user meta, tracing, session replay, or a persistent session id to Faro is a new data protection decision. The Faro balancing test gets redone before it ships. Any Faro change in laneway-ui comes back to this page.
 
 ## Rights requests

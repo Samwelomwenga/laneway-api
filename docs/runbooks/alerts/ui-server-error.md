@@ -45,4 +45,4 @@ An attack looks like errors spread over many routes from requests nobody's clien
 
 ## When to escalate
 
-Escalate to an incident when the errors come from requests that look crafted, or when an exception message holds data that shouldn't reach the server log, such as a token or an email address.
+[Escalate to an incident](../breach.md) when the errors come from requests that look crafted, or when an exception message holds data that shouldn't reach the server log, such as a token or an email address.

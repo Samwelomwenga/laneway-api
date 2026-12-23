@@ -47,7 +47,7 @@ Grafana alerts the operator from these logs and counters. OWASP A09 asks for ale
 | Admin granted | `Laneway.Access` `MemberAdded` or `MemberRoleChanged` with `role` Admin | notify | [admin-granted.md](../runbooks/alerts/admin-granted.md) |
 | Made public | `Laneway.Access` `VisibilityChanged` to Public | notify | [made-public.md](../runbooks/alerts/made-public.md) |
 | Logging stopped | No Data on `dotnet.process.cpu.count` | page | [logging-stopped.md](../runbooks/alerts/logging-stopped.md) |
-| Backup failed | `laneway-backup` `result=failed` from the VM | notify | [backup-failed.md](../runbooks/alerts/backup-failed.md) |
+| Backup failed | `laneway-backup` `result=failed` or `error=list-failed` from the VM | notify | [backup-failed.md](../runbooks/alerts/backup-failed.md) |
 | Uptime check failing | Synthetic Monitoring `probe_all_success` on `/health/ready`, from London and North Virginia | page | [uptime-check-failing.md](../runbooks/alerts/uptime-check-failing.md) |
 | UI uptime check failing | Synthetic Monitoring `probe_all_success` on the UI's `/api/health`, from London and North Virginia | page | [ui-uptime-check-failing.md](../runbooks/alerts/ui-uptime-check-failing.md) |
 | UI server error | laneway-ui `Laneway.Ui.Server` `RequestFailed` or `ProxyFailed` | page | [ui-server-error.md](../runbooks/alerts/ui-server-error.md) |
@@ -55,9 +55,12 @@ Grafana alerts the operator from these logs and counters. OWASP A09 asks for ale
 | UI browser errors | Faro exceptions from 3 or more sessions, skipping `source: api` | notify | [ui-browser-errors.md](../runbooks/alerts/ui-browser-errors.md) |
 | UI error reports dropped | laneway-ui `laneway_ui_faro_dropped{reason=global_limit}` | notify | [ui-error-reports-dropped.md](../runbooks/alerts/ui-error-reports-dropped.md) |
 | No backup in 26 hours | No `laneway-backup` `result=ok` from the VM in 26 hours | notify | [no-backup-in-26-hours.md](../runbooks/alerts/no-backup-in-26-hours.md) |
+| Backup older than its period | `laneway-backup` `oldest_hours` from the VM, 2 days past its prefix's period | notify | [backup-older-than-its-period.md](../runbooks/alerts/backup-older-than-its-period.md) |
 | Log usage | `bytes_over_time` over the whole stack | notify | [log-usage.md](../runbooks/alerts/log-usage.md) |
 
 Two contact points carry them. `Laneway page` goes to Grafana IRM, which pushes to the operator's phone and emails after 15 minutes without an ack, and to Telegram. `Laneway notify` goes to email and Telegram. A rule whose query fails sends Grafana's `DatasourceError`, which goes to `Laneway notify`.
+
+No alert title, summary, label, or annotation reaches a message with an IP, user id, `sub`, email, or name. Both contact points use the `Laneway` message template, which prints each alert's title, summary, value, and playbook link. It takes the title from `alertname` and prints no other label. "One clientIp burst" carries the address in a `clientIp` label, so it stays in Grafana. A rule that needs a per-person grouping label relies on the template, and stays on the notify tier. IRM gets every label in its payload, and its own templates decide what its push and its email show. Telegram and the operator mailbox get no personal data, so neither needs a transfer record.
 
 The rules, the contact points, and the notification policy tree live in `terraform/alerting`. Terraform is the only way to change them. Provenance locks them in the Grafana UI, and the service account token that can write them lives in its own Doppler project, apart from the app's.
 

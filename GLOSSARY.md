@@ -146,6 +146,10 @@ _Avoid_: Consent, agreement
 The notice that tells users what Laneway does with their personal data. Users read it. They do not accept it.
 _Avoid_: Privacy terms, privacy consent
 
+**Data breach**:
+Personal data that someone without permission accessed or took. The controller decides whether one happened, and a suspicion is not a data breach until the controller is reasonably sure. Every data breach is recorded, whether or not anyone is told.
+_Avoid_: Incident, leak, security event
+
 **Session**:
 One stretch of a user being signed in on one device. It starts when the user signs in or uses their verification link. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A user can have several at once.
 _Avoid_: Login, token family

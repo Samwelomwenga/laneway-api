@@ -2,7 +2,7 @@
 
 Grafana alerts the operator in two tiers. Page goes to Grafana IRM and Telegram. IRM pushes to the mobile app, then emails after 15 minutes without an ack. Notify goes to email and Telegram. No SMS and no phone calls. The rota is the operator alone.
 
-`terraform/alerting` holds the contact points, the notification policy tree, the IRM escalation, and the rules. The repo is the source of truth. Provenance stays on, so the Grafana UI locks what Terraform made, and a change made there is drift. Each rule links its playbook in [alerts/](alerts/) from its `runbook_url`.
+`terraform/alerting` holds the contact points, their message template, the notification policy tree, the IRM escalation, and the rules. The repo is the source of truth. Provenance stays on, so the Grafana UI locks what Terraform made, and a change made there is drift. Each rule links its playbook in [alerts/](alerts/) from its `runbook_url`.
 
 A merge to `main` that touches `terraform/alerting` plans it in CI. The apply waits for the operator to approve the `alerting` environment. [The Terraform runbook](terraform.md) covers the state, the secrets, and the tokens every root shares. The three IRM notification rules are the one part Terraform doesn't manage. The operator sets them by hand.
 
@@ -21,7 +21,7 @@ A merge to `main` that touches `terraform/alerting` plans it in CI. The apply wa
 | [Admin granted](alerts/admin-granted.md) | LogQL, `MemberAdded` or `MemberRoleChanged` with `role` Admin | any in 5 min | notify |
 | [Made public](alerts/made-public.md) | LogQL, `VisibilityChanged` to Public | any in 5 min | notify |
 | [Logging stopped](alerts/logging-stopped.md) | No Data on `dotnet.process.cpu.count` | no data for 10 min | page |
-| [Backup failed](alerts/backup-failed.md) | LogQL, `laneway-backup` `result=failed` | any in 5 min | notify |
+| [Backup failed](alerts/backup-failed.md) | LogQL, `laneway-backup` `result=failed` or `error=list-failed` | any in 5 min | notify |
 | [Uptime check failing](alerts/uptime-check-failing.md) | Synthetic Monitoring `probe_all_success` on `/health/ready` | under 50% of runs pass in 10 min | page |
 | [UI uptime check failing](alerts/ui-uptime-check-failing.md) | Synthetic Monitoring `probe_all_success` on the UI's `/api/health` | under 50% of runs pass in 15 min | page |
 | [UI server error](alerts/ui-server-error.md) | LogQL, `Laneway.Ui.Server` `RequestFailed` or `ProxyFailed` | any in 5 min | page |
@@ -29,9 +29,12 @@ A merge to `main` that touches `terraform/alerting` plans it in CI. The apply wa
 | [UI browser errors](alerts/ui-browser-errors.md) | LogQL, Faro `kind=exception` by `session_id`, skipping `source: api` | 3 or more sessions in 15 min | notify |
 | [UI error reports dropped](alerts/ui-error-reports-dropped.md) | `laneway_ui_faro_dropped{reason=global_limit}` | any in 15 min | notify |
 | [No backup in 26 hours](alerts/no-backup-in-26-hours.md) | LogQL `absent_over_time`, `laneway-backup` `result=ok` | none in 26 hours, checked hourly | notify |
+| [Backup older than its period](alerts/backup-older-than-its-period.md) | LogQL `last_over_time` on `laneway-backup` `oldest_hours`, by store and prefix | a dump 2 days past its prefix's period, checked hourly | notify |
 | [Log usage](alerts/log-usage.md) | LogQL `bytes_over_time`, whole stack | over 1.33 GB in a day | notify |
 
 Every rule filters on `deployment_environment_name="production"`, except log usage. The cap covers the whole stack, staging included, so that rule counts every stream. Uptime check failing filters on its check's `job`, `laneway-api-ready`, and UI uptime check failing on `laneway-ui-health`, because Synthetic Monitoring metrics carry no environment label. Every threshold is a starting guess.
+
+Every message uses the `Laneway` template in `routing.tf`. It prints each alert's title, summary, value of query `A`, and playbook link. It takes the title from `alertname` and prints no other label, except that a `DatasourceError` message names the failed rule from `rulename`. Keep each rule's main query on ref id `A`, or its message loses the value.
 
 A rule whose query fails sends Grafana's `DatasourceError` alert, which routes to notify whatever the rule's tier. The notification policy groups by rule for 5 minutes, so a storm of 500s sends one page.
 
@@ -39,7 +42,7 @@ Log usage uses the fallback rule, not the Cost Management usage alert. The Terra
 
 Logging stopped stays paused while `production_hosted` is false. Nothing runs in production before hosting exists, so the rule would page all day.
 
-The two backup rules stay paused on the same flag. Backups that run on the VM before the flip may not reach Loki, so no backup in 26 hours could fire on its first hourly check. Both read the `laneway-backup` journal tag that Alloy ships from the VM. [The backup runbook](backup.md#logs) lists its `error=` values.
+The three backup rules stay paused on the same flag. Backups that run on the VM before the flip may not reach Loki, so no backup in 26 hours could fire on its first hourly check. All three read the `laneway-backup` journal tag that Alloy ships from the VM. [The backup runbook](backup.md#logs) lists its `error=` values.
 
 The uptime check probes `https://laneway-api.samwelomwenga.com/health/ready` from London and North Virginia every 120 seconds, about 43,200 runs a month. A run passes on a 200 with the body `Healthy` within 5 seconds, over TLS and IPv4. Its own alerting stays off, `alert_sensitivity = "none"`, so uptime check failing is the only rule that reads it. The rule pages when under half the last 10 minutes' runs passed. One broken probe region keeps the ratio near half, and a quick rollback passes again inside the window, so neither pages. The check stays disabled and the rule paused while `production_hosted` is false. The provider reaches Synthetic Monitoring at `sm_url`, which defaults to `https://synthetic-monitoring-api-eu-west-2.grafana.net`. That host comes from the plugin's `apiHost` setting, not from the stack's region. The provider's own region table maps this stack to `eu-west`, which answers `403 tenant is disabled`. If `apiHost` ever changes, set `TF_VAR_SM_URL` in Doppler to match.
 
@@ -126,7 +129,8 @@ On 2026-10-29 every step passed. All twelve rule queries ran in Explore without 
 
 1. In Alerting, open Contact points. On `Laneway page`, click Test. The phone gets a push, and Telegram gets a message. Leave the IRM alert group unacknowledged for 15 minutes, and the email arrives. Then acknowledge it.
 2. On `Laneway notify`, click Test. Email and Telegram each get a message.
-3. Write the date each one passed here.
+3. Check that no email or Telegram message shows a label, such as `instance=Grafana`. Each starts with `Firing: TestAlert`.
+4. Write the date each one passed here.
 
 Both passed on 2026-11-02, after the first apply through CI.
 
@@ -154,4 +158,4 @@ If production goes down on purpose for more than 10 minutes, set the default bac
 
 ## Changing a rule
 
-Edit `terraform/alerting/rules.tf`, its playbook, its row in the Rules table above, and its row in the Alerting section of [the logging inventory](../security/logging-inventory.md#alerting) in the same diff. Every rule names a `playbook`, and `AlertPlaybookTests` fails when the file is missing, lacks the five headings, or the inventory row's title, tier, or playbook disagrees with `rules.tf`. Merge the PR, read the change list, and approve the gate.
+Edit `terraform/alerting/rules.tf`, its playbook, its row in the Rules table above, and its row in the Alerting section of [the logging inventory](../security/logging-inventory.md#alerting) in the same diff. No title, summary, or annotation may hold an IP, user id, `sub`, email, or name. A per-person label, like `clientIp`, goes on a notify rule only, where the message template hides it. Every rule names a `playbook`, and `AlertPlaybookTests` fails when the file is missing, lacks the five headings, or the inventory row's title, tier, or playbook disagrees with `rules.tf`. Merge the PR, read the change list, and approve the gate.

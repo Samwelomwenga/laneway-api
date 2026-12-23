@@ -31,10 +31,10 @@ Each row shows the store as it is today. "The accounts PR" below means the accou
 |---|---|---|---|---|
 | Attachment files in Supabase Storage | Files users upload to cards | Follow the attachment row, about a minute after it goes. Supabase's own system logs may stay 365 days under its DPA s.11.2(b). | `PendingObjectDrainer`, every minute | `Features/Attachment/PendingObjectDrainer.cs` |
 | Erasure ledger in Supabase Storage | Replays deletion requests and cancels after a restore | Not built yet. 90 days per object | The erasure worker | Added by the accounts PR |
-| Backups in OCI Object Storage | Restore after loss or corruption | `daily/` and `predeploy/` 30 days, `monthly/` 365 days | OCI lifecycle rules | `terraform/vm/backups.tf` |
-| Backups in Cloudflare R2, bucket `laneway-backups` | The one copy outside Oracle | `daily/` and `predeploy/` 30 days, `monthly/` 365 days | R2 lifecycle rules. The Cloudflare dashboard sets the rules, not Terraform. | [The Cloudflare runbook](../runbooks/cloudflare.md) |
+| Backups in OCI Object Storage | Restore after loss or corruption | `daily/` and `predeploy/` 30 days, `monthly/` 90 days | OCI lifecycle rules. The nightly backup logs each prefix's oldest object, and the [backup older than its period](../runbooks/alerts/backup-older-than-its-period.md) alert fires 2 days past the period. The check starts on the VM replace that ships it. | `terraform/vm/backups.tf`, `terraform/vm/laneway-backup.sh`, `terraform/alerting/rules.tf` |
+| Backups in Cloudflare R2, bucket `laneway-backups` | The one copy outside Oracle | `daily/` and `predeploy/` 30 days, `monthly/` 90 days | R2 lifecycle rules. The Cloudflare dashboard sets the rules, not Terraform. The same nightly check and alert as OCI. | [The Cloudflare runbook](../runbooks/cloudflare.md), `terraform/vm/laneway-backup.sh`, `terraform/alerting/rules.tf` |
 | Grafana Cloud logs and traces, Faro error reports | Security, abuse handling, and debugging | Up to 30 days. 14 today on the free tier | Grafana's stack retention. Logs keep the full client IP for those 14 days. | [The logging inventory](logging-inventory.md) |
-| VM journal | Host and container logs on the VM | Up to 2 GB, no time limit | journald's size cap | `terraform/vm/cloud-init.yaml`, `journald.conf.d/laneway.conf` |
+| VM journal | Host and container logs on the VM | 30 days or 2 GB, whichever comes first. The 30 days starts on the VM replace that ships it. Until then, 2 GB with no time limit. | journald's `MaxRetentionSec` and `SystemMaxUse` | `terraform/vm/cloud-init.yaml`, `journald.conf.d/laneway.conf` |
 | Brevo transactional logs | Delivery records and email bodies, which Brevo keeps for spam checks | 1 month, the shortest Brevo allows. Brevo stores no previews, because the setting is off. | Brevo's retention setting. Later, the purge also calls `DELETE /v3/smtp/log/{address}` for the purged address | Brevo account settings, set by hand |
 | Cloudflare edge analytics | Traffic stats for the tunnel's hostnames | At least 31 days | Cloudflare's own retention. Laneway has no setting. | None |
 | Grafana IRM notification logs | Which alert went where | 30 days | Grafana's own retention. Laneway has no setting. | None |
@@ -49,7 +49,7 @@ These live in one private Google Sheet, in the Google account behind the privacy
 | Store | Purpose | Period | What removes it |
 |---|---|---|---|
 | Rights request log, and the mail threads | Proof each request was answered in time | 2 years after the request closes | The controller deletes the row and the thread by hand |
-| Breach log, and the notices sent | The s.43(8) record of every incident, reported or not | 5 years after the incident closes | The controller deletes the row by hand |
+| Breach log, and the notices sent | The s.43(8) record of every data breach, reported or not | 5 years after the data breach closes | The controller deletes the row by hand |
 
 ## Yearly audit
 

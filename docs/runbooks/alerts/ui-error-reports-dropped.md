@@ -40,4 +40,4 @@ An attack looks like a few sessions or addresses sending most of the reports, `i
 
 ## When to escalate
 
-Escalate to an incident when the flood lasts over an hour, or comes with other signs of attack on the UI, such as [UI server error](ui-server-error.md) firing.
+[Escalate to an incident](../breach.md) when the flood lasts over an hour, or comes with other signs of attack on the UI, such as [UI server error](ui-server-error.md) firing.

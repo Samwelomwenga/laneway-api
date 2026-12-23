@@ -21,7 +21,7 @@ public class WorkerSpanTests : ApiTests
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
 
         var attempt = Assert.Single(await AwaitSpansAsync(WorkerSpans.MessageSource, 1));
-        var request = ServerSpan("api/v1/auth/sign-up");
+        var request = await ServerSpanAsync("api/v1/auth/sign-up");
         var link = Assert.Single(attempt.Links);
         Assert.Equal(request.TraceId, link.Context.TraceId);
         Assert.Equal(request.SpanId, link.Context.SpanId);
@@ -40,7 +40,7 @@ public class WorkerSpanTests : ApiTests
         AdvanceDeliveries(TimeSpan.FromSeconds(30));
 
         var attempts = await AwaitSpansAsync(WorkerSpans.MessageSource, 2);
-        var request = ServerSpan("api/v1/auth/sign-up");
+        var request = await ServerSpanAsync("api/v1/auth/sign-up");
         Assert.Equal(2, attempts.Count);
         Assert.NotEqual(attempts[0].TraceId, attempts[1].TraceId);
         Assert.All(attempts, attempt => Assert.Equal(request.SpanId, Assert.Single(attempt.Links).Context.SpanId));

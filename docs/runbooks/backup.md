@@ -11,19 +11,20 @@ The VM dumps the `laneway` database every night at 23:00 UTC and before every mi
 3. `age` encrypts it to `BACKUP_AGE_RECIPIENT` from `/etc/laneway/vm.env`, and the script deletes the plain dump. The VM holds only the public key, so it can't decrypt its own backups.
 4. The OCI CLI container uploads to OCI with the instance principal. The VM may create and list objects, never read, overwrite, or delete them.
 5. rclone uploads the same file to R2 with the `R2_*` keys in `/var/lib/laneway/secrets/backup.env`.
+6. A nightly run then lists both buckets and logs the age of the oldest object under each prefix. A predeploy run skips this, so it doesn't slow the deploy.
 
 | Mode | Started by | Prefix |
 |---|---|---|
 | `nightly` | `laneway-backup.timer`, at 23:00 UTC | `daily/`, plus `monthly/` on the 1st |
 | `predeploy` | `laneway-deploy`, before the migration | `predeploy/` |
 
-Names look like `daily/laneway-20261112T230000Z.dump.age`, in UTC. Both buckets delete `daily/` and `predeploy/` after 30 days and `monthly/` after 12 months.
+Names look like `daily/laneway-20261112T230000Z.dump.age`, in UTC. Both buckets delete `daily/` and `predeploy/` after 30 days and `monthly/` after 90 days. Four places hold those periods: `terraform/vm/backups.tf`, the R2 rules in the dashboard, `backup_periods_days` in `terraform/alerting/rules.tf`, and the retention schedule. A change to one changes all four.
 
 The timer skips the run until the first deploy writes `/var/lib/laneway/images.env`. A nightly run and a deploy take the same lock, so a migration never waits on a nightly dump's table locks. `Persistent=true` runs a missed night's dump after the VM boots.
 
 ## Logs
 
-Each run ends with one line under the `laneway-backup` tag, `result=ok object=<name>` or `result=failed`. Grafana's two backup rules read that tag. An `error=` line before `result=failed` names the step:
+Each run ends with one line under the `laneway-backup` tag, `result=ok object=<name>` or `result=failed`. Before it, a nightly run logs one line per store and prefix, such as `store=oci prefix=daily objects=30 oldest_hours=701`. An empty prefix logs `objects=0` and no age. Grafana's three backup rules read that tag. An `error=` line before `result=failed` names the step:
 
 | `error=` | What failed |
 |---|---|
@@ -36,6 +37,7 @@ Each run ends with one line under the `laneway-backup` tag, `result=ok object=<n
 | `encrypt-failed` | `age`, usually a bad recipient in `vm.env` |
 | `oci-upload-failed object=<name>` | the OCI upload of that object |
 | `r2-upload-failed object=<name>` | the R2 upload of that object |
+| `list-failed store=<store>` | listing `oci` or `r2` for the age check. The run still ends `result=ok` if both uploads worked, and backup failed fires on this line alone. |
 
 An upload failure doesn't stop the other upload, so one bucket can hold a dump the other lacks. Tool output goes under `laneway-backup-output`. Neither tag ever holds the dump, a connection string, or a key.
 

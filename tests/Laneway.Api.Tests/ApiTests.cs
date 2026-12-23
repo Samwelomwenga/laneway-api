@@ -51,9 +51,15 @@ public abstract class ApiTests : IAsyncLifetime
 
     internal Shipped<Activity> ShippedSpans => Factory.ShippedSpans;
 
-    internal Activity ServerSpan(string route) => Assert.Single(ShippedSpans, span =>
-        span.Kind == ActivityKind.Server
-        && string.Equals(span.GetTagItem("http.route") as string, route, StringComparison.OrdinalIgnoreCase));
+    internal async Task<Activity> ServerSpanAsync(string route)
+    {
+        bool IsServerSpan(Activity span) =>
+            span.Kind == ActivityKind.Server
+            && string.Equals(span.GetTagItem("http.route") as string, route, StringComparison.OrdinalIgnoreCase);
+
+        await ShippedSpans.WaitForAsync(IsServerSpan, TimeSpan.FromSeconds(5));
+        return Assert.Single(ShippedSpans, IsServerSpan);
+    }
 
     internal IReadOnlyList<MetricSnapshot> ShippedMetrics()
     {

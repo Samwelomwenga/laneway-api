@@ -10,6 +10,16 @@ locals {
   ui_browser = "{service_name=\"laneway-ui\", deployment_environment_name=\"production\", kind=\"exception\"}"
   ui_metrics = "service_name=\"laneway-ui\", deployment_environment_name=\"production\""
 
+  backup_periods_days = {
+    daily     = 30
+    monthly   = 90
+    predeploy = 30
+  }
+  backup_ages = join(" or ", [
+    for prefix, days in local.backup_periods_days :
+    "max by (store, prefix) (last_over_time(${local.backups} |= \"oldest_hours=\" | logfmt | prefix=\"${prefix}\" | unwrap oldest_hours [26h])) > ${(days + 2) * 24}"
+  ])
+
   groups = {
     "Every minute" = 60
     "Hourly"       = 3600
@@ -154,9 +164,9 @@ locals {
       title         = "Backup failed"
       playbook      = "backup-failed"
       tier          = "notify"
-      summary       = "A database backup on the VM failed. The error= line before result=failed names the step."
+      summary       = "A database backup on the VM failed, or its age check couldn't list a bucket. The error= line names the step."
       source        = "logs"
-      expr          = "sum(count_over_time(${local.backups} |= \"result=failed\" [5m]))"
+      expr          = "sum(count_over_time(${local.backups} |~ \"result=failed|error=list-failed\" [5m]))"
       range         = 300
       fires_when    = { type = "gt", params = [0] }
       no_data_state = "OK"
@@ -248,6 +258,19 @@ locals {
       summary       = "No database backup on the VM has succeeded in 26 hours. The nightly dump runs at 23:00 UTC."
       source        = "logs"
       expr          = "absent_over_time(${local.backups} |= \"result=ok\" [26h])"
+      range         = 93600
+      fires_when    = { type = "gt", params = [0] }
+      no_data_state = "OK"
+      paused        = !var.production_hosted
+    },
+    {
+      group         = "Hourly"
+      title         = "Backup older than its period"
+      playbook      = "backup-older-than-its-period"
+      tier          = "notify"
+      summary       = "A backup bucket holds a dump 2 days past its prefix's period. A lifecycle rule has stopped deleting."
+      source        = "logs"
+      expr          = local.backup_ages
       range         = 93600
       fires_when    = { type = "gt", params = [0] }
       no_data_state = "OK"

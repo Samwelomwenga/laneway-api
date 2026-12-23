@@ -34,4 +34,4 @@ An attack looks like a steady climb across one or more types, with most of the m
 
 ## When to escalate
 
-Escalate to an incident when the same caller gets a 2xx on an id it hadn't been given, or ids that weren't random show up. Either means the ids are leaking somewhere.
+[Escalate to an incident](../breach.md) when the same caller gets a 2xx on an id it hadn't been given, or ids that weren't random show up. Either means the ids are leaking somewhere.

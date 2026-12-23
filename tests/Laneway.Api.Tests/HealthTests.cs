@@ -108,7 +108,7 @@ public class HealthTests : ApiTests
         using var response = await client.GetAsync(new Uri("/health/ready", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        var server = ServerSpan("/health/ready");
+        var server = await ServerSpanAsync("/health/ready");
         Assert.Equal(ActivityStatusCode.Error, server.Status);
     }
 
