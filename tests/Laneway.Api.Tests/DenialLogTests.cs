@@ -54,7 +54,7 @@ public class DenialLogTests : ApiTests
         using var response = await GetAsync($"/api/v1/workspaces/{workspace.Id}", stranger);
 
         await DeniedAsync(workspace.Id);
-        var server = ServerSpan("api/v1/workspaces/{id}");
+        var server = await ServerSpanAsync("api/v1/workspaces/{id}");
         var shipped = Assert.Single(ShippedLogs, log => log.EventId.Name == "AccessDenied");
         Assert.Equal(server.TraceId, shipped.TraceId);
         Assert.DoesNotContain(ShippedSpans, span => span.SpanId == shipped.SpanId);

@@ -23,7 +23,7 @@ public class TraceCorrelationTests : ApiTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
-        Assert.Equal(ServerSpan("api/v1/faults/problem").TraceId.ToHexString(), problem!.Extensions["traceId"]?.ToString());
+        Assert.Equal((await ServerSpanAsync("api/v1/faults/problem")).TraceId.ToHexString(), problem!.Extensions["traceId"]?.ToString());
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public class TraceCorrelationTests : ApiTests
         using var response = await SendFromBrowserAsync(
             "/api/v1/auth/sign-in", new { email = ActorUser.User.Email, password = "not the password" }, headers);
 
-        var server = ServerSpan("api/v1/auth/sign-in");
+        var server = await ServerSpanAsync("api/v1/auth/sign-in");
         Assert.NotEqual(planted, server.TraceId.ToHexString());
         Assert.Equal(default, server.ParentSpanId);
         Assert.Null(server.TraceStateString);
@@ -54,6 +54,6 @@ public class TraceCorrelationTests : ApiTests
         Assert.DoesNotContain("tracestate", wire, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain("baggage", wire, StringComparer.OrdinalIgnoreCase);
         var pwned = Assert.Single(ShippedSpans, span => span.GetTagItem("server.address") as string == "api.pwnedpasswords.com");
-        Assert.Equal(ServerSpan("api/v1/auth/sign-up").TraceId, pwned.TraceId);
+        Assert.Equal((await ServerSpanAsync("api/v1/auth/sign-up")).TraceId, pwned.TraceId);
     }
 }

@@ -6,6 +6,7 @@ namespace Laneway.Api.Tests;
 internal sealed class Shipped<T> : ICollection<T>
 {
     private readonly List<T> _items = [];
+    private readonly List<(Func<T, bool> Match, TaskCompletionSource<T> Found)> _waiters = [];
 
     public int Count
     {
@@ -24,9 +25,43 @@ internal sealed class Shipped<T> : ICollection<T>
     {
         lock (_items)
         {
-            if (!_items.Contains(item))
+            if (_items.Contains(item))
             {
-                _items.Add(item);
+                return;
+            }
+
+            _items.Add(item);
+            foreach (var waiter in _waiters.Where(waiter => waiter.Match(item)).ToList())
+            {
+                _waiters.Remove(waiter);
+                waiter.Found.TrySetResult(item);
+            }
+        }
+    }
+
+    public async Task<T> WaitForAsync(Func<T, bool> match, TimeSpan timeout)
+    {
+        var found = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waiter = (match, found);
+        lock (_items)
+        {
+            if (_items.FirstOrDefault(match) is { } shipped)
+            {
+                return shipped;
+            }
+
+            _waiters.Add(waiter);
+        }
+
+        try
+        {
+            return await found.Task.WaitAsync(timeout);
+        }
+        finally
+        {
+            lock (_items)
+            {
+                _waiters.Remove(waiter);
             }
         }
     }
