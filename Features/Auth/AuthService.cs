@@ -192,49 +192,67 @@ public sealed class AuthService(
     {
         ArgumentNullException.ThrowIfNull(email);
 
-        var now = time.GetUtcNow().UtcDateTime;
-        await using var transaction = await database.Database.BeginTransactionAsync();
-        var (userId, skipped) = await SendResetAsync(email, now);
-        await database.SaveChangesAsync();
-        await transaction.CommitAsync();
-
-        if (skipped is not null)
-        {
-            _log.MessageSkipped(MessageType.ResetPassword, skipped, userId);
-        }
-
+        await EmailVerifiedUserAsync(email, _ => MessageType.ResetPassword, async (user, now) =>
+            messages.Add(new ResetPassword(user.Id, user.Username)
+            {
+                Token = await ReissueTokenAsync(user.Id, AuthTokenKind.Reset, AuthToken.ResetLifetime, now)
+            }));
         return ApiResponse<object?>.SuccessResponse(null, CheckYourEmailForReset, StatusCodes.Status202Accepted);
     }
 
-    private async Task<(Guid? UserId, string? Skipped)> SendResetAsync(string email, DateTime now)
+    private async Task EmailVerifiedUserAsync(
+        string email, Func<User?, MessageType> typeFor, Func<User, DateTime, Task> send)
+    {
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        var outcome = await SendOrSkipAsync(email, typeFor, send, now);
+        await database.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        if (outcome.Skipped is { } skipped)
+        {
+            _log.MessageSkipped(outcome.Type, skipped, outcome.UserId);
+        }
+    }
+
+    private async Task<Emailed> SendOrSkipAsync(
+        string email, Func<User?, MessageType> typeFor, Func<User, DateTime, Task> send, DateTime now)
     {
         var userId = await database.Users.Where(u => u.Email == email).Select(u => (Guid?)u.Id).SingleOrDefaultAsync();
         if (userId is not { } id || !await database.TryLockUserAsync(id))
         {
-            return (null, MessageSkip.UnknownUser);
+            return new Emailed(null, typeFor(null), MessageSkip.UnknownUser);
         }
 
         var user = await database.Users.AsNoTracking().SingleAsync(u => u.Id == id);
+        var type = typeFor(user);
         if (!user.Verified)
         {
-            return (id, MessageSkip.Unverified);
+            return new Emailed(id, type, MessageSkip.Unverified);
         }
 
         if (await AddressCap.ReachedAsync(database, id, now))
         {
-            return (id, MessageSkip.AddressCapped);
+            return new Emailed(id, type, MessageSkip.AddressCapped);
         }
 
-        if (await SuppressedAsync(email, MessageType.ResetPassword))
+        if (await SuppressedAsync(email, type))
         {
-            return (id, MessageSkip.Suppressed);
+            return new Emailed(id, type, MessageSkip.Suppressed);
         }
 
-        await DeleteTokensAsync(id, AuthTokenKind.Reset);
-        var (row, value) = AuthToken.Issue(id, AuthTokenKind.Reset, AuthToken.ResetLifetime, now);
+        await send(user, now);
+        return new Emailed(id, type, Skipped: null);
+    }
+
+    private sealed record Emailed(Guid? UserId, MessageType Type, string? Skipped);
+
+    private async Task<string> ReissueTokenAsync(Guid userId, AuthTokenKind kind, TimeSpan lifetime, DateTime now)
+    {
+        await DeleteTokensAsync(userId, kind);
+        var (row, value) = AuthToken.Issue(userId, kind, lifetime, now);
         database.AuthTokens.Add(row);
-        messages.Add(new ResetPassword(id, user.Username) { Token = value });
-        return (id, null);
+        return value;
     }
 
     public async Task<AuthReply<bool>> ResetPasswordAsync(string token, string newPassword)
@@ -851,59 +869,24 @@ public sealed class AuthService(
     {
         ArgumentNullException.ThrowIfNull(email);
 
-        var now = time.GetUtcNow().UtcDateTime;
-        await using var transaction = await database.Database.BeginTransactionAsync();
-        var (userId, type, skipped) = await SendDeleteRequestAsync(email, now);
-        await database.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await EmailVerifiedUserAsync(
+            email,
+            user => user?.DeletionDate is null ? MessageType.ConfirmDeletion : MessageType.DeletionScheduled,
+            async (user, now) =>
+            {
+                if (user.DeletionDate is { } deletionDate)
+                {
+                    messages.Add(new DeletionScheduled(user.Id, deletionDate, user.TimeZone));
+                    return;
+                }
 
-        if (skipped is not null)
-        {
-            _log.MessageSkipped(type, skipped, userId);
-        }
-
+                messages.Add(new ConfirmDeletion(user.Id)
+                {
+                    Token = await ReissueTokenAsync(
+                        user.Id, AuthTokenKind.DeleteRequest, AuthToken.DeleteRequestLifetime, now)
+                });
+            });
         return ApiResponse<object?>.SuccessResponse(null, CheckYourEmailForDeletion, StatusCodes.Status202Accepted);
-    }
-
-    private async Task<(Guid? UserId, MessageType Type, string? Skipped)> SendDeleteRequestAsync(string email, DateTime now)
-    {
-        var userId = await database.Users
-            .Where(u => u.Email == email && u.DeletedAt == null)
-            .Select(u => (Guid?)u.Id)
-            .SingleOrDefaultAsync();
-        if (userId is not { } id || !await database.TryLockUserAsync(id))
-        {
-            return (null, MessageType.ConfirmDeletion, MessageSkip.UnknownUser);
-        }
-
-        var user = await database.Users.AsNoTracking().SingleAsync(u => u.Id == id);
-        var type = user.DeletionDate is null ? MessageType.ConfirmDeletion : MessageType.DeletionScheduled;
-        if (!user.Verified)
-        {
-            return (id, type, MessageSkip.Unverified);
-        }
-
-        if (await AddressCap.ReachedAsync(database, id, now))
-        {
-            return (id, type, MessageSkip.AddressCapped);
-        }
-
-        if (await SuppressedAsync(email, type))
-        {
-            return (id, type, MessageSkip.Suppressed);
-        }
-
-        if (user.DeletionDate is { } deletionDate)
-        {
-            messages.Add(new DeletionScheduled(id, deletionDate, user.TimeZone));
-            return (id, type, null);
-        }
-
-        await DeleteTokensAsync(id, AuthTokenKind.DeleteRequest);
-        var (row, value) = AuthToken.Issue(id, AuthTokenKind.DeleteRequest, AuthToken.DeleteRequestLifetime, now);
-        database.AuthTokens.Add(row);
-        messages.Add(new ConfirmDeletion(id) { Token = value });
-        return (id, type, null);
     }
 
     public async Task<ApiResponse<DeleteRequestDto>> PreviewDeleteRequestAsync(string token)
@@ -968,7 +951,7 @@ public sealed class AuthService(
         database.AuthTokens
             .Where(t => t.TokenHash == hash && t.Kind == AuthTokenKind.DeleteRequest && t.ExpiresAt > now)
             .Join(database.Users, t => t.UserId, u => u.Id, (_, u) => u)
-            .Where(u => u.DeletionDate == null && u.DeletedAt == null)
+            .Where(u => u.DeletionDate == null)
             .AsNoTracking()
             .SingleOrDefaultAsync();
 
