@@ -32,4 +32,4 @@ An attack looks like a reuse from an address the session never used, or a run of
 
 ## When to escalate
 
-Escalate to an incident at once when reuses span more than one user, or one user's reuse comes from an address that also touched other accounts. That points at a leak, not a race.
+[Escalate to an incident](../breach.md) at once when reuses span more than one user, or one user's reuse comes from an address that also touched other accounts. That points at a leak, not a race.

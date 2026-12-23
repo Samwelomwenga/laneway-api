@@ -29,4 +29,4 @@ A 500 can also be an attack that found an input we don't handle. That looks like
 
 ## When to escalate
 
-Escalate to an incident when 500s cover most routes for more than 15 minutes, or a 500 trace shows data that should never leave the database.
+[Escalate to an incident](../breach.md) when 500s cover most routes for more than 15 minutes, or a 500 trace shows data that should never leave the database.

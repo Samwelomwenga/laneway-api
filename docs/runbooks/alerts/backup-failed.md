@@ -36,4 +36,4 @@ An attack looks like an upload refused for permission when nobody touched the po
 
 ## When to escalate
 
-Escalate to an incident when uploads fail on permission and nobody changed the policy or the token, or when the recipient changed in Doppler without a planned apply. Escalate too when no run has succeeded for a day, since the [no backup in 26 hours](no-backup-in-26-hours.md) alert fires next and the newest good dump keeps getting older.
+[Escalate to an incident](../breach.md) when uploads fail on permission and nobody changed the policy or the token, or when the recipient changed in Doppler without a planned apply. Escalate too when no run has succeeded for a day, since the [no backup in 26 hours](no-backup-in-26-hours.md) alert fires next and the newest good dump keeps getting older.

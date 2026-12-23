@@ -29,4 +29,4 @@ An attack looks like `RequestCompleted` or Warning volume from a few addresses. 
 
 ## When to escalate
 
-Escalate when the month will pass the cap before anyone can act. Dropped logs leave a gap in the security record, as the logging stopped alert does.
+[Escalate to an incident](../breach.md) when the month will pass the cap before anyone can act. Dropped logs leave a gap in the security record, as the logging stopped alert does.

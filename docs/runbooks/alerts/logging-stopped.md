@@ -35,4 +35,4 @@ An attack looks like logs going quiet while the app still answers requests. Some
 
 ## When to escalate
 
-Escalate to an incident when the app answered requests during the gap and nobody changed the token or config. Treat the gap as possibly hidden activity.
+[Escalate to an incident](../breach.md) when the app answered requests during the gap and nobody changed the token or config. Treat the gap as possibly hidden activity.

@@ -26,4 +26,4 @@ An attack looks like a mix of `AccessDenied` across many ids, `SignInFailed` acr
 
 ## When to escalate
 
-Escalate to an incident when the address shows a success after the burst, or the same pattern moves across many addresses at once.
+[Escalate to an incident](../breach.md) when the address shows a success after the burst, or the same pattern moves across many addresses at once.
