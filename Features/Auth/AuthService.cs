@@ -71,7 +71,7 @@ public sealed class AuthService(
             try
             {
                 await using var transaction = await database.Database.BeginTransactionAsync();
-                var outcome = await SignUpUserAsync(fields, passwordHash, now);
+                var outcome = await SignUpUserAsync(fields, passwordHash, write.TermsVersion, now);
                 await database.SaveChangesAsync();
                 await transaction.CommitAsync();
 
@@ -95,7 +95,8 @@ public sealed class AuthService(
         }
     }
 
-    private async Task<Verification> SignUpUserAsync(NewUser fields, string passwordHash, DateTime now)
+    private async Task<Verification> SignUpUserAsync(
+        NewUser fields, string passwordHash, DateOnly termsVersion, DateTime now)
     {
         var heldBy = await database.Users
             .Where(u => u.Email == fields.Email)
@@ -105,6 +106,7 @@ public sealed class AuthService(
         {
             var user = UserRules.Create(fields, passwordHash, now);
             database.Users.Add(user);
+            AcceptTerms(user, termsVersion, now);
             return await IssueVerificationAsync(user.Id, fields.Email, now);
         }
 
@@ -126,8 +128,16 @@ public sealed class AuthService(
         }
 
         held.Replace(fields, passwordHash, now);
+        await database.TermsAcceptances.Where(a => a.UserId == held.Id).ExecuteDeleteAsync();
+        AcceptTerms(held, termsVersion, now);
         await DeleteVerificationAsync(held.Id);
         return await IssueVerificationAsync(held.Id, held.Email, now);
+    }
+
+    private void AcceptTerms(User user, DateOnly termsVersion, DateTime now)
+    {
+        user.AgeConfirmedAt = now;
+        database.TermsAcceptances.Add(TermsAcceptance.Of(user.Id, termsVersion, now));
     }
 
     public async Task<ApiResponse<object?>> ResendVerificationAsync(string email)

@@ -1,6 +1,6 @@
 namespace Laneway.Api;
 
-public sealed record SignUpWrite(NewUser User, string Password)
+public sealed record SignUpWrite(NewUser User, string Password, DateOnly TermsVersion)
 {
     public static SignUpWrite Of(SignUpDto dto)
     {
@@ -18,7 +18,8 @@ public sealed record SignUpWrite(NewUser User, string Password)
                 Writes.Required(dto.TimeZone, "timeZone"),
                 dto.Location,
                 dto.ProfilePictureUrl),
-            Writes.Required(dto.Password, "password"));
+            Writes.Required(dto.Password, "password"),
+            Writes.Required(dto.TermsVersion, "termsVersion"));
     }
 }
 

@@ -18,5 +18,6 @@ public class User : BaseEntity
     public int FailedSignInCount { get; set; }
     public DateTime? LastFailedSignInAt { get; set; }
     public DateTime? SignInBlockedUntil { get; set; }
+    public DateTime? AgeConfirmedAt { get; set; }
     public ICollection<Account>? Accounts { get; set; }
 }

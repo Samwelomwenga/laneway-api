@@ -33,6 +33,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<AuthToken> AuthTokens { get; set; }
     public DbSet<PasswordHistoryEntry> PasswordHistory { get; set; }
+    public DbSet<TermsAcceptance> TermsAcceptances { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -164,6 +165,15 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 .HasForeignKey(h => h.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(h => new { h.UserId, h.ReplacedAt });
+        });
+
+        modelBuilder.Entity<TermsAcceptance>(entity =>
+        {
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(a => new { a.UserId, a.AcceptedAt });
         });
 
         modelBuilder.Entity<WorkSpace>(entity =>
