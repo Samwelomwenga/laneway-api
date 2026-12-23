@@ -24,7 +24,7 @@ public sealed record OtherMembers(int Count, int Admins)
     }
 }
 
-public sealed record SoleAdminPlaces(List<DeletionPlaceDto> Workspaces, List<DeletionPlaceDto> Boards)
+public sealed record SoleAdminPlaces(List<PlaceDto> Workspaces, List<PlaceDto> Boards)
 {
     public bool Any => Workspaces.Count > 0 || Boards.Count > 0;
 
@@ -102,7 +102,7 @@ public static class MemberLimits
                     && other.UserId != userId && other.Role == WorkspaceRole.Admin
                     && context.StayingUserIds().Contains(other.UserId)))
             .OrderBy(workspace => workspace.Name)
-            .Select(workspace => new DeletionPlaceDto(workspace.Id, workspace.Name))
+            .Select(workspace => new PlaceDto(workspace.Id, workspace.Name))
             .ToListAsync();
         var boards = await context.BoardMembers
             .Where(member => member.UserId == userId && member.Role == BoardRole.Admin)
@@ -113,13 +113,13 @@ public static class MemberLimits
                     && other.UserId != userId && other.Role == BoardRole.Admin
                     && context.StayingUserIds().Contains(other.UserId)))
             .OrderBy(board => board.Name)
-            .Select(board => new DeletionPlaceDto(board.Id, board.Name))
+            .Select(board => new PlaceDto(board.Id, board.Name))
             .ToListAsync();
 
         return new SoleAdminPlaces(workspaces, boards);
     }
 
-    public static Task<List<DeletionPlaceDto>> SoleMemberWorkspacesAsync(this ApplicationDbContext context, Guid userId)
+    public static Task<List<PlaceDto>> SoleMemberWorkspacesAsync(this ApplicationDbContext context, Guid userId)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -128,7 +128,7 @@ public static class MemberLimits
             .Join(context.WorkSpaces, member => member.WorkspaceId, workspace => workspace.Id, (_, workspace) => workspace)
             .Where(workspace => !context.WorkspaceMembers.Any(other => other.WorkspaceId == workspace.Id && other.UserId != userId))
             .OrderBy(workspace => workspace.Name)
-            .Select(workspace => new DeletionPlaceDto(workspace.Id, workspace.Name))
+            .Select(workspace => new PlaceDto(workspace.Id, workspace.Name))
             .ToListAsync();
     }
 

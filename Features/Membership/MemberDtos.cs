@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Laneway.Api;
 
+public record PlaceDto(Guid Id, string Name);
+
 public record MemberUserDto
 (
     Guid Id,

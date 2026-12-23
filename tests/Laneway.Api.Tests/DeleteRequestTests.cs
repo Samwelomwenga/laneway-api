@@ -33,7 +33,7 @@ public class DeleteRequestTests : ApiTests
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         var facts = (await second.ReadEnvelope<DeleteRequestDto>()).Data!;
         Assert.Equal((ActorUser.User.Email, deletionDate), (facts.Email, facts.DeletionDate));
-        Assert.Equal([new DeletionPlaceDto(solo.Id, "Solo")], facts.SoleMemberWorkspaces);
+        Assert.Equal([new PlaceDto(solo.Id, "Solo")], facts.SoleMemberWorkspaces);
         Assert.Empty(facts.SoleAdminWorkspaces);
         Assert.Empty(facts.SoleAdminBoards);
 
@@ -87,7 +87,7 @@ public class DeleteRequestTests : ApiTests
         var token = (await AwaitEmailAsync(ActorUser.User.Email)).TokenFrom(AppRoutes.ConfirmDeletion);
         using var preview = await PreviewAsync(token);
         Assert.Equal(
-            [new DeletionPlaceDto(workspace.Id, "Design")],
+            [new PlaceDto(workspace.Id, "Design")],
             (await preview.ReadEnvelope<DeleteRequestDto>()).Data!.SoleAdminWorkspaces);
 
         using var refused = await ConfirmAsync(token);

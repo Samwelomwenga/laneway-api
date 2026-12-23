@@ -95,11 +95,9 @@ public record DeleteRequestTokenDto(string? Token);
 public record DeleteRequestDto(
     string Email,
     DateTime DeletionDate,
-    List<DeletionPlaceDto> SoleMemberWorkspaces,
-    List<DeletionPlaceDto> SoleAdminWorkspaces,
-    List<DeletionPlaceDto> SoleAdminBoards);
-
-public record DeletionPlaceDto(Guid Id, string Name);
+    List<PlaceDto> SoleMemberWorkspaces,
+    List<PlaceDto> SoleAdminWorkspaces,
+    List<PlaceDto> SoleAdminBoards);
 
 public record UndoEmailChangeDto(string? Token, string? RecentPassword, string? NewPassword)
 {
