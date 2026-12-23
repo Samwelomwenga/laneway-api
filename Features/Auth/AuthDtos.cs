@@ -85,6 +85,22 @@ public record ResetPasswordDto(string? Token, string? NewPassword)
 
 public record ConfirmEmailChangeDto(string? Token);
 
+public record DeleteRequestAskDto(string? Email)
+{
+    public string? Email { get; init; } = Emails.Normalize(Email);
+}
+
+public record DeleteRequestTokenDto(string? Token);
+
+public record DeleteRequestDto(
+    string Email,
+    DateTime DeletionDate,
+    List<DeletionPlaceDto> SoleMemberWorkspaces,
+    List<DeletionPlaceDto> SoleAdminWorkspaces,
+    List<DeletionPlaceDto> SoleAdminBoards);
+
+public record DeletionPlaceDto(Guid Id, string Name);
+
 public record UndoEmailChangeDto(string? Token, string? RecentPassword, string? NewPassword)
 {
     public string? RecentPassword { get; init; } = Passwords.Normalize(RecentPassword);

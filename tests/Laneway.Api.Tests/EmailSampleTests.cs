@@ -37,6 +37,7 @@ public class EmailSampleTests
 
     private static Dictionary<string, (MessageType Type, EmailBody Body)> Rendered() => new(StringComparer.Ordinal)
     {
+        ["ConfirmDeletion"] = Render(new ConfirmDeletion(Guid.Empty) { Token = SampleToken }),
         ["ConfirmEmailChange"] = Render(new ConfirmEmailChange("ana-waweru", "jane.doe@gmail.com") { Token = SampleToken }),
         ["DeletionScheduled"] = Render(new DeletionScheduled(Guid.Empty, At, "Africa/Nairobi")),
         ["EmailChanged"] = Render(new EmailChanged(

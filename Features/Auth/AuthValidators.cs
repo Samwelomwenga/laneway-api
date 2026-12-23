@@ -48,6 +48,22 @@ public sealed class ForgotPasswordDtoValidator : AbstractValidator<ForgotPasswor
     }
 }
 
+public sealed class DeleteRequestAskDtoValidator : AbstractValidator<DeleteRequestAskDto>
+{
+    public DeleteRequestAskDtoValidator()
+    {
+        RuleFor(x => x.Email).Required().MaxLength(FieldLimits.UserEmail);
+    }
+}
+
+public sealed class DeleteRequestTokenDtoValidator : AbstractValidator<DeleteRequestTokenDto>
+{
+    public DeleteRequestTokenDtoValidator()
+    {
+        RuleFor(x => x.Token).Required();
+    }
+}
+
 public sealed class ResetPasswordDtoValidator : AbstractValidator<ResetPasswordDto>
 {
     public ResetPasswordDtoValidator()

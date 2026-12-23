@@ -86,7 +86,23 @@ public static partial class AuthLog
 
     [LoggerMessage(EventId = 16, EventName = "DeletionRequested", Level = LogLevel.Information,
         Message = "Deletion requested: sub {sub}, sid {sid}")]
-    public static partial void DeletionRequested(this ILogger logger, Guid sub, Guid sid);
+    private static partial void DeletionRequestedInSession(ILogger logger, Guid sub, Guid sid);
+
+    [LoggerMessage(EventId = 16, EventName = "DeletionRequested", Level = LogLevel.Information,
+        Message = "Deletion requested: sub {sub}")]
+    private static partial void DeletionRequestedByLink(ILogger logger, Guid sub);
+
+    public static void DeletionRequested(this ILogger logger, Guid sub, Guid? sid)
+    {
+        if (sid is { } session)
+        {
+            DeletionRequestedInSession(logger, sub, session);
+        }
+        else
+        {
+            DeletionRequestedByLink(logger, sub);
+        }
+    }
 
     [LoggerMessage(EventId = 17, EventName = "RateLimited", Level = LogLevel.Warning,
         Message = "Rate limited: policy {policy}, sub {sub}")]

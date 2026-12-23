@@ -4,6 +4,12 @@ public class User : BaseEntity
 {
     public static readonly TimeSpan DeletionWindow = TimeSpan.FromDays(14);
 
+    public static DateTime DeletionDateFrom(DateTime now)
+    {
+        var date = now + DeletionWindow;
+        return new DateTime(date.Ticks - (date.Ticks % TimeSpan.TicksPerMicrosecond), DateTimeKind.Utc);
+    }
+
     public required string FirstName { get; set; }
     public required string LastName { get; set; }
     public required string Username { get; set; }

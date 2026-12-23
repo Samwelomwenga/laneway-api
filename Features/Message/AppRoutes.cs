@@ -19,6 +19,8 @@ public static class AppRoutes
     public const string SignUp = "/sign-up";
 
     public const string UnsubscribeInvites = "/unsubscribe-invites";
+
+    public const string ConfirmDeletion = "/delete-account/confirm";
 }
 
 public sealed class AppLinks(IOptions<WebAppOptions> options)

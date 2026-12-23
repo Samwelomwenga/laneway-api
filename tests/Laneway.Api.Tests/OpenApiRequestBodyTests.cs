@@ -29,6 +29,8 @@ public sealed class OpenApiRequestBodyTests : ApiTests
         ["CreateLinkAttachmentDto"] = ["url"],
         ["CreateListDto"] = ["name"],
         ["CreateWorkSpaceDto"] = ["name", "visibility"],
+        ["DeleteRequestAskDto"] = ["email"],
+        ["DeleteRequestTokenDto"] = ["token"],
         ["DeleteUserDto"] = ["password"],
         ["ForgotPasswordDto"] = ["email"],
         ["MoveBoardDto"] = ["workspaceId"],

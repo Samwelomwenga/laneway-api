@@ -23,6 +23,9 @@ public interface IAuthService
     Task<AuthReply<bool>> UndoEmailChangeAsync(string token, string recentPassword, string newPassword);
     Task<AuthReply<bool>> DeleteUserAsync(Guid userId, Guid sessionId, DeleteUserWrite write);
     Task<AuthReply<bool>> CancelDeletionAsync(Guid userId, Guid sessionId);
+    Task<ApiResponse<object?>> AskToDeleteAsync(string email);
+    Task<ApiResponse<DeleteRequestDto>> PreviewDeleteRequestAsync(string token);
+    Task<AuthReply<bool>> ConfirmDeleteRequestAsync(string token);
 }
 
 public sealed class AuthService(
@@ -45,6 +48,8 @@ public sealed class AuthService(
     private const string ConfirmEmailFirst = "Confirm your email before signing in. Check your inbox for the link.";
 
     private const string RefreshedElsewhere = "Another request refreshed this session. Retry with its cookie.";
+
+    private const string CheckYourEmailForDeletion = "If this email belongs to a user, we sent a delete link to it.";
 
     private const string TooManyWrongPasswords = "Too many wrong passwords. Try again after the Retry-After delay.";
 
@@ -304,8 +309,10 @@ public sealed class AuthService(
             : null;
     }
 
-    private static AuthReply<bool> InvalidLink() =>
-        Invalid(new ApiError("token", ErrorCodes.InvalidToken, "This link is invalid or has expired."));
+    private static AuthReply<bool> InvalidLink() => Invalid(InvalidTokenError());
+
+    private static ApiError InvalidTokenError() =>
+        new("token", ErrorCodes.InvalidToken, "This link is invalid or has expired.");
 
     private async Task<Verification> IssueVerificationAsync(Guid userId, string email, DateTime now)
     {
@@ -814,26 +821,156 @@ public sealed class AuthService(
         return WithPasswordAsync(userId, sessionId, write.Password, PasswordCheckedEndpoint.DeleteUser, async (user, now) =>
         {
             var soleAdmin = await database.SoleAdminPlacesAsync(userId);
-            if (soleAdmin.Count > 0)
+            if (soleAdmin.Any)
             {
-                return AuthReply.Of(MemberLimits.Conflict<bool>(soleAdmin));
+                return AuthReply.Of(MemberLimits.Conflict<bool>(soleAdmin.Errors()));
             }
 
-            await DeleteTokensAsync(userId, AuthTokenKind.ChangeEmail);
-            var deletionDate = now + User.DeletionWindow;
-            await database.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u
-                .SetProperty(e => e.DeletionDate, deletionDate)
-                .SetProperty(e => e.UpdatedAt, now)
-                .SetProperty(e => e.UpdatedBy, userId));
-            var ended = await EndAllAsync(userId, keep: null, SessionEndReason.DeletionRequested, now);
-            messages.Add(new DeletionScheduled(userId, deletionDate, user.TimeZone));
-            await database.SaveChangesAsync();
-
-            _log.DeletionRequested(userId, sessionId);
-            LogEnded(userId, ended, SessionEndReason.DeletionRequested);
+            await ScheduleDeletionAsync(user, sessionId, now);
             return NoContent("Deletion scheduled", AuthCookiesChange.Cleared);
         });
     }
+
+    private async Task ScheduleDeletionAsync(User user, Guid? sessionId, DateTime now)
+    {
+        await DeleteTokensAsync(user.Id, AuthTokenKind.ChangeEmail, AuthTokenKind.DeleteRequest);
+        var deletionDate = User.DeletionDateFrom(now);
+        await database.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(u => u
+            .SetProperty(e => e.DeletionDate, deletionDate)
+            .SetProperty(e => e.UpdatedAt, now)
+            .SetProperty(e => e.UpdatedBy, user.Id));
+        var ended = await EndAllAsync(user.Id, keep: null, SessionEndReason.DeletionRequested, now);
+        messages.Add(new DeletionScheduled(user.Id, deletionDate, user.TimeZone));
+        await database.SaveChangesAsync();
+
+        _log.DeletionRequested(user.Id, sessionId);
+        LogEnded(user.Id, ended, SessionEndReason.DeletionRequested);
+    }
+
+    public async Task<ApiResponse<object?>> AskToDeleteAsync(string email)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        var (userId, type, skipped) = await SendDeleteRequestAsync(email, now);
+        await database.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        if (skipped is not null)
+        {
+            _log.MessageSkipped(type, skipped, userId);
+        }
+
+        return ApiResponse<object?>.SuccessResponse(null, CheckYourEmailForDeletion, StatusCodes.Status202Accepted);
+    }
+
+    private async Task<(Guid? UserId, MessageType Type, string? Skipped)> SendDeleteRequestAsync(string email, DateTime now)
+    {
+        var userId = await database.Users
+            .Where(u => u.Email == email && u.DeletedAt == null)
+            .Select(u => (Guid?)u.Id)
+            .SingleOrDefaultAsync();
+        if (userId is not { } id || !await database.TryLockUserAsync(id))
+        {
+            return (null, MessageType.ConfirmDeletion, MessageSkip.UnknownUser);
+        }
+
+        var user = await database.Users.AsNoTracking().SingleAsync(u => u.Id == id);
+        var type = user.DeletionDate is null ? MessageType.ConfirmDeletion : MessageType.DeletionScheduled;
+        if (!user.Verified)
+        {
+            return (id, type, MessageSkip.Unverified);
+        }
+
+        if (await AddressCap.ReachedAsync(database, id, now))
+        {
+            return (id, type, MessageSkip.AddressCapped);
+        }
+
+        if (await SuppressedAsync(email, type))
+        {
+            return (id, type, MessageSkip.Suppressed);
+        }
+
+        if (user.DeletionDate is { } deletionDate)
+        {
+            messages.Add(new DeletionScheduled(id, deletionDate, user.TimeZone));
+            return (id, type, null);
+        }
+
+        await DeleteTokensAsync(id, AuthTokenKind.DeleteRequest);
+        var (row, value) = AuthToken.Issue(id, AuthTokenKind.DeleteRequest, AuthToken.DeleteRequestLifetime, now);
+        database.AuthTokens.Add(row);
+        messages.Add(new ConfirmDeletion(id) { Token = value });
+        return (id, type, null);
+    }
+
+    public async Task<ApiResponse<DeleteRequestDto>> PreviewDeleteRequestAsync(string token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+
+        var now = time.GetUtcNow().UtcDateTime;
+        var user = await DeleteRequestUserAsync(AuthToken.Hash(token), now);
+        if (user is null)
+        {
+            return ApiResponse<DeleteRequestDto>.ErrorResponse(
+                "Invalid data", StatusCodes.Status400BadRequest, [InvalidTokenError()]);
+        }
+
+        var soleAdmin = await database.SoleAdminPlacesAsync(user.Id);
+        var facts = new DeleteRequestDto(
+            user.Email,
+            User.DeletionDateFrom(now),
+            await database.SoleMemberWorkspacesAsync(user.Id),
+            soleAdmin.Workspaces,
+            soleAdmin.Boards);
+        return ApiResponse<DeleteRequestDto>.SuccessResponse(facts, "Delete request found");
+    }
+
+    public async Task<AuthReply<bool>> ConfirmDeleteRequestAsync(string token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+
+        var hash = AuthToken.Hash(token);
+        var now = time.GetUtcNow().UtcDateTime;
+        var found = await DeleteRequestUserAsync(hash, now);
+        if (found is null)
+        {
+            return InvalidLink();
+        }
+
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        if (!await database.TryLockUserAsync(found.Id))
+        {
+            return InvalidLink();
+        }
+
+        var user = await DeleteRequestUserAsync(hash, now);
+        if (user is null)
+        {
+            return InvalidLink();
+        }
+
+        var soleAdmin = await database.SoleAdminPlacesAsync(user.Id);
+        if (soleAdmin.Any)
+        {
+            return AuthReply.Of(MemberLimits.Conflict<bool>(soleAdmin.Errors()));
+        }
+
+        await database.AuthTokens.Where(t => t.TokenHash == hash).ExecuteDeleteAsync();
+        await ScheduleDeletionAsync(user, sessionId: null, now);
+        await transaction.CommitAsync();
+        return NoContent("Deletion scheduled", AuthCookiesChange.None);
+    }
+
+    private Task<User?> DeleteRequestUserAsync(byte[] hash, DateTime now) =>
+        database.AuthTokens
+            .Where(t => t.TokenHash == hash && t.Kind == AuthTokenKind.DeleteRequest && t.ExpiresAt > now)
+            .Join(database.Users, t => t.UserId, u => u.Id, (_, u) => u)
+            .Where(u => u.DeletionDate == null && u.DeletedAt == null)
+            .AsNoTracking()
+            .SingleOrDefaultAsync();
 
     public async Task<AuthReply<bool>> CancelDeletionAsync(Guid userId, Guid sessionId)
     {

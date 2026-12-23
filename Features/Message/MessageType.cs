@@ -9,7 +9,8 @@ public enum MessageType
     EmailChanged,
     EmailChangeUndone,
     InviteSent,
-    DeletionScheduled
+    DeletionScheduled,
+    ConfirmDeletion
 }
 
 public enum MessageChannel

@@ -186,6 +186,35 @@ public class AuthController : ApiControllerBase
         return Reply(await _authService.CancelDeletionAsync(_actor.Id, _actor.SessionId));
     }
 
+    [HttpPost("delete-request")]
+    [RateLimited(RateLimits.EmailRequest)]
+    [AllowAnonymous]
+    public async Task<ActionResult<ApiResponse<object?>>> AskToDelete([FromBody] DeleteRequestAskDto askDto)
+    {
+        ArgumentNullException.ThrowIfNull(askDto);
+
+        return ToActionResult(await _authService.AskToDeleteAsync(Writes.Required(askDto.Email, "email")));
+    }
+
+    [HttpPost("delete-request/preview")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ApiResponse<DeleteRequestDto>>> PreviewDeleteRequest(
+        [FromBody] DeleteRequestTokenDto tokenDto)
+    {
+        ArgumentNullException.ThrowIfNull(tokenDto);
+
+        return ToActionResult(await _authService.PreviewDeleteRequestAsync(Writes.Required(tokenDto.Token, "token")));
+    }
+
+    [HttpPost("delete-request/confirm")]
+    [AllowAnonymous]
+    public async Task<ActionResult> ConfirmDeleteRequest([FromBody] DeleteRequestTokenDto tokenDto)
+    {
+        ArgumentNullException.ThrowIfNull(tokenDto);
+
+        return Reply(await _authService.ConfirmDeleteRequestAsync(Writes.Required(tokenDto.Token, "token")));
+    }
+
     private ActionResult Reply<T>(AuthReply<T> reply)
     {
         AuthCookies.Write(Response, reply.Cookies);
