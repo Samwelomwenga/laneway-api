@@ -10,7 +10,7 @@ public record MemberUserDto
     string FirstName,
     string LastName,
     Uri? ProfilePictureUrl,
-    bool Leaving
+    bool PendingDeletion
 );
 
 public record WorkspaceMemberDto

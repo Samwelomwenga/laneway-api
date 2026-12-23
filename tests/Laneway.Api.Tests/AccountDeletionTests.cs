@@ -31,7 +31,7 @@ public class AccountDeletionTests : ApiTests
     }
 
     [Fact]
-    public async Task Being_the_only_member_does_not_block_leaving_and_the_place_keeps_them()
+    public async Task Being_the_only_member_does_not_block_a_deletion_request_and_the_place_keeps_them()
     {
         var workspace = await CreateWorkspaceAsync("Solo");
         var board = await CreateBoardAsync(workspace.Id, "Notes");

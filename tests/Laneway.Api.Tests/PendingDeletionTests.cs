@@ -39,7 +39,7 @@ public class PendingDeletionTests : ApiTests
         using var members = await GetAsync(WorkspaceMembersPath(workspace.Id));
         Assert.Equal(
             [(ActorId, false), (leaver.Id, true)],
-            (await members.ReadPage<WorkspaceMemberDto>()).Entries.Select(m => (m.User.Id, m.User.Leaving)));
+            (await members.ReadPage<WorkspaceMemberDto>()).Entries.Select(m => (m.User.Id, m.User.PendingDeletion)));
         using var soleAdmin = await RequestDeletionAsync(ActorUser);
         Assert.Equal(HttpStatusCode.Conflict, soleAdmin.StatusCode);
         Assert.Equal(ErrorCodes.LastAdmin, Assert.Single(await soleAdmin.ReadErrors()).Code);
