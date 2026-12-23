@@ -99,6 +99,7 @@ public class AuthController : ApiControllerBase
 
     [HttpPost("sign-out")]
     [OpenBeforeTermsAccepted]
+    [OpenWhilePendingDeletion]
     [Authorize]
     public async Task<ActionResult> SignOutOfThisSession()
     {
@@ -107,6 +108,7 @@ public class AuthController : ApiControllerBase
 
     [HttpPost("sign-out-everywhere")]
     [OpenBeforeTermsAccepted]
+    [OpenWhilePendingDeletion]
     [Authorize]
     public async Task<ActionResult> SignOutEverywhere()
     {
@@ -173,6 +175,15 @@ public class AuthController : ApiControllerBase
     public async Task<ActionResult> DeleteUser([FromBody] DeleteUserDto deleteUserDto)
     {
         return Reply(await _authService.DeleteUserAsync(_actor.Id, _actor.SessionId, DeleteUserWrite.Of(deleteUserDto)));
+    }
+
+    [HttpPost("cancel-deletion")]
+    [OpenBeforeTermsAccepted]
+    [OpenWhilePendingDeletion]
+    [Authorize]
+    public async Task<ActionResult> CancelDeletion()
+    {
+        return Reply(await _authService.CancelDeletionAsync(_actor.Id, _actor.SessionId));
     }
 
     private ActionResult Reply<T>(AuthReply<T> reply)

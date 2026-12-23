@@ -59,6 +59,7 @@ public static class ErrorCodes
     public const string EmailNotVerified = "emailNotVerified";
     public const string StaleTerms = "staleTerms";
     public const string TermsNotAccepted = "termsNotAccepted";
+    public const string PendingDeletion = "pendingDeletion";
 
     public static FrozenSet<string> All { get; } = typeof(ErrorCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)

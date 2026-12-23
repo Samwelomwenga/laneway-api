@@ -19,7 +19,9 @@ public static class EmailTemplates
         [MessageType.EmailChangeUndone] = (stored, _, _) =>
             EmailChangeUndoneEmail.Render(MessageBodies.In<EmailChangeUndone>(stored)),
         [MessageType.InviteSent] = (stored, secret, links) =>
-            InviteSentEmail.Render(MessageBodies.In<InviteSent>(stored) with { UnsubscribeToken = secret! }, links)
+            InviteSentEmail.Render(MessageBodies.In<InviteSent>(stored) with { UnsubscribeToken = secret! }, links),
+        [MessageType.DeletionScheduled] = (stored, _, links) =>
+            DeletionScheduledEmail.Render(MessageBodies.In<DeletionScheduled>(stored), links)
     };
 
     public static bool Has(MessageType type) => Templates.ContainsKey(type);

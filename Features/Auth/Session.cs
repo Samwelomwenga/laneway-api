@@ -61,5 +61,6 @@ public enum SessionEndReason
     UserDeleted,
     TokenReused,
     PasswordReset,
-    EmailChangeUndone
+    EmailChangeUndone,
+    DeletionRequested
 }

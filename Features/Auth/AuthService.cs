@@ -22,6 +22,7 @@ public interface IAuthService
     Task<AuthReply<bool>> ConfirmEmailChangeAsync(string token, string? userAgent);
     Task<AuthReply<bool>> UndoEmailChangeAsync(string token, string recentPassword, string newPassword);
     Task<AuthReply<bool>> DeleteUserAsync(Guid userId, Guid sessionId, DeleteUserWrite write);
+    Task<AuthReply<bool>> CancelDeletionAsync(Guid userId, Guid sessionId);
 }
 
 public sealed class AuthService(
@@ -810,7 +811,7 @@ public sealed class AuthService(
     {
         ArgumentNullException.ThrowIfNull(write);
 
-        return WithPasswordAsync(userId, sessionId, write.Password, PasswordCheckedEndpoint.DeleteUser, async (_, now) =>
+        return WithPasswordAsync(userId, sessionId, write.Password, PasswordCheckedEndpoint.DeleteUser, async (user, now) =>
         {
             var soleAdmin = await database.SoleAdminPlacesAsync(userId);
             if (soleAdmin.Count > 0)
@@ -818,19 +819,36 @@ public sealed class AuthService(
                 return AuthReply.Of(MemberLimits.Conflict<bool>(soleAdmin));
             }
 
-            await database.WorkspaceMembers.Where(m => m.UserId == userId).ExecuteDeleteAsync();
-            await database.BoardMembers.Where(m => m.UserId == userId).ExecuteDeleteAsync();
-            await database.AuthTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync();
+            await DeleteTokensAsync(userId, AuthTokenKind.ChangeEmail);
+            var deletionDate = now + User.DeletionWindow;
             await database.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u
-                .SetProperty(e => e.DeletedAt, now)
+                .SetProperty(e => e.DeletionDate, deletionDate)
                 .SetProperty(e => e.UpdatedAt, now)
                 .SetProperty(e => e.UpdatedBy, userId));
-            var ended = await EndAllAsync(userId, keep: null, SessionEndReason.UserDeleted, now);
+            var ended = await EndAllAsync(userId, keep: null, SessionEndReason.DeletionRequested, now);
+            messages.Add(new DeletionScheduled(userId, deletionDate, user.TimeZone));
+            await database.SaveChangesAsync();
 
-            _log.UserDeleted(userId, sessionId);
-            LogEnded(userId, ended, SessionEndReason.UserDeleted);
-            return NoContent("User deleted", AuthCookiesChange.Cleared);
+            _log.DeletionRequested(userId, sessionId);
+            LogEnded(userId, ended, SessionEndReason.DeletionRequested);
+            return NoContent("Deletion scheduled", AuthCookiesChange.Cleared);
         });
+    }
+
+    public async Task<AuthReply<bool>> CancelDeletionAsync(Guid userId, Guid sessionId)
+    {
+        var cancelled = await database.Users
+            .Where(u => u.Id == userId && u.DeletionDate != null)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(e => e.DeletionDate, (DateTime?)null)
+                .SetProperty(e => e.UpdatedAt, time.GetUtcNow().UtcDateTime)
+                .SetProperty(e => e.UpdatedBy, userId));
+        if (cancelled == 1)
+        {
+            _log.DeletionCancelled(userId, sessionId);
+        }
+
+        return NoContent("Deletion cancelled", AuthCookiesChange.None);
     }
 
     public async Task<ApiResponse<List<SessionDto>>> ListSessionsAsync(Guid userId, Guid currentSessionId)

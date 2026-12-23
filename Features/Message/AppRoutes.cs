@@ -14,6 +14,8 @@ public static class AppRoutes
 
     public const string UndoEmailChange = "/undo-email-change";
 
+    public const string SignIn = "/sign-in";
+
     public const string SignUp = "/sign-up";
 
     public const string UnsubscribeInvites = "/unsubscribe-invites";

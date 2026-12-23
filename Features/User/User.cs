@@ -2,6 +2,8 @@ namespace Laneway.Api;
 
 public class User : BaseEntity
 {
+    public static readonly TimeSpan DeletionWindow = TimeSpan.FromDays(14);
+
     public required string FirstName { get; set; }
     public required string LastName { get; set; }
     public required string Username { get; set; }
@@ -14,6 +16,7 @@ public class User : BaseEntity
     public required string TimeZone { get; set; }
     public string? Location { get; set; }
     public DateTime? DeletedAt { get; set; }
+    public DateTime? DeletionDate { get; set; }
     public bool Verified { get; set; }
     public int FailedSignInCount { get; set; }
     public DateTime? LastFailedSignInAt { get; set; }

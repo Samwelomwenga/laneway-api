@@ -184,6 +184,7 @@ app.UseRateLimits();
 app.RefusePlainHttp(app.Environment);
 app.RefuseFailedBearerTokens();
 app.UseAuthorization();
+app.UseDeletionGate();
 app.UseTermsGate();
 
 app.MapControllers();

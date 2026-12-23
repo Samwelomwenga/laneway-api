@@ -9,7 +9,8 @@ public record MemberUserDto
     string Username,
     string FirstName,
     string LastName,
-    Uri? ProfilePictureUrl
+    Uri? ProfilePictureUrl,
+    bool Leaving
 );
 
 public record WorkspaceMemberDto

@@ -37,6 +37,7 @@ public class TermsGateTests : ApiTests
         Assert.Equal(
             [
                 "GET /api/v1/profile",
+                "POST /api/v1/auth/cancel-deletion",
                 "POST /api/v1/auth/delete-user",
                 "POST /api/v1/auth/sign-out",
                 "POST /api/v1/auth/sign-out-everywhere",

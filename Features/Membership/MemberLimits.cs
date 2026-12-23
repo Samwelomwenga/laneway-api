@@ -35,7 +35,10 @@ public static class MemberLimits
         var others = context.BoardMembers.Where(member => member.BoardId == boardId && member.UserId != userId);
         return context.Boards
             .Where(board => board.Id == boardId)
-            .Select(_ => new OtherMembers(others.Count(), others.Count(member => member.Role == BoardRole.Admin)))
+            .Select(_ => new OtherMembers(
+                others.Count(),
+                others.Count(member => member.Role == BoardRole.Admin
+                    && context.StayingUserIds().Contains(member.UserId))))
             .SingleAsync();
     }
 
@@ -47,7 +50,10 @@ public static class MemberLimits
         var others = context.WorkspaceMembers.Where(member => member.WorkspaceId == workspaceId && member.UserId != userId);
         return context.WorkSpaces
             .Where(workspace => workspace.Id == workspaceId)
-            .Select(_ => new OtherMembers(others.Count(), others.Count(member => member.Role == WorkspaceRole.Admin)))
+            .Select(_ => new OtherMembers(
+                others.Count(),
+                others.Count(member => member.Role == WorkspaceRole.Admin
+                    && context.StayingUserIds().Contains(member.UserId))))
             .SingleAsync();
     }
 
@@ -81,7 +87,8 @@ public static class MemberLimits
             .Where(workspace =>
                 context.WorkspaceMembers.Any(other => other.WorkspaceId == workspace.Id && other.UserId != userId)
                 && !context.WorkspaceMembers.Any(other => other.WorkspaceId == workspace.Id
-                    && other.UserId != userId && other.Role == WorkspaceRole.Admin))
+                    && other.UserId != userId && other.Role == WorkspaceRole.Admin
+                    && context.StayingUserIds().Contains(other.UserId)))
             .OrderBy(workspace => workspace.Name)
             .Select(workspace => workspace.Name)
             .ToListAsync();
@@ -91,7 +98,8 @@ public static class MemberLimits
             .Where(board =>
                 context.BoardMembers.Any(other => other.BoardId == board.Id && other.UserId != userId)
                 && !context.BoardMembers.Any(other => other.BoardId == board.Id
-                    && other.UserId != userId && other.Role == BoardRole.Admin))
+                    && other.UserId != userId && other.Role == BoardRole.Admin
+                    && context.StayingUserIds().Contains(other.UserId)))
             .OrderBy(board => board.Name)
             .Select(board => board.Name)
             .ToListAsync();
@@ -103,4 +111,7 @@ public static class MemberLimits
             .. boards.Select(name => OnBoard(ErrorCodes.LastAdmin, name))
         ];
     }
+
+    private static IQueryable<Guid> StayingUserIds(this ApplicationDbContext context) =>
+        context.Users.Where(user => user.DeletionDate == null).Select(user => user.Id);
 }

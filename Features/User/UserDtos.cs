@@ -7,6 +7,7 @@ public record UserDto
     string Email,
     string? PendingEmail,
     DateTime? PendingEmailExpiresAt,
+    DateTime? DeletionDate,
     string FirstName,
     string LastName,
     string? PhoneNumber,
@@ -47,3 +48,5 @@ public record UpdateProfileDto
 {
     public string Username { get; init; } = Usernames.Normalize(Username);
 }
+
+public record PendingDeletionDto(DateTime DeletionDate);

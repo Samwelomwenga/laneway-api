@@ -121,7 +121,7 @@ public sealed class Invites(
                 invite,
                 inviter == null
                     ? null
-                    : new MemberUserDto(inviter.Id, inviter.Username, inviter.FirstName, inviter.LastName, inviter.ProfilePictureUrl));
+                    : new MemberUserDto(inviter.Id, inviter.Username, inviter.FirstName, inviter.LastName, inviter.ProfilePictureUrl, inviter.DeletionDate != null));
 
         var (rows, totalCount) = await PagedQuery.ReadAsync(query, pageNumber: search.PageNumber, pageSize: search.PageSize);
         return PagedResponse<T>.SuccessResponse(

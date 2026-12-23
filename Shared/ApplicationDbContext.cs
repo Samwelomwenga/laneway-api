@@ -121,6 +121,8 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
             entity.Property(u => u.DeletedAt)
                 .HasColumnType("timestamp with time zone")
                 .IsRequired(false);
+            entity.Property(u => u.DeletionDate)
+                .HasColumnType("timestamp with time zone");
             entity.HasQueryFilter(u => u.DeletedAt == null);
             ActorKeys(entity);
         });
