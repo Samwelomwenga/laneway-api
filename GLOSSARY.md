@@ -127,8 +127,8 @@ The user who makes a change. Every change has exactly one.
 _Avoid_: Creator, current user
 
 **Pending deletion**:
-A user who asked to be deleted and is waiting out the 14 days before the deletion date. Their sessions ended when they asked. They keep their memberships, email, and username, and other members see them marked as leaving. They can still sign in, but that session can only read their own user, cancel, and sign out. They don't count as an admin when another admin's leaving or role change needs one. Cancelling clears the date and restores everything.
-_Avoid_: Deactivated, scheduled for removal
+A user who asked to be deleted and can still undo it until their deletion date, 14 days later. Asking ends their sessions. They keep their memberships, email, and username until then, and other members see them marked as pending deletion. They can sign in, but that session can only read their own user, cancel, and sign out. They don't count as an admin when another admin steps down or asks to be deleted. Cancelling clears the date and restores everything. Being pending deletion is a state, not a role.
+_Avoid_: Leaving user, deactivated user
 
 **Deleted user**:
 A user who is gone for good. The work they did stays, and their activity entries still show their name, but the user can no longer be looked up.
