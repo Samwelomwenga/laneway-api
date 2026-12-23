@@ -57,6 +57,7 @@ public static class ErrorCodes
     public const string LastMember = "lastMember";
     public const string InvalidToken = "invalidToken";
     public const string EmailNotVerified = "emailNotVerified";
+    public const string StaleTerms = "staleTerms";
 
     public static FrozenSet<string> All { get; } = typeof(ErrorCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)

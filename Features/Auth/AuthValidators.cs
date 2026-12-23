@@ -16,6 +16,11 @@ public sealed class SignUpDtoValidator : AbstractValidator<SignUpDto>
         RuleFor(x => x.Language).Required().MaxLength(FieldLimits.UserLanguage);
         RuleFor(x => x.TimeZone).Required().MaxLength(FieldLimits.UserTimeZone);
         RuleFor(x => x.Location).MaxLength(FieldLimits.UserLocation);
+        RuleFor(x => x.TermsVersion).Required().CurrentTerms();
+        RuleFor(x => x.AgeConfirmed).Required()
+            .Must(confirmed => confirmed != false)
+            .WithErrorCode(ErrorCodes.Required)
+            .WithMessage("Laneway is for people 18 or older. Confirm your age to sign up.");
     }
 }
 

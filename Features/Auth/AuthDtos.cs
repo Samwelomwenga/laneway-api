@@ -9,6 +9,8 @@ public record SignUpDto
     string? LastName,
     string? Language,
     string? TimeZone,
+    DateOnly? TermsVersion,
+    bool? AgeConfirmed,
     string? Location = null,
     string? PhoneNumber = null,
     string? Bio = null,

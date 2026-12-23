@@ -19,6 +19,8 @@ Content-Type: application/json
   "lastName": "User",
   "language": "en-US",
   "timeZone": "UTC",
+  "termsVersion": "2026-12-23",
+  "ageConfirmed": true,
   "location": "Nairobi"
 }
 

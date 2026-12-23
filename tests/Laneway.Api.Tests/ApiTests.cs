@@ -228,6 +228,8 @@ public abstract class ApiTests : IAsyncLifetime
         lastName = "Waweru",
         language = "en-US",
         timeZone = "UTC",
+        termsVersion = LegalVersions.Terms,
+        ageConfirmed = true,
         location = "Nairobi"
     };
 
