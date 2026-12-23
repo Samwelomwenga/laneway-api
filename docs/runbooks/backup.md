@@ -17,7 +17,7 @@ The VM dumps the `laneway` database every night at 23:00 UTC and before every mi
 | `nightly` | `laneway-backup.timer`, at 23:00 UTC | `daily/`, plus `monthly/` on the 1st |
 | `predeploy` | `laneway-deploy`, before the migration | `predeploy/` |
 
-Names look like `daily/laneway-20261112T230000Z.dump.age`, in UTC. Both buckets delete `daily/` and `predeploy/` after 30 days and `monthly/` after 12 months.
+Names look like `daily/laneway-20261112T230000Z.dump.age`, in UTC. Both buckets delete `daily/` and `predeploy/` after 30 days and `monthly/` after 90 days.
 
 The timer skips the run until the first deploy writes `/var/lib/laneway/images.env`. A nightly run and a deploy take the same lock, so a migration never waits on a nightly dump's table locks. `Persistent=true` runs a missed night's dump after the VM boots.
 
