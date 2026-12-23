@@ -10,7 +10,7 @@ A request goes through a controller, a service, and EF Core. The controller bind
 
 ```mermaid
 flowchart LR
-    req([HTTP request]) --> mw[Middleware<br/>rate limits, CORS, CSRF, auth]
+    req([HTTP request]) --> mw[Middleware<br/>rate limits, CORS, auth,<br/>terms gate, CSRF]
     mw --> vf[ValidationFilter<br/>FluentValidation]
     vf --> ctrl[Controller<br/>DTO to write record]
     ctrl --> svc[Service]
@@ -37,7 +37,7 @@ One folder per area of the product: `Account`, `Activity`, `Attachment`, `Auth`,
 - `<Slice>Service.cs` holds the interface and the class that does the work.
 - The entity, such as `Card.cs`.
 
-`Membership` also holds `Readable`, the authorization queries every other slice calls. `Message` holds the outgoing email queue and the Brevo webhook. `CopyJob` holds the worker that runs list and board copies. `Terms` holds the current terms and privacy policy versions and each user's terms acceptances.
+`Membership` also holds `Readable`, the authorization queries every other slice calls. `Message` holds the outgoing email queue and the Brevo webhook. `CopyJob` holds the worker that runs list and board copies. `Terms` holds the current terms and privacy policy versions and each user's terms acceptances. Its `TermsGate` middleware answers `403 termsNotAccepted` to a signed-in user on older terms, except on routes marked `OpenBeforeTermsAccepted`.
 
 ### `Shared/`
 
@@ -77,7 +77,7 @@ The local Supabase stack config. Production uses Supabase for attachment storage
 
 These hold everywhere in the code today.
 
-- **Services do the authorization.** Every route needs a signed-in user unless it opts out with `AllowAnonymous`. A service then asks `Readable` whether that user may act on that item, and returns the denial if not. No controller names a role or a policy. [ADR 0007](docs/adr/0007-hand-written-authorization-in-services.md) says why.
+- **Services do the authorization.** Every route needs a signed-in user unless it opts out with `AllowAnonymous`. A service then asks `Readable` whether that user may act on that item, and returns the denial if not. No controller names a role or a policy. The one other gate is `TermsGate`. A user on older terms gets `403` on every route not marked `OpenBeforeTermsAccepted`. [ADR 0007](docs/adr/0007-hand-written-authorization-in-services.md) says why.
 - **A change and its activity entry commit together.** A service opens a transaction, writes the change, adds the activity entry through `ActivityWriter`, and commits once.
 - **A position is only an order.** `Placements` turns `top`, `bottom`, or a `before` or `after` neighbor into a number with gaps of 65536 between items. Placing locks the board and list rows first, so two moves at once can't land on the same spot.
 - **Archived items are read-only.** Writes to an archived item, or creates under one, fail with an error from `ArchiveErrors`.
