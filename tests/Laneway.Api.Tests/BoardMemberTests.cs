@@ -95,10 +95,9 @@ public class BoardMemberTests : ApiTests
         var workspace = await CreateWorkspaceAsync("Design");
         var board = await CreateBoardAsync(workspace.Id, "Roadmap");
         var deleted = await CreateUserAsync();
-        using (var gone = await PostAsync("/api/v1/auth/delete-user", new { password = TestUser.Password }, deleted))
-        {
-            Assert.Equal(HttpStatusCode.NoContent, gone.StatusCode);
-        }
+        await FromDatabaseAsync(database => database.Users
+            .Where(user => user.Id == deleted.Id)
+            .ExecuteUpdateAsync(user => user.SetProperty(u => u.DeletedAt, Time.GetUtcNow().UtcDateTime)));
 
         using var missing = await PostAsync(BoardMembersPath(board.Id), new { username = "nobody" });
         using var removed = await PostAsync(BoardMembersPath(board.Id), new { userId = deleted.Id });

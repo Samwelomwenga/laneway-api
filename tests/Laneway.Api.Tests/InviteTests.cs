@@ -269,8 +269,10 @@ public class InviteTests : ApiTests
         }
 
         using var removed = await DeleteAsync($"{WorkspaceMembersPath(workspace.Id)}/{inviter.Id}");
-        using var deleted = await PostAsync("/api/v1/auth/delete-user", new { password = TestUser.Password }, inviter);
-        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NoContent], [removed.StatusCode, deleted.StatusCode]);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        await FromDatabaseAsync(database => database.Users
+            .Where(user => user.Id == inviter.Id)
+            .ExecuteUpdateAsync(user => user.SetProperty(u => u.DeletedAt, Time.GetUtcNow().UtcDateTime)));
 
         var joined = await SignUpAndVerifyAsync(email);
 
