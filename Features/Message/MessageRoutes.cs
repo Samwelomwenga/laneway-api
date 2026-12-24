@@ -14,7 +14,8 @@ public static class MessageRoutes
         [MessageType.EmailChangeUndone] = new([MessageChannel.Email], EmailByNature: true, OptOut: false, TimeSpan.FromHours(24)),
         [MessageType.InviteSent] = new([MessageChannel.Email], EmailByNature: true, OptOut: true, TimeSpan.FromHours(24)),
         [MessageType.DeletionScheduled] = new([MessageChannel.Email], EmailByNature: false, OptOut: false, TimeSpan.FromHours(24)),
-        [MessageType.ConfirmDeletion] = new([MessageChannel.Email], EmailByNature: true, OptOut: false, AuthToken.DeleteRequestLifetime)
+        [MessageType.ConfirmDeletion] = new([MessageChannel.Email], EmailByNature: true, OptOut: false, AuthToken.DeleteRequestLifetime),
+        [MessageType.DataDownloaded] = new([MessageChannel.Email], EmailByNature: false, OptOut: false, TimeSpan.FromHours(24))
     };
 
     public static MessageRoute For(MessageType type) => All[type];

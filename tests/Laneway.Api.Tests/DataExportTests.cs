@@ -118,6 +118,12 @@ public class DataExportTests : ApiTests
         Assert.Equal(
             (ActorId, StoredNow(), StoredNow(), 1, zip.Count),
             (record.UserId, record.StartedAt, record.CompletedAt, record.FormatVersion, record.FileCount));
+        Assert.Equal(
+            [ActorId],
+            await FromDatabaseAsync(database => database.Deliveries
+                .Where(d => d.Type == MessageType.DataDownloaded)
+                .Select(d => d.UserId)
+                .ToListAsync()));
     }
 
     [Fact]

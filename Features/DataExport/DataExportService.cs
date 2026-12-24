@@ -17,6 +17,7 @@ public interface IDataExportService
 public sealed class DataExportService(
     ApplicationDbContext context,
     IAuthService auth,
+    Messages messages,
     ExportSlots slots,
     IAttachmentFiles files,
     TimeProvider time) : IDataExportService
@@ -68,7 +69,7 @@ public sealed class DataExportService(
             }
 
             var contents = await new ExportReader(context).ReadAsync(userId, Random.Shared, token);
-            return new DataExportStart(null, null, new DataExportRun(context, files, time, userId, contents, [hold, slot]));
+            return new DataExportStart(null, null, new DataExportRun(context, messages, files, time, userId, contents, [hold, slot]));
         }
         catch
         {
@@ -95,6 +96,7 @@ public sealed class DataExportService(
 
 public sealed class DataExportRun(
     ApplicationDbContext context,
+    Messages messages,
     IAttachmentFiles files,
     TimeProvider time,
     Guid userId,
@@ -117,6 +119,7 @@ public sealed class DataExportRun(
             Id = Guid.NewGuid(), UserId = userId, StartedAt = startedAt, FormatVersion = ExportLayout.FormatVersion
         };
         context.ExportRecords.Add(record);
+        messages.Add(new DataDownloaded(userId, startedAt, contents.Profile.TimeZone));
         await context.SaveChangesAsync(token);
 
         var entries = 0;

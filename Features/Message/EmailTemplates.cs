@@ -23,7 +23,9 @@ public static class EmailTemplates
         [MessageType.DeletionScheduled] = (stored, _, links) =>
             DeletionScheduledEmail.Render(MessageBodies.In<DeletionScheduled>(stored), links),
         [MessageType.ConfirmDeletion] = (stored, secret, links) =>
-            ConfirmDeletionEmail.Render(MessageBodies.In<ConfirmDeletion>(stored) with { Token = secret! }, links)
+            ConfirmDeletionEmail.Render(MessageBodies.In<ConfirmDeletion>(stored) with { Token = secret! }, links),
+        [MessageType.DataDownloaded] = (stored, _, _) =>
+            DataDownloadedEmail.Render(MessageBodies.In<DataDownloaded>(stored))
     };
 
     public static bool Has(MessageType type) => Templates.ContainsKey(type);
