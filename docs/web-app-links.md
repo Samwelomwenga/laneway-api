@@ -39,7 +39,7 @@ An invite links to `/sign-up#email=…`, with the invited address in the fragmen
 
 ## The sign-in link in `DeletionScheduled`
 
-Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so only the password signs the user in. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every route but `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `POST /api/v1/data-export`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
+Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so only the password signs the user in. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every route but `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `GET` and `POST /api/v1/data-export`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
 
 ## The public delete page
 

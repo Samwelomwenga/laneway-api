@@ -82,6 +82,7 @@ public class PendingDeletionTests : ApiTests
         Assert.True(routes.Count > 50, $"Only {routes.Count} routes were found.");
         Assert.Equal(
             [
+                "GET /api/v1/data-export",
                 "GET /api/v1/profile",
                 "POST /api/v1/auth/sign-out",
                 "POST /api/v1/auth/sign-out-everywhere",

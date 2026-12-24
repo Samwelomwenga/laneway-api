@@ -8,6 +8,12 @@ namespace Laneway.Api;
 [Route("api/v1/data-export")]
 public class DataExportController(IDataExportService exports, Actor actor) : ApiControllerBase
 {
+    [HttpGet]
+    [OpenBeforeTermsAccepted]
+    [OpenWhilePendingDeletion]
+    public async Task<ActionResult<ApiResponse<DataExportStatusDto>>> Status() =>
+        ToActionResult(await exports.StatusAsync(actor.Id, HttpContext.RequestAborted));
+
     [HttpPost]
     [CsrfChecked]
     [RateLimited(RateLimits.PasswordCheck)]

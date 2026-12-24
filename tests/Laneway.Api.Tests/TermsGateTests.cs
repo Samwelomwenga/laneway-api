@@ -36,6 +36,7 @@ public class TermsGateTests : ApiTests
         Assert.True(routes.Count > 50, $"Only {routes.Count} routes were found.");
         Assert.Equal(
             [
+                "GET /api/v1/data-export",
                 "GET /api/v1/profile",
                 "POST /api/v1/auth/cancel-deletion",
                 "POST /api/v1/auth/delete-user",

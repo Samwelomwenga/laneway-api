@@ -191,6 +191,29 @@ public class DataExportTests : ApiTests
     }
 
     [Fact]
+    public async Task The_status_gives_the_last_completed_download_and_the_starts_left()
+    {
+        Assert.Equal(new DataExportStatusDto(null, 5, null), await StatusAsync());
+
+        var oldestStart = StoredNow();
+        await SeedRecordAsync(ActorId, oldestStart);
+        Time.Advance(TimeSpan.FromHours(1));
+        await SeedRecordAsync(ActorId, StoredNow());
+        var lastCompleted = StoredNow();
+        Time.Advance(TimeSpan.FromHours(1));
+        await SeedRecordAsync(ActorId, StoredNow(), completed: false);
+        await SeedRecordAsync((await CreateUserAsync()).Id, StoredNow());
+
+        Assert.Equal(new DataExportStatusDto(lastCompleted, 2, null), await StatusAsync());
+
+        await SeedRecordAsync(ActorId, StoredNow(), completed: false);
+        await SeedRecordAsync(ActorId, StoredNow(), completed: false);
+
+        Assert.Equal(
+            new DataExportStatusDto(lastCompleted, 0, oldestStart + ExportAllowance.Window), await StatusAsync());
+    }
+
+    [Fact]
     public async Task Export_records_go_after_a_year_and_at_the_purge()
     {
         var leaver = await CreateUserAsync();
@@ -220,14 +243,26 @@ public class DataExportTests : ApiTests
 
     private Task<int> RecordCountAsync() => FromDatabaseAsync(database => database.ExportRecords.CountAsync());
 
-    private async Task<Guid> SeedRecordAsync(Guid userId, DateTime startedAt)
+    private async Task<DataExportStatusDto?> StatusAsync()
+    {
+        using var response = await SendWithTokenAsync(HttpMethod.Get, ExportPath, await IssueTokenAsync(ActorUser));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.ReadEnvelope<DataExportStatusDto>()).Data;
+    }
+
+    private async Task<Guid> SeedRecordAsync(Guid userId, DateTime startedAt, bool completed = true)
     {
         var id = Guid.NewGuid();
         await FromDatabaseAsync(database =>
         {
             database.ExportRecords.Add(new ExportRecord
             {
-                Id = id, UserId = userId, StartedAt = startedAt, CompletedAt = startedAt, FormatVersion = 1, FileCount = 17
+                Id = id,
+                UserId = userId,
+                StartedAt = startedAt,
+                CompletedAt = completed ? startedAt : null,
+                FormatVersion = 1,
+                FileCount = completed ? 17 : null
             });
             return database.SaveChangesAsync();
         });

@@ -12,6 +12,7 @@ public sealed record DataExportStart(ApiResponse<object?>? Refused, TimeSpan? Re
 public interface IDataExportService
 {
     Task<DataExportStart> StartAsync(Guid userId, Guid sessionId, DataExportWrite write, CancellationToken token);
+    Task<ApiResponse<DataExportStatusDto>> StatusAsync(Guid userId, CancellationToken token);
 }
 
 public sealed class DataExportService(
@@ -82,15 +83,32 @@ public sealed class DataExportService(
     private static DataExportStart Refuse(string message, int status, string code, TimeSpan? retryAfter) =>
         new(ApiResponse<object?>.ErrorResponse(message, status, [new ApiError(null, code, message)]), retryAfter, null);
 
+    public async Task<ApiResponse<DataExportStatusDto>> StatusAsync(Guid userId, CancellationToken token)
+    {
+        var now = time.GetUtcNow().UtcDateTime;
+        var starts = await RecentStartsAsync(userId, now, token);
+        var lastCompletedAt = await context.ExportRecords
+            .Where(r => r.UserId == userId && r.CompletedAt != null)
+            .MaxAsync(r => r.CompletedAt, token);
+        return ApiResponse<DataExportStatusDto>.SuccessResponse(new DataExportStatusDto(
+            lastCompletedAt,
+            ExportAllowance.StartsLeft(starts, now),
+            now + ExportAllowance.RetryAfter(starts, now)));
+    }
+
     private async Task<TimeSpan?> DailyRetryAfterAsync(Guid userId, CancellationToken token)
     {
         var now = time.GetUtcNow().UtcDateTime;
+        return ExportAllowance.RetryAfter(await RecentStartsAsync(userId, now, token), now);
+    }
+
+    private Task<List<DateTime>> RecentStartsAsync(Guid userId, DateTime now, CancellationToken token)
+    {
         var since = now - ExportAllowance.Window;
-        var starts = await context.ExportRecords
+        return context.ExportRecords
             .Where(r => r.UserId == userId && r.StartedAt > since)
             .Select(r => r.StartedAt)
             .ToListAsync(token);
-        return ExportAllowance.RetryAfter(starts, now);
     }
 }
 
