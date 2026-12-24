@@ -364,6 +364,32 @@ namespace Laneway.Api.Migrations
                     b.ToTable("BoardMembers");
                 });
 
+            modelBuilder.Entity("Laneway.Api.BrevoLogDelete", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextAttemptAt");
+
+                    b.ToTable("BrevoLogDeletes");
+                });
+
             modelBuilder.Entity("Laneway.Api.Card", b =>
                 {
                     b.Property<Guid>("Id")

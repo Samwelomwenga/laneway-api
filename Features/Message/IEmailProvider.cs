@@ -7,6 +7,11 @@ public sealed record EmailSent(string ProviderMessageId);
 public interface IEmailProvider
 {
     Task<EmailSent> SendAsync(EmailContent content, Guid idempotencyKey, CancellationToken token);
+
+    /// <summary>
+    /// Deletes the provider's logs of every email sent to <paramref name="address"/>. Finding none counts as done.
+    /// </summary>
+    Task DeleteLogsAsync(string address, CancellationToken token);
 }
 
 /// <summary>

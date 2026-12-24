@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -45,6 +46,14 @@ public sealed class BrevoEmail(HttpClient client, IOptions<BrevoOptions> options
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
+    public const string BaseUrl = "https://api.brevo.com/v3/";
+
+    public const string LogUrl = BaseUrl + LogPath;
+
+    public const string LogTemplate = LogUrl + "{address}";
+
+    private const string LogPath = "smtp/log/";
+
     private static readonly HashSet<string> KnownCodes = new(StringComparer.Ordinal)
     {
         "invalid_parameter",
@@ -65,7 +74,7 @@ public sealed class BrevoEmail(HttpClient client, IOptions<BrevoOptions> options
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(client);
 
-        client.BaseAddress = new Uri("https://api.brevo.com/v3/");
+        client.BaseAddress = new Uri(BaseUrl);
         client.Timeout = Timeout;
         client.DefaultRequestHeaders.Add("api-key", services.GetRequiredService<IOptions<BrevoOptions>>().Value.ApiKey);
     }
@@ -94,6 +103,15 @@ public sealed class BrevoEmail(HttpClient client, IOptions<BrevoOptions> options
 
         var sent = await response.Content.ReadFromJsonAsync<BrevoSent>(token);
         return new EmailSent(sent?.MessageId ?? throw new InvalidOperationException("Brevo answered without a messageId."));
+    }
+
+    public async Task DeleteLogsAsync(string address, CancellationToken token)
+    {
+        using var response = await client.DeleteAsync(new Uri(LogPath + Uri.EscapeDataString(address), UriKind.Relative), token);
+        if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
+        {
+            throw new EmailProviderException((int)response.StatusCode, await KnownCodeAsync(response, token));
+        }
     }
 
     private static async Task<string?> KnownCodeAsync(HttpResponseMessage response, CancellationToken token)

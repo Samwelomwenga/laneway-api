@@ -121,7 +121,7 @@ Each request starts a fresh root trace. The API ignores an inbound `traceparent`
 
 Deliveries and copy jobs store their origin's `traceparent`, which is the span that added the row. `DeliveryWorker` starts a `DeliveryAttempt` span under the `Laneway.Message` source for each send attempt, and `CopyJobWorker` starts a `CopyJobAttempt` span under `Laneway.CopyJob`. Each attempt is its own root trace with a link to that origin, so a retry hours later doesn't stretch the request's trace. A row added outside a request has no `traceparent`, and its span has no link. Brevo webhooks are requests with their own traces and no link to a delivery.
 
-Timed workers make a span only when a poll finds work. `DeliverySweep` and `CopyJobSweep` start a root span under their worker's source. `AuthSweeper`, `SessionSweeper`, `InviteSweeper`, `AccountPurger`, and `PendingObjectDrainer` start one under `Laneway.Worker`. The sampler drops any database or HTTP client span with no parent, so an empty poll ships nothing. Its log entries, such as a failed poll, carry no trace id, and the category names the worker.
+Timed workers make a span only when a poll finds work. `DeliverySweep` and `CopyJobSweep` start a root span under their worker's source. `AuthSweeper`, `SessionSweeper`, `InviteSweeper`, `AccountPurger`, `ErasureWorker`, and `PendingObjectDrainer` start one under `Laneway.Worker`. The sampler drops any database or HTTP client span with no parent, so an empty poll ships nothing. Its log entries, such as a failed poll, carry no trace id, and the category names the worker.
 
 A passing health probe ships no spans. `ProbeTraceDrop` clears the Recorded flag on every span under a `/health/live` or `/health/ready` request unless the span itself failed. A failed probe ships its server span with error status, and the failed Postgres span when there is one.
 
@@ -301,6 +301,10 @@ Sweepers, drainers, copy jobs, and attachment cleanup log under their class name
 | `Laneway.Api.AccountPurger` | 2 | `PurgeFailed` | Warning | `UserId`, and the exception |
 | `Laneway.Api.AccountPurger` | 3 | `PurgeOverdue` | Warning | `Overdue` |
 | `Laneway.Api.AccountPurger` | 4 | `UserPurged` | Information | `UserId` |
+| `Laneway.Api.ErasureWorker` | 1 | `PollFailed` | Warning | the exception |
+| `Laneway.Api.ErasureWorker` | 2 | `BrevoLogsDeleted` | Information | `Attempts` |
+| `Laneway.Api.ErasureWorker` | 3 | `BrevoLogDeleteRetrying` | Information | `Status`, `NextAttemptAt` |
+| `Laneway.Api.ErasureWorker` | 4 | `BrevoLogDeleteAbandoned` | Warning | `Attempts` |
 | `Laneway.Api.PendingObjectDrainer` | 1 | `ObjectsAlreadyGone` | Information | `Missing`, `Batch` |
 | `Laneway.Api.PendingObjectDrainer` | 2 | `DrainFailed` | Warning | the exception |
 | `Laneway.Api.ObjectCopies` | 1 | `CleanupFailed` | Warning | `Count`, and the exception |
@@ -311,7 +315,7 @@ Sweepers, drainers, copy jobs, and attachment cleanup log under their class name
 | `Laneway.Api.ListCopyRunner` | 1 | `CopyBodyUnreadable` | Error | `JobId`, and the exception |
 | `Laneway.Api.BoardCopyRunner` | 1 | `CopyBodyUnreadable` | Error | `JobId`, and the exception |
 
-A failed sweep, drain, or poll keeps the batches it already finished, and the next run picks up what is left. `AccountPurger` runs hourly and purges each user past their deletion date in their own transaction. `PurgeFailed` rolls back that one user and the next run retries them. `UserId` is the only thing either event says about the user, and the exception carries no row values, since `Program.cs` refuses `Include Error Detail`. `PurgeOverdue` counts users more than a day past their date and still not purged, and the "Purge overdue" alert reads it. `ObjectsAlreadyGone` counts pending deletes whose object was already gone from storage. The drainer treats them as done. Both `CleanupFailed` events leave the objects to the pending delete outbox. The `AttachmentService` one fires during the request, after a failed create. `CopyJobThrew` fails the job once it threw on its last attempt. `CopyJobGaveUp` is a job claimed again after its last attempt, which fails with `internalError`. `CopyBodyUnreadable` is a stored copy body missing a field the runner needs, which also fails the job with `internalError`.
+A failed sweep, drain, or poll keeps the batches it already finished, and the next run picks up what is left. `AccountPurger` runs hourly and purges each user past their deletion date in their own transaction. `PurgeFailed` rolls back that one user and the next run retries them. `UserId` is the only thing either event says about the user, and the exception carries no row values, since `Program.cs` refuses `Include Error Detail`. `PurgeOverdue` counts users more than a day past their date and still not purged, and the "Purge overdue" alert reads it. Each purge queues a delete of the purged address's Brevo logs. `ErasureWorker` calls Brevo for it and retries after 1 minute, 10 minutes, 1 hour, then every 6 hours. Its events never carry the address. `Status` is Brevo's answer, empty for a timeout or a network error. `BrevoLogDeleteAbandoned` drops a delete still failing 30 days after the purge, by which time Brevo's own 1-month retention has removed the logs. `ObjectsAlreadyGone` counts pending deletes whose object was already gone from storage. The drainer treats them as done. Both `CleanupFailed` events leave the objects to the pending delete outbox. The `AttachmentService` one fires during the request, after a failed create. `CopyJobThrew` fails the job once it threw on its last attempt. `CopyJobGaveUp` is a job claimed again after its last attempt, which fails with `internalError`. `CopyBodyUnreadable` is a stored copy body missing a field the runner needs, which also fails the job with `internalError`.
 
 ## Unexpected errors
 
@@ -351,6 +355,7 @@ A `System.Diagnostics.Metrics` meter named `Laneway.Auth`. Counter tags hold onl
 - Any part of an access token. A `kid` is a key name, not part of the secret, and follows the rule below.
 - A user agent.
 - The Pwned Passwords request URI. It ends in the first 5 hex characters of the password's SHA-1, so the `BreachedPasswords` client has its HttpClient request logs turned off. Its span ships `url.full` as `https://api.pwnedpasswords.com/range/{prefix}`.
+- The Brevo log delete URI. It ends in the purged address, and the Brevo client has its HttpClient request logs turned off. Its span ships `url.full` as `https://api.brevo.com/v3/smtp/log/{address}`.
 - The raw request path. `http.route` names the endpoint instead.
 - The query string.
 - Request or response headers.

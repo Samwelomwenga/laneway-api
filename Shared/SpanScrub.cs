@@ -17,6 +17,10 @@ internal sealed class SpanScrub : BaseProcessor<Activity>
         {
             data.SetTag("url.full", BreachedPasswords.RangeTemplate);
         }
+        else if (data.GetTagItem("url.full") is string log && log.StartsWith(BrevoEmail.LogUrl, StringComparison.Ordinal))
+        {
+            data.SetTag("url.full", BrevoEmail.LogTemplate);
+        }
 
         data.SetTag("otel.status_description", null);
         data.SetStatus(data.Status, description: null);

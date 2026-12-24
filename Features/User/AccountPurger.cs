@@ -29,12 +29,14 @@ public sealed partial class AccountPurger : BackgroundService
     private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
 
     private readonly IServiceScopeFactory _scopes;
+    private readonly ErasureSignal _erasures;
     private readonly TimeProvider _time;
     private readonly ILogger<AccountPurger> _logger;
 
-    public AccountPurger(IServiceScopeFactory scopes, TimeProvider time, ILogger<AccountPurger> logger)
+    public AccountPurger(IServiceScopeFactory scopes, ErasureSignal erasures, TimeProvider time, ILogger<AccountPurger> logger)
     {
         _scopes = scopes;
+        _erasures = erasures;
         _time = time;
         _logger = logger;
     }
@@ -83,6 +85,7 @@ public sealed partial class AccountPurger : BackgroundService
                 {
                     purged++;
                     UserPurged(_logger, userId);
+                    _erasures.Poke();
                 }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -109,6 +112,7 @@ public sealed partial class AccountPurger : BackgroundService
         await using var scope = _scopes.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var transaction = await context.Database.BeginTransactionAsync(token);
+        var address = await context.Users.Where(user => user.Id == userId).Select(user => user.Email).SingleAsync(token);
 
         // Cancel-deletion updates the same row, so this claim waits on a cancel in flight and then finds no date.
         var claimed = await context.Users
@@ -142,6 +146,8 @@ public sealed partial class AccountPurger : BackgroundService
         await context.BoardMembers.Where(m => m.UserId == userId).ExecuteDeleteAsync(token);
         await RenameInActivityAsync(context, userId, token);
 
+        context.BrevoLogDeletes.Add(new BrevoLogDelete { Address = address, CreatedAt = now, NextAttemptAt = now });
+        await context.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
         return true;
     }

@@ -52,6 +52,7 @@ public class AccountPurgerTests : ApiTests
         Assert.NotEqual(leaver.User.Username, user.Username);
         Assert.NotNull(user.DeletedAt);
         Assert.NotNull(user.PurgedAt);
+        Assert.Equal(HttpStatusCode.NoContent, (await Brevo.AwaitLogDeleteAsync(leaver.User.Email)).Status);
         var left = await FromDatabaseAsync(async database => (
             await database.Accounts.IgnoreQueryFilters().CountAsync(a => a.UserId == leaver.Id),
             await database.WorkspaceMembers.CountAsync(m => m.UserId == leaver.Id),
@@ -123,6 +124,10 @@ public class AccountPurgerTests : ApiTests
             .ToDictionaryAsync(u => u.Id));
         Assert.Equal((failing.User.Email, (DateTime?)null), (users[failing.Id].Email, users[failing.Id].PurgedAt));
         Assert.NotNull(users[other.Id].PurgedAt);
+        await Brevo.AwaitLogDeleteAsync(other.User.Email);
+        Assert.DoesNotContain(failing.User.Email, Brevo.LogDeletes.Select(delete => delete.Address));
+        Assert.False(await FromDatabaseAsync(database =>
+            database.BrevoLogDeletes.AnyAsync(delete => delete.Address == failing.User.Email)));
         var failed = Assert.Single(LogsOf("Laneway.Api.AccountPurger", "PurgeFailed"));
         Assert.Equal(failing.Id.ToString(), failed.GetStructuredStateValue("UserId"));
         Assert.Empty(LogsOf("Laneway.Api.AccountPurger", "PurgeOverdue"));

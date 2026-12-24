@@ -23,7 +23,7 @@ Each row shows the store as it is today. "The accounts PR" below means the accou
 | Invites | Pending invites to an email address | Until they expire, 30 days after they are sent | `InviteSweeper`, hourly | `Invites.Lifetime` |
 | Copy jobs | Background board and list copies | 7 days after the job finishes | `CopyJobSweep`, run by `CopyJobWorker` | `CopyJobSweep.JobLife` |
 | Suppressions | Addresses that bounced, complained, or unsubscribed, so Laneway never mails them again | Forever, by the communication map's decision | Nothing | `Features/Message/Suppression.cs` |
-| Brevo log outbox rows | The address to erase from Brevo's logs after a purge | Not built yet. Until Brevo confirms the delete, at most 30 days | The erasure worker | Added by the accounts PR |
+| Brevo log outbox rows | The address to erase from Brevo's logs after a purge | Until Brevo confirms the delete, at most 30 days. The purge writes the row in the same transaction as the scrub | `ErasureWorker` deletes the row when Brevo confirms, and drops it with a warning 30 days after the purge | `BrevoLogDelete`, `Features/User/ErasureWorker.cs` |
 
 ## Files and outside stores
 
@@ -35,7 +35,7 @@ Each row shows the store as it is today. "The accounts PR" below means the accou
 | Backups in Cloudflare R2, bucket `laneway-backups` | The one copy outside Oracle | `daily/` and `predeploy/` 30 days, `monthly/` 90 days | R2 lifecycle rules. The Cloudflare dashboard sets the rules, not Terraform. The same nightly check and alert as OCI. | [The Cloudflare runbook](../runbooks/cloudflare.md), `terraform/vm/laneway-backup.sh`, `terraform/alerting/rules.tf` |
 | Grafana Cloud logs and traces, Faro error reports | Security, abuse handling, and debugging | Up to 30 days. 14 today on the free tier | Grafana's stack retention. Logs keep the full client IP for those 14 days. | [The logging inventory](logging-inventory.md) |
 | VM journal | Host and container logs on the VM | 30 days or 2 GB, whichever comes first. The 30 days starts on the VM replace that ships it. Until then, 2 GB with no time limit. | journald's `MaxRetentionSec` and `SystemMaxUse` | `terraform/vm/cloud-init.yaml`, `journald.conf.d/laneway.conf` |
-| Brevo transactional logs | Delivery records and email bodies, which Brevo keeps for spam checks | 1 month, the shortest Brevo allows. Brevo stores no previews, because the setting is off. | Brevo's retention setting. Later, the purge also calls `DELETE /v3/smtp/log/{address}` for the purged address | Brevo account settings, set by hand |
+| Brevo transactional logs | Delivery records and email bodies, which Brevo keeps for spam checks | 1 month, the shortest Brevo allows. Brevo stores no previews, because the setting is off. | Brevo's retention setting. After a purge, `ErasureWorker` also calls `DELETE /v3/smtp/log/{address}` for the purged address | Brevo account settings, set by hand |
 | Cloudflare edge analytics | Traffic stats for the tunnel's hostnames | At least 31 days | Cloudflare's own retention. Laneway has no setting. | None |
 | Grafana IRM notification logs | Which alert went where | 30 days | Grafana's own retention. Laneway has no setting. | None |
 | Grafana alert groups | Alert history | No automatic end | The yearly audit deletes resolved groups older than 30 days by hand | None |
