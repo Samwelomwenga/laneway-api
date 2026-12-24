@@ -600,6 +600,26 @@ namespace Laneway.Api.Migrations
                     b.ToTable("CopyJobs");
                 });
 
+            modelBuilder.Entity("Laneway.Api.DeletedPlace", b =>
+                {
+                    b.Property<Guid>("PlaceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PlaceType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("PlaceId");
+
+                    b.HasIndex("DeletedAt");
+
+                    b.ToTable("DeletedPlaces");
+                });
+
             modelBuilder.Entity("Laneway.Api.Delivery", b =>
                 {
                     b.Property<Guid>("Id")

@@ -15,6 +15,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<WorkspaceMember> WorkspaceMembers { get; set; }
     public DbSet<BoardMember> BoardMembers { get; set; }
     public DbSet<FormerReader> FormerReaders { get; set; }
+    public DbSet<DeletedPlace> DeletedPlaces { get; set; }
     public DbSet<Invite> Invites { get; set; }
     public DbSet<List> Lists { get; set; }
     public DbSet<Card> Cards { get; set; }
@@ -263,6 +264,13 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 .HasForeignKey(reader => reader.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(reader => reader.UserId);
+        });
+
+        modelBuilder.Entity<DeletedPlace>(entity =>
+        {
+            entity.HasKey(place => place.PlaceId);
+            entity.Property(place => place.DeletedAt).HasColumnType("timestamp with time zone");
+            entity.HasIndex(place => place.DeletedAt);
         });
 
         modelBuilder.Entity<List>(entity =>

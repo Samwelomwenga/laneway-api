@@ -74,6 +74,8 @@ builder.Services.AddSingleton<AuthSweeper>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AuthSweeper>());
 builder.Services.AddSingleton<InviteSweeper>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<InviteSweeper>());
+builder.Services.AddSingleton<DeletedPlaceSweeper>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<DeletedPlaceSweeper>());
 builder.Services.AddSingleton<AccountPurger>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AccountPurger>());
 builder.Services.AddSingleton<ErasureSignal>();

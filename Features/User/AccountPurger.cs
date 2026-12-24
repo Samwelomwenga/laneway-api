@@ -227,7 +227,7 @@ public sealed partial class AccountPurger : BackgroundService
         await context.Accounts.IgnoreQueryFilters().Where(a => a.UserId == userId).ExecuteDeleteAsync(token);
         await context.TermsAcceptances.Where(a => a.UserId == userId).ExecuteDeleteAsync(token);
 
-        await DeleteSoleMemberWorkspacesAsync(context, userId, token);
+        await DeleteSoleMemberWorkspacesAsync(context, userId, now, token);
         await context.WorkspaceMembers.Where(m => m.UserId == userId).ExecuteDeleteAsync(token);
         await context.BoardMembers.Where(m => m.UserId == userId).ExecuteDeleteAsync(token);
         await RenameInActivityAsync(context, userId, token);
@@ -239,7 +239,7 @@ public sealed partial class AccountPurger : BackgroundService
     }
 
     private static async Task DeleteSoleMemberWorkspacesAsync(
-        ApplicationDbContext context, Guid userId, CancellationToken token)
+        ApplicationDbContext context, Guid userId, DateTime now, CancellationToken token)
     {
         var workspaceIds = await context.WorkspaceMembers
             .Where(member => member.UserId == userId)
@@ -254,7 +254,12 @@ public sealed partial class AccountPurger : BackgroundService
         var boards = await context.Boards.Where(board => workspaceIds.Contains(board.WorkspaceId)).ToListAsync(token);
         foreach (var board in boards)
         {
-            await context.KeepBoardReadersAsync(board);
+            await context.RecordBoardDeletionAsync(board, now);
+        }
+
+        foreach (var workspaceId in workspaceIds)
+        {
+            await context.RecordWorkspaceDeletionAsync(workspaceId, now);
         }
 
         context.Boards.RemoveRange(boards);

@@ -17,7 +17,8 @@ public class FormerReader
 
 public static class FormerReaders
 {
-    public static async Task KeepBoardReadersAsync(this ApplicationDbContext context, Board board)
+    public static async Task RecordBoardDeletionAsync(
+        this ApplicationDbContext context, Board board, DateTime deletedAt)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(board);
@@ -30,10 +31,11 @@ public static class FormerReaders
                 .Select(member => member.UserId));
         }
 
-        Keep(context, board.Id, ReaderPlace.Board, await readers.ToListAsync());
+        Keep(context, board.Id, ReaderPlace.Board, deletedAt, await readers.ToListAsync());
     }
 
-    public static async Task KeepWorkspaceReadersAsync(this ApplicationDbContext context, Guid workspaceId)
+    public static async Task RecordWorkspaceDeletionAsync(
+        this ApplicationDbContext context, Guid workspaceId, DateTime deletedAt)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -42,12 +44,16 @@ public static class FormerReaders
             .Select(member => member.UserId)
             .ToListAsync();
 
-        Keep(context, workspaceId, ReaderPlace.Workspace, readers);
+        Keep(context, workspaceId, ReaderPlace.Workspace, deletedAt, readers);
     }
 
-    private static void Keep(ApplicationDbContext context, Guid placeId, ReaderPlace placeType, List<Guid> readers) =>
+    private static void Keep(
+        ApplicationDbContext context, Guid placeId, ReaderPlace placeType, DateTime deletedAt, List<Guid> readers)
+    {
+        context.DeletedPlaces.Add(new DeletedPlace { PlaceId = placeId, PlaceType = placeType, DeletedAt = deletedAt });
         context.FormerReaders.AddRange(readers.Select(userId => new FormerReader
         {
             PlaceId = placeId, PlaceType = placeType, UserId = userId
         }));
+    }
 }
