@@ -60,6 +60,7 @@ public static class ErrorCodes
     public const string StaleTerms = "staleTerms";
     public const string TermsNotAccepted = "termsNotAccepted";
     public const string PendingDeletion = "pendingDeletion";
+    public const string ExportsBusy = "exportsBusy";
 
     public static FrozenSet<string> All { get; } = typeof(ErrorCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)

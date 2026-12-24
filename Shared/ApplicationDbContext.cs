@@ -37,6 +37,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<AuthToken> AuthTokens { get; set; }
     public DbSet<PasswordHistoryEntry> PasswordHistory { get; set; }
     public DbSet<TermsAcceptance> TermsAcceptances { get; set; }
+    public DbSet<ExportRecord> ExportRecords { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -162,6 +163,16 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(t => t.TokenHash).IsUnique();
             entity.HasIndex(t => new { t.UserId, t.Kind });
+        });
+
+        modelBuilder.Entity<ExportRecord>(entity =>
+        {
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(r => r.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(r => new { r.UserId, r.StartedAt });
+            entity.HasIndex(r => r.StartedAt);
         });
 
         modelBuilder.Entity<PasswordHistoryEntry>(entity =>

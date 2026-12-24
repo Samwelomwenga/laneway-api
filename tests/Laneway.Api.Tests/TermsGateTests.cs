@@ -41,6 +41,7 @@ public class TermsGateTests : ApiTests
                 "POST /api/v1/auth/delete-user",
                 "POST /api/v1/auth/sign-out",
                 "POST /api/v1/auth/sign-out-everywhere",
+                "POST /api/v1/data-export",
                 "POST /api/v1/terms/acceptances"
             ],
             passed.Order(StringComparer.Ordinal));

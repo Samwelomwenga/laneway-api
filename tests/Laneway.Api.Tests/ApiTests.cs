@@ -49,6 +49,8 @@ public abstract class ApiTests : IAsyncLifetime
 
     internal LedgerStub Ledger => Factory.Ledger;
 
+    internal AttachmentFilesStub AttachmentFiles => Factory.AttachmentFiles;
+
     internal Shipped<LogRecord> ShippedLogs => Factory.ShippedLogs;
 
     internal Shipped<Activity> ShippedSpans => Factory.ShippedSpans;

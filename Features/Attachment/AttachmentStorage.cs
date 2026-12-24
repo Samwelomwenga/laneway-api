@@ -16,7 +16,7 @@ public sealed class AttachmentStorageOptions
     public string LedgerBucketName { get; set; } = "erasure-ledger";
 }
 
-public sealed class AttachmentStorage
+public sealed class AttachmentStorage : IAttachmentFiles
 {
     private readonly IStorageFileApi<FileObject> _bucket;
 
@@ -67,6 +67,18 @@ public sealed class AttachmentStorage
         }
 
         return true;
+    }
+
+    public async Task<byte[]?> TryDownloadAsync(string key, CancellationToken token)
+    {
+        try
+        {
+            return await _bucket.Download(key, (TransformOptions?)null, null).WaitAsync(token);
+        }
+        catch (Exception exception) when (exception is SupabaseStorageException or HttpRequestException)
+        {
+            return null;
+        }
     }
 
     public async Task<int> RemoveAsync(List<string> keys) => (await _bucket.Remove(keys))?.Count ?? 0;

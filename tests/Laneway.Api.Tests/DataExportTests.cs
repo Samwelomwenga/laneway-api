@@ -1,0 +1,204 @@
+using System.IO.Compression;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Laneway.Api.Tests;
+
+public class DataExportTests : ApiTests
+{
+    private const string ExportPath = "/api/v1/data-export";
+
+    public DataExportTests(TestStack stack) : base(stack)
+    {
+    }
+
+    [Fact]
+    public async Task The_export_streams_a_zip_of_the_users_data_and_completes_its_record()
+    {
+        var workspace = await CreateWorkspaceAsync("Team");
+        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
+        var list = await CreateListAsync(board.Id, "Doing");
+        var card = await CreateCardAsync(list.Id, "Write the brief");
+        var label = await CreateLabelAsync(board.Id, "Urgent");
+        await AddLabelAsync(card.Id, label.Id);
+        var checklist = await CreateChecklistAsync(card.Id, "Steps");
+        await CreateCheckItemAsync(checklist.Id, "Outline");
+        await CreateCommentAsync(card.Id, "Draft is up");
+        var other = await AddBoardMemberAsync(board.Id, BoardRole.Normal);
+        await CreateCommentAsync(card.Id, "Looks good", other);
+        var theirList = await CreateListAsync(board.Id, "Theirs");
+        var theirCard = await CreateCardAsync(theirList.Id, "Their card");
+        await FromDatabaseAsync(database => database.Cards.Where(c => c.Id == theirCard.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.CreatedBy, other.Id)));
+        await CreateCommentAsync(theirCard.Id, "On their card");
+        var kept = await SeedFileAsync(card.Id, "notes/../plan.txt", "The plan\n"u8.ToArray());
+        var gone = await SeedFileAsync(card.Id, "lost.png", bytes: null);
+        await SeedInviteAsync(workspace.Id, "jane.doe@example.org");
+
+        using var response = await SendWithTokenAsync(
+            HttpMethod.Post, ExportPath, ActorUser.AccessToken, headers: BrowserHeaders());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(
+            $"laneway-data-export-{StoredNow():yyyy-MM-dd}.zip",
+            response.Content.Headers.ContentDisposition?.FileName);
+        var zip = await ReadZipAsync(response);
+        var filePath = $"files/{kept}-notes..plan.txt";
+        Assert.Equal(
+            [
+                "README.txt", "account/memberships.json", "account/profile.json", "account/sessions.json",
+                "account/terms-acceptances.json", "activity.json", "email/deliveries.json",
+                "email/invites-received.json", "email/invites-sent.json", "email/suppression.json", filePath,
+                "manifest.json", "work/attachments.json", "work/boards.json", "work/cards.json",
+                "work/comments.json", "work/lists.json", "work/workspaces.json"
+            ],
+            zip.Keys.Order(StringComparer.Ordinal));
+        Assert.All(zip.Values, bytes => Assert.False(bytes.AsSpan().StartsWith("\uFEFF"u8)));
+        Assert.Equal("The plan\n"u8.ToArray(), zip[filePath]);
+
+        using var profile = Json(zip, "account/profile.json");
+        Assert.Equal(ActorUser.User.Email, profile.RootElement.GetProperty("email").GetString());
+        Assert.True(profile.RootElement.GetProperty("passwordSet").GetBoolean());
+        var everything = string.Concat(zip.Where(pair => pair.Key.EndsWith(".json", StringComparison.Ordinal))
+            .Select(pair => Encoding.UTF8.GetString(pair.Value)));
+        var hash = await FromDatabaseAsync(database =>
+            database.Users.Where(u => u.Id == ActorId).Select(u => u.PasswordHash).SingleAsync());
+        Assert.DoesNotContain(hash, everything, StringComparison.Ordinal);
+        Assert.DoesNotContain(ActorId.ToString(), everything, StringComparison.Ordinal);
+        Assert.DoesNotContain(other.Id.ToString(), everything, StringComparison.Ordinal);
+
+        using var cards = Json(zip, "work/cards.json");
+        var exported = Assert.Single(cards.RootElement.EnumerateArray());
+        Assert.Equal(
+            ("Write the brief", "Roadmap", "Team", "Urgent", "Steps", "Outline"),
+            (exported.GetProperty("title").GetString(),
+                exported.GetProperty("boardName").GetString(),
+                exported.GetProperty("workspaceName").GetString(),
+                exported.GetProperty("labels")[0].GetString(),
+                exported.GetProperty("checklists")[0].GetProperty("name").GetString(),
+                exported.GetProperty("checklists")[0].GetProperty("items")[0].GetProperty("name").GetString()));
+
+        using var comments = Json(zip, "work/comments.json");
+        Assert.Equal(
+            [("Draft is up", "Write the brief", "You"), ("On their card", "Their card", "You")],
+            comments.RootElement.EnumerateArray().Select(c => (
+                c.GetProperty("text").GetString(),
+                c.GetProperty("cardTitle").GetString(),
+                c.GetProperty("author").GetString())).Order());
+
+        using var activity = Json(zip, "activity.json");
+        var added = Assert.Single(activity.RootElement.EnumerateArray(),
+            entry => entry.GetProperty("type").GetString() == "AddMember");
+        Assert.Equal(("You", "Member"), (
+            added.GetProperty("actor").GetString(),
+            added.GetProperty("data").GetProperty("member").GetString()![..6]));
+
+        using var attachments = Json(zip, "work/attachments.json");
+        var byId = attachments.RootElement.EnumerateArray().ToDictionary(a => a.GetProperty("id").GetGuid());
+        Assert.Equal((filePath, false), (byId[kept].GetProperty("file").GetString(), byId[kept].GetProperty("missing").GetBoolean()));
+        Assert.Equal(JsonValueKind.Null, byId[gone].GetProperty("file").ValueKind);
+        Assert.True(byId[gone].GetProperty("missing").GetBoolean());
+        Assert.Contains(gone.ToString(), Encoding.UTF8.GetString(zip["README.txt"]), StringComparison.Ordinal);
+
+        using var sent = Json(zip, "email/invites-sent.json");
+        Assert.Equal("j***@example.org", Assert.Single(sent.RootElement.EnumerateArray()).GetProperty("invitee").GetString());
+
+        using var manifest = Json(zip, "manifest.json");
+        Assert.Equal(1, manifest.RootElement.GetProperty("formatVersion").GetInt32());
+        Assert.Equal("2026-12-23", manifest.RootElement.GetProperty("privacyPolicyVersion").GetString());
+
+        var record = await FromDatabaseAsync(database => database.ExportRecords.AsNoTracking().SingleAsync());
+        Assert.Equal(
+            (ActorId, StoredNow(), StoredNow(), 1, zip.Count),
+            (record.UserId, record.StartedAt, record.CompletedAt, record.FormatVersion, record.FileCount));
+    }
+
+    [Fact]
+    public async Task A_fourth_export_at_once_gets_503_with_retry_after_and_writes_no_record()
+    {
+        var slots = Services.GetRequiredService<ExportSlots>();
+        var taken = Enumerable.Range(0, ExportSlots.Count).Select(_ => slots.TryTake()).ToList();
+
+        using var refused = await SendWithTokenAsync(
+            HttpMethod.Post, ExportPath, ActorUser.AccessToken, headers: BrowserHeaders());
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+        Assert.Equal(TimeSpan.FromSeconds(30), refused.Headers.RetryAfter?.Delta);
+        Assert.Equal(ErrorCodes.ExportsBusy, Assert.Single(await refused.ReadErrors()).Code);
+        Assert.False(await FromDatabaseAsync(database => database.ExportRecords.AnyAsync()));
+        taken[0]!.Dispose();
+        using var accepted = await SendWithTokenAsync(
+            HttpMethod.Post, ExportPath, ActorUser.AccessToken, headers: BrowserHeaders());
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        taken.ForEach(slot => slot?.Dispose());
+    }
+
+    private async Task<Guid> SeedFileAsync(Guid cardId, string fileName, byte[]? bytes)
+    {
+        var id = Guid.NewGuid();
+        var key = AttachmentStorage.KeyFor(cardId, id);
+        if (bytes is not null)
+        {
+            AttachmentFiles.Put(key, bytes);
+        }
+
+        await FromDatabaseAsync(database =>
+        {
+            database.Attachments.Add(new Attachment
+            {
+                Id = id,
+                CardId = cardId,
+                Kind = AttachmentKind.File,
+                Name = fileName,
+                FileName = fileName,
+                MimeType = "text/plain",
+                Bytes = bytes?.Length ?? 10,
+                ObjectKey = key,
+                CreatedAt = StoredNow(),
+                CreatedBy = ActorId
+            });
+            return database.SaveChangesAsync();
+        });
+        return id;
+    }
+
+    private Task SeedInviteAsync(Guid workspaceId, string email) =>
+        FromDatabaseAsync(database =>
+        {
+            database.Invites.Add(new Invite
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                Email = email,
+                Role = "Normal",
+                InvitedBy = ActorId,
+                CreatedAt = StoredNow(),
+                EmailedAt = StoredNow(),
+                ExpiresAt = StoredNow() + Invites.Lifetime
+            });
+            return database.SaveChangesAsync();
+        });
+
+    private static async Task<Dictionary<string, byte[]>> ReadZipAsync(HttpResponseMessage response)
+    {
+        await using var archive = await ZipArchive.CreateAsync(
+            new MemoryStream(await response.Content.ReadAsByteArrayAsync()), ZipArchiveMode.Read, false, null);
+        var entries = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var entry in archive.Entries)
+        {
+            await using var stream = await entry.OpenAsync();
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy);
+            entries[entry.FullName] = copy.ToArray();
+        }
+
+        return entries;
+    }
+
+    private static JsonDocument Json(Dictionary<string, byte[]> zip, string path) => JsonDocument.Parse(zip[path]);
+}

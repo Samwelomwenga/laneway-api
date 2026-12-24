@@ -59,6 +59,8 @@ builder.Services.AddOpenApi(options =>
 builder.Services.Configure<AttachmentStorageOptions>(
     builder.Configuration.GetSection(AttachmentStorageOptions.Section));
 builder.Services.AddSingleton<AttachmentStorage>();
+builder.Services.AddSingleton<IAttachmentFiles>(provider => provider.GetRequiredService<AttachmentStorage>());
+builder.Services.AddSingleton<ExportSlots>();
 builder.Services.AddHostedService<PendingObjectDrainer>();
 builder.Services.AddSingleton<CopyJobSignal>();
 builder.Services.AddSingleton<CopyJobClaims>();
@@ -130,6 +132,7 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITermsService, TermsService>();
+builder.Services.AddScoped<IDataExportService, DataExportService>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 

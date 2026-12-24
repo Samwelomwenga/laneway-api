@@ -50,6 +50,8 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
 
     public LedgerStub Ledger { get; } = new();
 
+    public AttachmentFilesStub AttachmentFiles { get; } = new();
+
     public Shipped<LogRecord> ShippedLogs { get; } = new();
 
     public Shipped<Activity> ShippedSpans { get; } = new();
@@ -116,6 +118,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
                 .ConfigurePrimaryHttpMessageHandler(() => Brevo)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddSingleton<IErasureLedger>(Ledger);
+            services.AddSingleton<IAttachmentFiles>(AttachmentFiles);
         });
     }
 }
