@@ -66,7 +66,8 @@ public class PendingDeletionTests : ApiTests
         var passed = new List<string>();
         foreach (var route in routes.Where(route => route.Template != "/api/v1/auth/cancel-deletion"))
         {
-            using var response = await SendWithTokenAsync(route.HttpMethod, route.Filled(), await StartSessionAsync(ActorId));
+            using var response = await SendWithTokenAsync(
+                route.HttpMethod, route.Filled(), await StartSessionAsync(ActorId), headers: BrowserHeaders());
             if (response.StatusCode != HttpStatusCode.Forbidden)
             {
                 passed.Add(route.ToString());

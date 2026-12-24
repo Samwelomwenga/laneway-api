@@ -537,7 +537,11 @@ public abstract class ApiTests : IAsyncLifetime
     }
 
     protected async Task<HttpResponseMessage> SendWithTokenAsync(
-        HttpMethod method, string path, string token, object? body = null)
+        HttpMethod method,
+        string path,
+        string token,
+        object? body = null,
+        IReadOnlyDictionary<string, string>? headers = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null)
@@ -546,6 +550,10 @@ public abstract class ApiTests : IAsyncLifetime
         }
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (headers is not null)
+        {
+            AddHeaders(request, headers);
+        }
 
         return await Client.SendAsync(request);
     }

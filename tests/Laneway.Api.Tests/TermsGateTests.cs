@@ -21,7 +21,7 @@ public class TermsGateTests : ApiTests
         foreach (var route in routes)
         {
             using var response = await SendWithTokenAsync(
-                route.HttpMethod, route.Filled(), await StartSessionAsync(ActorId));
+                route.HttpMethod, route.Filled(), await StartSessionAsync(ActorId), headers: BrowserHeaders());
             if (response.StatusCode != HttpStatusCode.Forbidden)
             {
                 passed.Add(route.ToString());
