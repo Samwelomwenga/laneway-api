@@ -11,19 +11,36 @@ public sealed record DataExportStart(ApiResponse<object?>? Refused, TimeSpan? Re
 
 public interface IDataExportService
 {
-    Task<DataExportStart> StartAsync(Guid userId, CancellationToken token);
+    Task<DataExportStart> StartAsync(Guid userId, Guid sessionId, DataExportWrite write, CancellationToken token);
 }
 
 public sealed class DataExportService(
-    ApplicationDbContext context, ExportSlots slots, IAttachmentFiles files, TimeProvider time) : IDataExportService
+    ApplicationDbContext context,
+    IAuthService auth,
+    ExportSlots slots,
+    IAttachmentFiles files,
+    TimeProvider time) : IDataExportService
 {
     public static readonly TimeSpan BusyRetryAfter = TimeSpan.FromSeconds(30);
 
     private static readonly string Busy =
         $"Too many downloads are running. Try again in {BusyRetryAfter.TotalSeconds:0} seconds.";
 
-    public async Task<DataExportStart> StartAsync(Guid userId, CancellationToken token)
+    public async Task<DataExportStart> StartAsync(
+        Guid userId, Guid sessionId, DataExportWrite write, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(write);
+
+        var check = await auth.CheckPasswordAsync(userId, sessionId, write.Password, PasswordCheckedEndpoint.DataExport);
+        if (!check.Response.Success)
+        {
+            var refused = check.Response;
+            return new DataExportStart(
+                ApiResponse<object?>.ErrorResponse(refused.Message, refused.StatusCode, refused.Errors),
+                check.RetryAfter,
+                null);
+        }
+
         if (slots.TryTake() is not { } slot)
         {
             return new DataExportStart(

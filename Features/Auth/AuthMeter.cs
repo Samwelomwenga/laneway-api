@@ -72,6 +72,7 @@ public sealed class AuthMeter
                 PasswordCheckedEndpoint.ChangeEmail => "change_email",
                 PasswordCheckedEndpoint.DeleteUser => "delete_user",
                 PasswordCheckedEndpoint.UndoEmailChange => "undo_email_change",
+                PasswordCheckedEndpoint.DataExport => "data_export",
                 _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, null)
             }),
             new KeyValuePair<string, object?>("blocked", blocked));
@@ -115,7 +116,8 @@ public enum PasswordCheckedEndpoint
     ChangePassword,
     ChangeEmail,
     DeleteUser,
-    UndoEmailChange
+    UndoEmailChange,
+    DataExport
 }
 
 public enum RefreshResult

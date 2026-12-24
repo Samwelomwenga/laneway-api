@@ -10,11 +10,13 @@ public class DataExportController(IDataExportService exports, Actor actor) : Api
 {
     [HttpPost]
     [CsrfChecked]
+    [RateLimited(RateLimits.PasswordCheck)]
     [OpenBeforeTermsAccepted]
     [OpenWhilePendingDeletion]
-    public async Task<ActionResult> Export()
+    public async Task<ActionResult> Export([FromBody] DataExportDto exportDto)
     {
-        var start = await exports.StartAsync(actor.Id, HttpContext.RequestAborted);
+        var start = await exports.StartAsync(
+            actor.Id, actor.SessionId, DataExportWrite.Of(exportDto), HttpContext.RequestAborted);
         if (start.Run is not { } run)
         {
             if (start.RetryAfter is { } retryAfter)

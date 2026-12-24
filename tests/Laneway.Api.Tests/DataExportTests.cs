@@ -12,6 +12,8 @@ public class DataExportTests : ApiTests
 {
     private const string ExportPath = "/api/v1/data-export";
 
+    private static readonly object ExportBody = new { password = TestUser.Password };
+
     public DataExportTests(TestStack stack) : base(stack)
     {
     }
@@ -40,7 +42,7 @@ public class DataExportTests : ApiTests
         await SeedInviteAsync(workspace.Id, "jane.doe@example.org");
 
         using var response = await SendWithTokenAsync(
-            HttpMethod.Post, ExportPath, ActorUser.AccessToken, headers: BrowserHeaders());
+            HttpMethod.Post, ExportPath, ActorUser.AccessToken, ExportBody, BrowserHeaders());
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
@@ -125,7 +127,7 @@ public class DataExportTests : ApiTests
         var taken = Enumerable.Range(0, ExportSlots.Count).Select(_ => slots.TryTake()).ToList();
 
         using var refused = await SendWithTokenAsync(
-            HttpMethod.Post, ExportPath, ActorUser.AccessToken, headers: BrowserHeaders());
+            HttpMethod.Post, ExportPath, ActorUser.AccessToken, ExportBody, BrowserHeaders());
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
         Assert.Equal(TimeSpan.FromSeconds(30), refused.Headers.RetryAfter?.Delta);
@@ -133,7 +135,7 @@ public class DataExportTests : ApiTests
         Assert.False(await FromDatabaseAsync(database => database.ExportRecords.AnyAsync()));
         taken[0]!.Dispose();
         using var accepted = await SendWithTokenAsync(
-            HttpMethod.Post, ExportPath, ActorUser.AccessToken, headers: BrowserHeaders());
+            HttpMethod.Post, ExportPath, ActorUser.AccessToken, ExportBody, BrowserHeaders());
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         taken.ForEach(slot => slot?.Dispose());
     }

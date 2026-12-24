@@ -9,7 +9,7 @@ Every request except a CORS preflight falls under at least one written limit. Th
 | `refresh` | `POST /api/v1/auth/refresh` | IP | 60 per minute |
 | `username-check` | `GET /api/v1/auth/username-available` | IP | 30 per minute |
 | `email-request` | `POST /api/v1/auth/resend-verification`, `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/delete-request` | IP | 10 per hour |
-| `password-check` | `change-password`, `change-email`, `delete-user` | `sub` | 5 per minute |
+| `password-check` | `change-password`, `change-email`, `delete-user`, `POST /api/v1/data-export` | `sub` | 5 per minute |
 | `add-member` | `POST /api/v1/workspaces/{id}/members`, `POST /api/v1/boards/{id}/members` | `sub` | 20 per minute |
 | `webhook` | `POST /api/v1/webhooks/brevo` | IP | 600 per minute |
 | `signed-in` | every request with a valid token | `sub` | 300 per minute |

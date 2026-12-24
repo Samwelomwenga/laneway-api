@@ -178,7 +178,7 @@ An unverified user who sends the right password gets a 403 and logs `SignInFaile
 
 `SignInFailed` has `blocked: true` when the user was in a sign-in block, whatever password they sent. An unknown email always has `blocked: false`. `SignInBlockStarted` logs when a block starts, on every 5th wrong password since the count last reset. `failureCount` is the count that started the block, and `blockedUntil` is when it ends. Attempts during a block don't add to the count. A successful sign-in resets the count, and so do 12 hours with no wrong password.
 
-`PasswordCheckFailed` is a wrong password, or any password during a sign-in block, sent to change password, change email, or delete user. `sid` is the session that sent it. A wrong password there counts toward the sign-in block, so it can also log `SignInBlockStarted`. `blocked: true` means the request got a 429 because a block was running. A wrong recent password sent to undo email change logs it with no `sid`, since no session sent it. It counts toward the sign-in block too. A running block never stops an undo, so there `blocked: true` only says a block was running.
+`PasswordCheckFailed` is a wrong password, or any password during a sign-in block, sent to change password, change email, delete user, or the data export. `sid` is the session that sent it. A wrong password there counts toward the sign-in block, so it can also log `SignInBlockStarted`. `blocked: true` means the request got a 429 because a block was running. A wrong recent password sent to undo email change logs it with no `sid`, since no session sent it. It counts toward the sign-in block too. A running block never stops an undo, so there `blocked: true` only says a block was running.
 
 `PasswordChanged`, `DeletionRequested`, and `DeletionCancelled` log the action itself, with the `sid` when a session made it. `DeletionRequested` means the user is now pending deletion. Nothing is erased yet. `DeletionCancelled` logs only when a deletion date was cleared, so a cancel from a user who isn't pending logs nothing. A password reset logs `PasswordChanged` with no `sid`, since a link made the change and no session did. Confirming a delete link logs `DeletionRequested` with no `sid` for the same reason. `EmailChanged` logs when someone uses the confirm link, so it has no `sid` either. Asking for a change logs nothing, because nothing on the account changes yet. `EmailChanged` never logs either email. `EmailChangeUndone` logs when someone uses an undo link, with no `sid` and no email. It also covers the new password the undo sets, so no `PasswordChanged` logs. It logs at Warning, since an undo means someone the owner didn't trust changed the address.
 
@@ -346,7 +346,7 @@ A `System.Diagnostics.Metrics` meter named `Laneway.Auth`. Counter tags hold onl
 |---|---|
 | `laneway.auth.sign_in.attempts` | `result`: `succeeded`, `wrong_password`, `unknown_account`, `blocked`, or `unverified` |
 | `laneway.auth.sign_in.blocks` | none |
-| `laneway.auth.password_check.failures` | `endpoint`: `change_password`, `change_email`, `delete_user`, or `undo_email_change`. `blocked`: `true` or `false` |
+| `laneway.auth.password_check.failures` | `endpoint`: `change_password`, `change_email`, `delete_user`, `undo_email_change`, or `data_export`. `blocked`: `true` or `false` |
 | `laneway.auth.breached_check.unavailable` | none |
 | `laneway.auth.refresh` | `result`: `rotated`, `superseded`, `reused`, or `rejected` |
 | `laneway.auth.csrf.rejections` | `check`: `header`, `origin`, or `fetch_site` |

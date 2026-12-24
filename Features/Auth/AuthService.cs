@@ -26,6 +26,8 @@ public interface IAuthService
     Task<ApiResponse<object?>> AskToDeleteAsync(string email);
     Task<ApiResponse<DeleteRequestDto>> PreviewDeleteRequestAsync(string token);
     Task<AuthReply<bool>> ConfirmDeleteRequestAsync(string token);
+    Task<AuthReply<bool>> CheckPasswordAsync(
+        Guid userId, Guid sessionId, string password, PasswordCheckedEndpoint endpoint);
 }
 
 public sealed class AuthService(
@@ -1057,6 +1059,11 @@ public sealed class AuthService(
             _log.SessionEnded(userId, sessionId, reason);
         }
     }
+
+    public Task<AuthReply<bool>> CheckPasswordAsync(
+        Guid userId, Guid sessionId, string password, PasswordCheckedEndpoint endpoint) =>
+        WithPasswordAsync(userId, sessionId, password, endpoint, (_, _) =>
+            Task.FromResult(AuthReply.Of(ApiResponse<bool>.SuccessResponse(true, "Password checked"))));
 
     private async Task<AuthReply<bool>> WithPasswordAsync(
         Guid userId,

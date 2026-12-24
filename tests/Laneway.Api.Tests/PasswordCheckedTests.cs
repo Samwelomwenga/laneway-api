@@ -20,7 +20,7 @@ public class PasswordCheckedTests : ApiTests
     {
     }
 
-    public static TheoryData<string> Endpoints => ["change-password", "change-email", "delete-user"];
+    public static TheoryData<string> Endpoints => ["change-password", "change-email", "delete-user", "data-export"];
 
     [Fact]
     public async Task Change_password_swaps_the_password_and_keeps_the_callers_session()
@@ -238,7 +238,13 @@ public class PasswordCheckedTests : ApiTests
         using var response = await CheckAsync(endpoint, TestUser.Password);
 
         Assert.Equal(
-            endpoint == "change-email" ? HttpStatusCode.Accepted : HttpStatusCode.NoContent, response.StatusCode);
+            endpoint switch
+            {
+                "change-email" => HttpStatusCode.Accepted,
+                "data-export" => HttpStatusCode.OK,
+                _ => HttpStatusCode.NoContent
+            },
+            response.StatusCode);
         var user = await ActorRowAsync();
         Assert.Equal(0, user.FailedSignInCount);
         Assert.Null(user.LastFailedSignInAt);
@@ -321,6 +327,8 @@ public class PasswordCheckedTests : ApiTests
         "change-password" => ChangePasswordAsync(password, NewPassword),
         "change-email" => PostAsync("/api/v1/auth/change-email", new { password, newEmail = NewEmail() }),
         "delete-user" => PostAsync("/api/v1/auth/delete-user", new { password }),
+        "data-export" => SendWithTokenAsync(
+            HttpMethod.Post, "/api/v1/data-export", ActorUser.AccessToken, new { password }, BrowserHeaders()),
         _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, null)
     };
 
