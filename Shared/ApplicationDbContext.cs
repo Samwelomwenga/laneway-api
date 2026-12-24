@@ -28,6 +28,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<Delivery> Deliveries { get; set; }
     public DbSet<Suppression> Suppressions { get; set; }
     public DbSet<BrevoLogDelete> BrevoLogDeletes { get; set; }
+    public DbSet<LedgerWrite> LedgerWrites { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<Account> Accounts { get; set; }
     public DbSet<Session> Sessions { get; set; }
@@ -384,6 +385,14 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
             entity.Property(d => d.CreatedAt).HasColumnType("timestamp with time zone");
             entity.Property(d => d.NextAttemptAt).HasColumnType("timestamp with time zone");
             entity.HasIndex(d => d.NextAttemptAt);
+        });
+
+        modelBuilder.Entity<LedgerWrite>(entity =>
+        {
+            entity.Property(w => w.DeletionDate).HasColumnType("timestamp with time zone");
+            entity.Property(w => w.CreatedAt).HasColumnType("timestamp with time zone");
+            entity.Property(w => w.NextAttemptAt).HasColumnType("timestamp with time zone");
+            entity.HasIndex(w => w.NextAttemptAt);
         });
 
         modelBuilder.Entity<Suppression>(entity =>

@@ -77,6 +77,7 @@ builder.Services.AddHostedService(provider => provider.GetRequiredService<Invite
 builder.Services.AddSingleton<AccountPurger>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AccountPurger>());
 builder.Services.AddSingleton<ErasureSignal>();
+builder.Services.AddSingleton<IErasureLedger, SupabaseErasureLedger>();
 builder.Services.AddHostedService<ErasureWorker>();
 builder.Services.AddSingleton<Passwords>();
 builder.Services.AddHttpClient<BreachedPasswords>(BreachedPasswords.Configure).RemoveAllLoggers();

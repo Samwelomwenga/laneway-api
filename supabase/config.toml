@@ -25,6 +25,9 @@ file_size_limit = "10MiB"
 public = false
 file_size_limit = "10MiB"
 
+[storage.buckets.erasure-ledger]
+public = false
+
 [storage.buckets.attachments-test]
 public = false
 file_size_limit = "10MiB"

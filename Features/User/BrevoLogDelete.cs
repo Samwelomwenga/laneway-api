@@ -1,6 +1,6 @@
 namespace Laneway.Api;
 
-public class BrevoLogDelete
+public class BrevoLogDelete : IOutboxRow
 {
     public static TimeSpan GiveUpAfter { get; } = TimeSpan.FromDays(30);
 

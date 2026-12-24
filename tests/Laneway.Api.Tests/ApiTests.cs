@@ -47,6 +47,8 @@ public abstract class ApiTests : IAsyncLifetime
 
     internal BrevoStub Brevo => Factory.Brevo;
 
+    internal LedgerStub Ledger => Factory.Ledger;
+
     internal Shipped<LogRecord> ShippedLogs => Factory.ShippedLogs;
 
     internal Shipped<Activity> ShippedSpans => Factory.ShippedSpans;

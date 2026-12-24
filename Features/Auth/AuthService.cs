@@ -36,6 +36,7 @@ public sealed class AuthService(
     AuthMeter meter,
     Messages messages,
     Invites invites,
+    ErasureSignal erasures,
     TimeProvider time,
     ILoggerFactory loggers) : IAuthService
 {
@@ -836,7 +837,12 @@ public sealed class AuthService(
     {
         ArgumentNullException.ThrowIfNull(write);
 
-        return WithPasswordAsync(userId, sessionId, write.Password, PasswordCheckedEndpoint.DeleteUser, async (user, now) =>
+        return DeleteUserWithPasswordAsync(userId, sessionId, write.Password);
+    }
+
+    private async Task<AuthReply<bool>> DeleteUserWithPasswordAsync(Guid userId, Guid sessionId, string password)
+    {
+        var reply = await WithPasswordAsync(userId, sessionId, password, PasswordCheckedEndpoint.DeleteUser, async (user, now) =>
         {
             var soleAdmin = await database.SoleAdminPlacesAsync(userId);
             if (soleAdmin.Any)
@@ -847,6 +853,8 @@ public sealed class AuthService(
             await ScheduleDeletionAsync(user, sessionId, now);
             return NoContent("Deletion scheduled", AuthCookiesChange.Cleared);
         });
+        erasures.Poke();
+        return reply;
     }
 
     private async Task ScheduleDeletionAsync(User user, Guid? sessionId, DateTime now)
@@ -859,6 +867,7 @@ public sealed class AuthService(
             .SetProperty(e => e.UpdatedBy, user.Id));
         var ended = await EndAllAsync(user.Id, keep: null, SessionEndReason.DeletionRequested, now);
         messages.Add(new DeletionScheduled(user.Id, deletionDate, user.TimeZone));
+        database.LedgerWrites.Add(LedgerWriteFor(user.Id, LedgerEventKind.Requested, deletionDate, now));
         await database.SaveChangesAsync();
 
         _log.DeletionRequested(user.Id, sessionId);
@@ -944,6 +953,7 @@ public sealed class AuthService(
         await database.AuthTokens.Where(t => t.TokenHash == hash).ExecuteDeleteAsync();
         await ScheduleDeletionAsync(user, sessionId: null, now);
         await transaction.CommitAsync();
+        erasures.Poke();
         return NoContent("Deletion scheduled", AuthCookiesChange.None);
     }
 
@@ -957,19 +967,34 @@ public sealed class AuthService(
 
     public async Task<AuthReply<bool>> CancelDeletionAsync(Guid userId, Guid sessionId)
     {
-        var cancelled = await database.Users
-            .Where(u => u.Id == userId && u.DeletionDate != null)
-            .ExecuteUpdateAsync(u => u
-                .SetProperty(e => e.DeletionDate, (DateTime?)null)
-                .SetProperty(e => e.UpdatedAt, time.GetUtcNow().UtcDateTime)
-                .SetProperty(e => e.UpdatedBy, userId));
-        if (cancelled == 1)
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(userId);
+        var deletionDate = await database.Users
+            .Where(u => u.Id == userId)
+            .Select(u => u.DeletionDate)
+            .SingleOrDefaultAsync();
+        if (deletionDate is not { } cancelledDate)
         {
-            _log.DeletionCancelled(userId, sessionId);
+            return NoContent("Deletion cancelled", AuthCookiesChange.None);
         }
 
+        await database.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(e => e.DeletionDate, (DateTime?)null)
+                .SetProperty(e => e.UpdatedAt, now)
+                .SetProperty(e => e.UpdatedBy, userId));
+        database.LedgerWrites.Add(LedgerWriteFor(userId, LedgerEventKind.Cancelled, cancelledDate, now));
+        await database.SaveChangesAsync();
+        await transaction.CommitAsync();
+        erasures.Poke();
+        _log.DeletionCancelled(userId, sessionId);
         return NoContent("Deletion cancelled", AuthCookiesChange.None);
     }
+
+    private static LedgerWrite LedgerWriteFor(Guid userId, LedgerEventKind kind, DateTime deletionDate, DateTime now) =>
+        new() { UserId = userId, Kind = kind, DeletionDate = deletionDate, CreatedAt = now, NextAttemptAt = now };
 
     public async Task<ApiResponse<List<SessionDto>>> ListSessionsAsync(Guid userId, Guid currentSessionId)
     {

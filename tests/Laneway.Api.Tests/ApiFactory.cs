@@ -48,6 +48,8 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
 
     public BrevoStub Brevo { get; } = new();
 
+    public LedgerStub Ledger { get; } = new();
+
     public Shipped<LogRecord> ShippedLogs { get; } = new();
 
     public Shipped<Activity> ShippedSpans { get; } = new();
@@ -113,6 +115,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddHttpClient<IEmailProvider, BrevoEmail>()
                 .ConfigurePrimaryHttpMessageHandler(() => Brevo)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+            services.AddSingleton<IErasureLedger>(Ledger);
         });
     }
 }
