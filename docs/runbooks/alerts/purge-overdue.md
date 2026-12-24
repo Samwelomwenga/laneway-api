@@ -13,10 +13,10 @@ A user still in the database a day after their date breaks the [retention schedu
 In `grafanacloud-lanewayapi-logs`, over the last day:
 
 ```logql
-{service_name="laneway-api", deployment_environment_name="production"} | scope_name="Laneway.Api.AccountPurger" | event_name=~"PurgeFailed|PurgeOverdue|SweepFailed"
+{service_name="laneway-api", deployment_environment_name="production"} | scope_name="Laneway.Api.AccountPurger" | event_name=~"PurgeFailed|PurgeOverdue|SweepFailed|LedgerReplayFailed"
 ```
 
-`PurgeFailed` names the user in `UserId` and carries the exception. `SweepFailed` means the run failed before it reached any user, most often because the database was down.
+`PurgeFailed` names the user in `UserId` and carries the exception. `SweepFailed` means the run failed before it reached any user, most often because the database was down. `LedgerReplayFailed` means the first run after a start couldn't read the erasure ledger in Supabase, so no run purges anyone until it can.
 
 ## Telling noise from attack
 
@@ -27,8 +27,9 @@ An attack looks like a purge blocked on purpose, such as a trigger or a long-hel
 ## What to do
 
 1. Read the `PurgeFailed` exception. A constraint or a missing column after a deploy means a migration changed something the purge touches. Fix the purge, ship it, and the next hourly run retries the user.
-2. With no `PurgeFailed` lines, check that the API is running and `SweepFailed` is quiet. A purger that never runs logs nothing per user.
-3. The alert clears once a run logs no `PurgeOverdue`, within 2 hours of the fix.
+2. With `LedgerReplayFailed` lines, read the exception. A missing `erasure-ledger` bucket, a rotated service role key, or a Supabase outage are the likely causes. Fix it and the next hourly run replays and purges.
+3. With no `PurgeFailed` lines, check that the API is running and `SweepFailed` is quiet. A purger that never runs logs nothing per user.
+4. The alert clears once a run logs no `PurgeOverdue`, within 2 hours of the fix.
 
 ## When to escalate
 

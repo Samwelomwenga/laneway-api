@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,14 @@ public sealed partial class AccountPurger : BackgroundService
         Message = "Purged user {UserId}.")]
     private static partial void UserPurged(ILogger logger, Guid userId);
 
+    [LoggerMessage(EventId = 5, EventName = "LedgerReplayed", Level = LogLevel.Information,
+        Message = "Replayed the erasure ledger: read {Events} events and changed {Applied} users.")]
+    private static partial void LedgerReplayed(ILogger logger, int events, int applied);
+
+    [LoggerMessage(EventId = 6, EventName = "LedgerReplayFailed", Level = LogLevel.Warning,
+        Message = "Replaying the erasure ledger failed, so this run purges nobody. The next run retries it.")]
+    private static partial void LedgerReplayFailed(ILogger logger, Exception exception);
+
     public static readonly TimeSpan OverdueAfter = TimeSpan.FromDays(1);
 
     private const int ActivityBatchSize = 500;
@@ -30,13 +39,21 @@ public sealed partial class AccountPurger : BackgroundService
 
     private readonly IServiceScopeFactory _scopes;
     private readonly ErasureSignal _erasures;
+    private readonly IErasureLedger _ledger;
     private readonly TimeProvider _time;
     private readonly ILogger<AccountPurger> _logger;
+    private bool _replayed;
 
-    public AccountPurger(IServiceScopeFactory scopes, ErasureSignal erasures, TimeProvider time, ILogger<AccountPurger> logger)
+    public AccountPurger(
+        IServiceScopeFactory scopes,
+        ErasureSignal erasures,
+        IErasureLedger ledger,
+        TimeProvider time,
+        ILogger<AccountPurger> logger)
     {
         _scopes = scopes;
         _erasures = erasures;
+        _ledger = ledger;
         _time = time;
         _logger = logger;
     }
@@ -60,6 +77,24 @@ public sealed partial class AccountPurger : BackgroundService
     public async Task<int> PurgeAsync(CancellationToken token)
     {
         var now = _time.GetUtcNow().UtcDateTime;
+        _replayed = _replayed || await TryReplayLedgerAsync(now, token);
+        var purged = _replayed ? await PurgeDueAsync(now, token) : 0;
+
+        await using (var scope = _scopes.CreateAsyncScope())
+        {
+            var overdue = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
+                .CountAsync(User.DueForPurgeAt(now - OverdueAfter), token);
+            if (overdue > 0)
+            {
+                PurgeOverdue(_logger, overdue);
+            }
+        }
+
+        return purged;
+    }
+
+    private async Task<int> PurgeDueAsync(DateTime now, CancellationToken token)
+    {
         List<Guid> due;
         await using (var scope = _scopes.CreateAsyncScope())
         {
@@ -94,17 +129,68 @@ public sealed partial class AccountPurger : BackgroundService
             }
         }
 
-        await using (var scope = _scopes.CreateAsyncScope())
+        return purged;
+    }
+
+    private async Task<bool> TryReplayLedgerAsync(DateTime now, CancellationToken token)
+    {
+        try
         {
-            var overdue = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
-                .CountAsync(User.DueForPurgeAt(now - OverdueAfter), token);
-            if (overdue > 0)
-            {
-                PurgeOverdue(_logger, overdue);
-            }
+            await ReplayLedgerAsync(now, token);
+            return true;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LedgerReplayFailed(_logger, exception);
+            return false;
+        }
+    }
+
+    // The replay runs before any purge. Otherwise a user whose cancel the restore lost gets purged. See ADR 0018.
+    private async Task ReplayLedgerAsync(DateTime now, CancellationToken token)
+    {
+        await using var scope = _scopes.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        List<LedgerEvent> events;
+        List<(Guid Id, DateTime? DeletionDate)> stored;
+
+        // One snapshot holds both the stored dates and the events the worker hasn't written yet. The worker deletes a
+        // row only after its ledger write. So a row gone before the snapshot is in the ledger, and the ledger read
+        // comes after the snapshot starts.
+        await using (var snapshot = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token))
+        {
+            events = await context.LedgerWrites
+                .Select(w => new LedgerEvent(w.UserId, w.Kind, w.DeletionDate, w.CreatedAt))
+                .ToListAsync(token);
+            events.AddRange(await _ledger.ReadAsync(token));
+            var ids = events.Select(e => e.UserId).Distinct().ToList();
+            stored = (await context.Users
+                    .Where(user => ids.Contains(user.Id) && user.PurgedAt == null)
+                    .Select(user => new { user.Id, user.DeletionDate })
+                    .ToListAsync(token))
+                .ConvertAll(user => (user.Id, user.DeletionDate));
+            await snapshot.CommitAsync(token);
         }
 
-        return purged;
+        var byUser = events.ToLookup(e => e.UserId);
+        var applied = 0;
+        foreach (var (userId, deletionDate) in stored)
+        {
+            var step = LedgerReplay.StepFor(deletionDate, byUser[userId]);
+            if (step.Action == ReplayAction.Keep)
+            {
+                continue;
+            }
+
+            applied += await context.Users
+                .Where(u => u.Id == userId && u.DeletionDate == deletionDate && u.PurgedAt == null)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(u => u.DeletionDate, step.DeletionDate)
+                    .SetProperty(u => u.UpdatedAt, now)
+                    .SetProperty(u => u.UpdatedBy, userId), token);
+        }
+
+        LedgerReplayed(_logger, events.Count, applied);
     }
 
     private async Task<bool> PurgeUserAsync(Guid userId, DateTime now, CancellationToken token)
