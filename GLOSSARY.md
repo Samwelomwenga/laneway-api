@@ -107,7 +107,7 @@ A board member who isn't a member of the board's workspace. Being a guest is a s
 _Avoid_: External member, outside collaborator
 
 **Former reader**:
-A user who was a member of a workspace or board when it was deleted. A deleted Workspace or Public board also keeps every member of its workspace. Former readers keep reading its activity. Someone who joins the workspace later doesn't.
+A user who was a member of a workspace or board when it was deleted. A deleted Workspace or Public board also keeps every member of its workspace. Former readers keep reading its activity for 90 days after the deletion. Someone who joins the workspace later doesn't.
 _Avoid_: Past member
 
 **Visibility**:
