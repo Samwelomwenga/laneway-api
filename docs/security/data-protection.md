@@ -98,7 +98,7 @@ Four kinds of processing rest on legitimate interest, under s.30(1)(b)(vi) for t
 
 The controller handles every rights request by hand from privacy@samwelomwenga.com. Nothing in the product handles them.
 
-The export and Pending deletion arrive with the accounts and export PR of the data protection build. Until it ships, the controller answers access, portability, and erasure requests by hand, since Leave Laneway today keeps the user row, as [the retention schedule](retention.md) says.
+The API now has the export, `POST /api/v1/data-export`, and Pending deletion, with its purge. The screens that call them, the Profile button, Leave Laneway, and `/delete-account`, ship with the UI PR of the data protection build. Until then, the controller answers access, portability, and erasure requests by hand.
 
 Identity:
 

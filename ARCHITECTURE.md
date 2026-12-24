@@ -28,7 +28,7 @@ Wires every service, filter, and hosted service. It refuses to start without a c
 
 ### `Features/<Slice>/`
 
-One folder per area of the product: `Account`, `Activity`, `Attachment`, `Auth`, `Board`, `Card`, `CheckItem`, `Checklist`, `Comment`, `CopyJob`, `Label`, `List`, `Membership`, `Message`, `Terms`, `User`, and `WorkSpace`. A slice holds its own files, named after the slice:
+One folder per area of the product: `Account`, `Activity`, `Attachment`, `Auth`, `Board`, `Card`, `CheckItem`, `Checklist`, `Comment`, `CopyJob`, `DataExport`, `Label`, `List`, `Membership`, `Message`, `Terms`, `User`, and `WorkSpace`. A slice holds its own files, named after the slice:
 
 - `<Slice>Controller.cs` maps routes to service calls and holds no rules.
 - `<Slice>Dtos.cs` holds the request and response shapes.
@@ -37,7 +37,7 @@ One folder per area of the product: `Account`, `Activity`, `Attachment`, `Auth`,
 - `<Slice>Service.cs` holds the interface and the class that does the work.
 - The entity, such as `Card.cs`.
 
-`Membership` also holds `Readable`, the authorization queries every other slice calls. `Message` holds the outgoing email queue and the Brevo webhook. `CopyJob` holds the worker that runs list and board copies. `Terms` holds the current terms and privacy policy versions and each user's terms acceptances. Its `TermsGate` middleware answers `403 termsNotAccepted` to a signed-in user on older terms, except on routes marked `OpenBeforeTermsAccepted`. `User` holds `DeletionGate`, which runs before `TermsGate` and answers `403 pendingDeletion` to a user pending deletion, except on routes marked `OpenWhilePendingDeletion`.
+`Membership` also holds `Readable`, the authorization queries every other slice calls. `Message` holds the outgoing email queue and the Brevo webhook. `CopyJob` holds the worker that runs list and board copies. `DataExport` streams a zip of everything Laneway holds about the signed-in user, at most 3 at once, and keeps an export record of each. `Terms` holds the current terms and privacy policy versions and each user's terms acceptances. Its `TermsGate` middleware answers `403 termsNotAccepted` to a signed-in user on older terms, except on routes marked `OpenBeforeTermsAccepted`. `User` holds `DeletionGate`, which runs before `TermsGate` and answers `403 pendingDeletion` to a user pending deletion, except on routes marked `OpenWhilePendingDeletion`.
 
 ### `Shared/`
 
@@ -81,11 +81,11 @@ These hold everywhere in the code today.
 - **A change and its activity entry commit together.** A service opens a transaction, writes the change, adds the activity entry through `ActivityWriter`, and commits once.
 - **A position is only an order.** `Placements` turns `top`, `bottom`, or a `before` or `after` neighbor into a number with gaps of 65536 between items. Placing locks the board and list rows first, so two moves at once can't land on the same spot.
 - **Archived items are read-only.** Writes to an archived item, or creates under one, fail with an error from `ArchiveErrors`.
-- **One envelope.** Every response, success or error, is an `ApiResponse<T>` with `success`, `message`, `data`, `statusCode`, and `errors`.
+- **One envelope.** Every response, success or error, is an `ApiResponse<T>` with `success`, `message`, `data`, `statusCode`, and `errors`. The one exception is the data export's zip. Its refusals still come in the envelope, before the first byte.
 
 ## Cross-cutting concerns
 
-- **Background work.** `CopyJobWorker` runs list and board copies, [ADR 0003](docs/adr/0003-list-and-board-copies-run-as-background-jobs.md). `DeliveryWorker` sends queued email through Brevo. `SessionSweeper`, `AuthSweeper`, and `InviteSweeper` delete expired rows. `DeletedPlaceSweeper` deletes a deleted workspace's or board's activity and former readers 90 days after the deletion. `AccountPurger` erases each user past their deletion date, one transaction per user. `ErasureWorker` then asks Brevo to delete that address's email logs, and retries for up to 30 days. It also writes each deletion request and cancel to the erasure ledger in Supabase, which the purger replays on its first run after a start, [ADR 0018](docs/adr/0018-the-erasure-ledger-lives-outside-postgres.md). `PendingObjectDrainer` deletes storage objects queued for deletion and retries a failed batch on its next run. [docs/security/retention.md](docs/security/retention.md) says how long each store keeps personal data and which of these removes it.
+- **Background work.** `CopyJobWorker` runs list and board copies, [ADR 0003](docs/adr/0003-list-and-board-copies-run-as-background-jobs.md). `DeliveryWorker` sends queued email through Brevo. `SessionSweeper`, `AuthSweeper`, and `InviteSweeper` delete expired rows. `DeletedPlaceSweeper` deletes a deleted workspace's or board's activity and former readers 90 days after the deletion. `ExportRecordSweeper` deletes export records a year after the export. `AccountPurger` erases each user past their deletion date, one transaction per user. `ErasureWorker` then asks Brevo to delete that address's email logs, and retries for up to 30 days. It also writes each deletion request and cancel to the erasure ledger in Supabase, which the purger replays on its first run after a start, [ADR 0018](docs/adr/0018-the-erasure-ledger-lives-outside-postgres.md). `PendingObjectDrainer` deletes storage objects queued for deletion and retries a failed batch on its next run. [docs/security/retention.md](docs/security/retention.md) says how long each store keeps personal data and which of these removes it.
 - **Data protection.** [docs/security/data-protection.md](docs/security/data-protection.md) holds the controller's records under the Kenya Data Protection Act: the transfer record, the balancing tests, and the rights procedure.
 - **Rate limits.** `Features/Auth/RateLimits.cs`. [docs/security/rate-limits.md](docs/security/rate-limits.md) lists each limit.
 - **Telemetry.** Serilog in front of the OpenTelemetry SDK, [ADR 0011](docs/adr/0011-serilog-in-front-of-the-otel-sdk.md). [docs/security/logging-inventory.md](docs/security/logging-inventory.md) lists what gets logged and what never does.
