@@ -226,6 +226,7 @@ public sealed partial class AccountPurger : BackgroundService
 
         await context.Accounts.IgnoreQueryFilters().Where(a => a.UserId == userId).ExecuteDeleteAsync(token);
         await context.TermsAcceptances.Where(a => a.UserId == userId).ExecuteDeleteAsync(token);
+        await context.ExportRecords.Where(r => r.UserId == userId).ExecuteDeleteAsync(token);
 
         await DeleteSoleMemberWorkspacesAsync(context, userId, now, token);
         await context.WorkspaceMembers.Where(m => m.UserId == userId).ExecuteDeleteAsync(token);

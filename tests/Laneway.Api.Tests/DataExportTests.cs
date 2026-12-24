@@ -138,6 +138,46 @@ public class DataExportTests : ApiTests
         taken.ForEach(slot => slot?.Dispose());
     }
 
+    [Fact]
+    public async Task Export_records_go_after_a_year_and_at_the_purge()
+    {
+        var leaver = await CreateUserAsync();
+        using (var leave = await PostAsync("/api/v1/auth/delete-user", new { password = TestUser.Password }, leaver))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, leave.StatusCode);
+        }
+
+        await SeedRecordAsync(ActorId, StoredNow());
+        await SeedRecordAsync(leaver.Id, StoredNow());
+        Time.Advance(TimeSpan.FromDays(1));
+        var later = await SeedRecordAsync(ActorId, StoredNow());
+        Time.Advance(User.DeletionWindow);
+        Assert.Equal(1, await Services.GetRequiredService<AccountPurger>().PurgeAsync(CancellationToken.None));
+        Assert.Equal(2, await RecordCountAsync());
+        Time.Advance(ExportRecordSweeper.KeptFor - User.DeletionWindow - TimeSpan.FromDays(1));
+        Assert.Equal(1, await Services.GetRequiredService<ExportRecordSweeper>().SweepAsync(CancellationToken.None));
+
+        Assert.Equal(
+            [later],
+            await FromDatabaseAsync(database => database.ExportRecords.Select(r => r.Id).ToListAsync()));
+    }
+
+    private Task<int> RecordCountAsync() => FromDatabaseAsync(database => database.ExportRecords.CountAsync());
+
+    private async Task<Guid> SeedRecordAsync(Guid userId, DateTime startedAt)
+    {
+        var id = Guid.NewGuid();
+        await FromDatabaseAsync(database =>
+        {
+            database.ExportRecords.Add(new ExportRecord
+            {
+                Id = id, UserId = userId, StartedAt = startedAt, CompletedAt = startedAt, FormatVersion = 1, FileCount = 17
+            });
+            return database.SaveChangesAsync();
+        });
+        return id;
+    }
+
     private async Task<Guid> SeedFileAsync(Guid cardId, string fileName, byte[]? bytes)
     {
         var id = Guid.NewGuid();

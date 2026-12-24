@@ -121,7 +121,7 @@ Each request starts a fresh root trace. The API ignores an inbound `traceparent`
 
 Deliveries and copy jobs store their origin's `traceparent`, which is the span that added the row. `DeliveryWorker` starts a `DeliveryAttempt` span under the `Laneway.Message` source for each send attempt, and `CopyJobWorker` starts a `CopyJobAttempt` span under `Laneway.CopyJob`. Each attempt is its own root trace with a link to that origin, so a retry hours later doesn't stretch the request's trace. A row added outside a request has no `traceparent`, and its span has no link. Brevo webhooks are requests with their own traces and no link to a delivery.
 
-Timed workers make a span only when a poll finds work. `DeliverySweep` and `CopyJobSweep` start a root span under their worker's source. `AuthSweeper`, `SessionSweeper`, `InviteSweeper`, `DeletedPlaceSweeper`, `AccountPurger`, `ErasureWorker`, and `PendingObjectDrainer` start one under `Laneway.Worker`. The sampler drops any database or HTTP client span with no parent, so an empty poll ships nothing. Its log entries, such as a failed poll, carry no trace id, and the category names the worker.
+Timed workers make a span only when a poll finds work. `DeliverySweep` and `CopyJobSweep` start a root span under their worker's source. `AuthSweeper`, `SessionSweeper`, `InviteSweeper`, `DeletedPlaceSweeper`, `ExportRecordSweeper`, `AccountPurger`, `ErasureWorker`, and `PendingObjectDrainer` start one under `Laneway.Worker`. The sampler drops any database or HTTP client span with no parent, so an empty poll ships nothing. Its log entries, such as a failed poll, carry no trace id, and the category names the worker.
 
 A passing health probe ships no spans. `ProbeTraceDrop` clears the Recorded flag on every span under a `/health/live` or `/health/ready` request unless the span itself failed. A failed probe ships its server span with error status, and the failed Postgres span when there is one.
 
@@ -298,6 +298,7 @@ Sweepers, drainers, copy jobs, and attachment cleanup log under their class name
 | `Laneway.Api.SessionSweeper` | 1 | `SweepFailed` | Warning | the exception |
 | `Laneway.Api.InviteSweeper` | 1 | `SweepFailed` | Warning | the exception |
 | `Laneway.Api.DeletedPlaceSweeper` | 1 | `SweepFailed` | Warning | the exception |
+| `Laneway.Api.ExportRecordSweeper` | 1 | `SweepFailed` | Warning | the exception |
 | `Laneway.Api.AccountPurger` | 1 | `SweepFailed` | Warning | the exception |
 | `Laneway.Api.AccountPurger` | 2 | `PurgeFailed` | Warning | `UserId`, and the exception |
 | `Laneway.Api.AccountPurger` | 3 | `PurgeOverdue` | Warning | `Overdue` |
