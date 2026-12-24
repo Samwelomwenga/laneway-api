@@ -26,6 +26,11 @@ public sealed class DataExportService(
     private static readonly string Busy =
         $"Too many downloads are running. Try again in {BusyRetryAfter.TotalSeconds:0} seconds.";
 
+    private const string Running = "A download is already running. Wait for it to finish.";
+
+    private static readonly string TooMany =
+        $"You can start {ExportAllowance.Starts} downloads a day. Try again after the Retry-After delay.";
+
     public async Task<DataExportStart> StartAsync(
         Guid userId, Guid sessionId, DataExportWrite write, CancellationToken token)
     {
@@ -41,25 +46,50 @@ public sealed class DataExportService(
                 null);
         }
 
-        if (slots.TryTake() is not { } slot)
+        if (slots.TryHold(userId) is not { } hold)
         {
-            return new DataExportStart(
-                ApiResponse<object?>.ErrorResponse(
-                    Busy, StatusCodes.Status503ServiceUnavailable, [new ApiError(null, ErrorCodes.ExportsBusy, Busy)]),
-                BusyRetryAfter,
-                null);
+            return Refuse(Running, StatusCodes.Status409Conflict, ErrorCodes.ExportRunning, retryAfter: null);
         }
 
+        IDisposable? slot = null;
         try
         {
+            if (await DailyRetryAfterAsync(userId, token) is { } wait)
+            {
+                hold.Dispose();
+                return Refuse(TooMany, StatusCodes.Status429TooManyRequests, ErrorCodes.TooManyExports, wait);
+            }
+
+            slot = slots.TryTake();
+            if (slot is null)
+            {
+                hold.Dispose();
+                return Refuse(Busy, StatusCodes.Status503ServiceUnavailable, ErrorCodes.ExportsBusy, BusyRetryAfter);
+            }
+
             var contents = await new ExportReader(context).ReadAsync(userId, Random.Shared, token);
-            return new DataExportStart(null, null, new DataExportRun(context, files, time, userId, contents, slot));
+            return new DataExportStart(null, null, new DataExportRun(context, files, time, userId, contents, [hold, slot]));
         }
         catch
         {
-            slot.Dispose();
+            slot?.Dispose();
+            hold.Dispose();
             throw;
         }
+    }
+
+    private static DataExportStart Refuse(string message, int status, string code, TimeSpan? retryAfter) =>
+        new(ApiResponse<object?>.ErrorResponse(message, status, [new ApiError(null, code, message)]), retryAfter, null);
+
+    private async Task<TimeSpan?> DailyRetryAfterAsync(Guid userId, CancellationToken token)
+    {
+        var now = time.GetUtcNow().UtcDateTime;
+        var since = now - ExportAllowance.Window;
+        var starts = await context.ExportRecords
+            .Where(r => r.UserId == userId && r.StartedAt > since)
+            .Select(r => r.StartedAt)
+            .ToListAsync(token);
+        return ExportAllowance.RetryAfter(starts, now);
     }
 }
 
@@ -69,7 +99,7 @@ public sealed class DataExportRun(
     TimeProvider time,
     Guid userId,
     ExportContents contents,
-    IDisposable slot) : IAsyncDisposable
+    IReadOnlyList<IDisposable> held) : IAsyncDisposable
 {
     private static readonly JsonSerializerOptions FileOptions = BuildFileOptions();
 
@@ -167,7 +197,11 @@ public sealed class DataExportRun(
 
     public ValueTask DisposeAsync()
     {
-        slot.Dispose();
+        foreach (var release in held)
+        {
+            release.Dispose();
+        }
+
         return ValueTask.CompletedTask;
     }
 

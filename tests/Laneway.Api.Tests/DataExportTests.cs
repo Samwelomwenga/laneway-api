@@ -141,6 +141,50 @@ public class DataExportTests : ApiTests
     }
 
     [Fact]
+    public async Task A_sixth_start_in_a_day_gets_429_tooManyExports_and_writes_no_record()
+    {
+        await SeedRecordAsync(ActorId, StoredNow());
+        Time.Advance(TimeSpan.FromHours(1));
+        for (var i = 0; i < 4; i++)
+        {
+            await SeedRecordAsync(ActorId, StoredNow());
+        }
+
+        Time.Advance(TimeSpan.FromHours(2));
+
+        using (var refused = await ExportAsync())
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+            Assert.Equal(TimeSpan.FromHours(21), refused.Headers.RetryAfter?.Delta);
+            var error = Assert.Single(await refused.ReadErrors());
+            Assert.Equal((null, ErrorCodes.TooManyExports), (error.Field, error.Code));
+        }
+
+        Assert.Equal(5, await RecordCountAsync());
+        Time.Advance(TimeSpan.FromHours(21));
+        using var accepted = await ExportAsync();
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_second_export_while_one_runs_gets_409_and_writes_no_record()
+    {
+        var running = Services.GetRequiredService<ExportSlots>().TryHold(ActorId);
+
+        using (var refused = await ExportAsync())
+        {
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            var error = Assert.Single(await refused.ReadErrors());
+            Assert.Equal((null, ErrorCodes.ExportRunning), (error.Field, error.Code));
+        }
+
+        Assert.Equal(0, await RecordCountAsync());
+        running!.Dispose();
+        using var accepted = await ExportAsync();
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+    }
+
+    [Fact]
     public async Task Export_records_go_after_a_year_and_at_the_purge()
     {
         var leaver = await CreateUserAsync();
@@ -163,6 +207,10 @@ public class DataExportTests : ApiTests
             [later],
             await FromDatabaseAsync(database => database.ExportRecords.Select(r => r.Id).ToListAsync()));
     }
+
+    private async Task<HttpResponseMessage> ExportAsync() =>
+        await SendWithTokenAsync(
+            HttpMethod.Post, ExportPath, await IssueTokenAsync(ActorUser), ExportBody, BrowserHeaders());
 
     private Task<int> RecordCountAsync() => FromDatabaseAsync(database => database.ExportRecords.CountAsync());
 
