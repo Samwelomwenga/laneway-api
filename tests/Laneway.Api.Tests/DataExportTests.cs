@@ -138,6 +138,19 @@ public class DataExportTests : ApiTests
     }
 
     [Fact]
+    public async Task The_export_lists_the_users_google_link()
+    {
+        await LinkGoogleAsync(ActorId, "actor-sub");
+        await LinkGoogleAsync((await CreateUserAsync()).Id, "other-sub");
+
+        var contents = await FromDatabaseAsync(database =>
+            new ExportReader(database).ReadAsync(ActorId, Random.Shared, CancellationToken.None));
+
+        Assert.Equal(
+            ("actor-sub", StoredNow()), (contents.Profile.GoogleAccountId, contents.Profile.GoogleLinkedAt));
+    }
+
+    [Fact]
     public async Task A_fourth_export_at_once_gets_503_with_retry_after_and_writes_no_record()
     {
         var slots = Services.GetRequiredService<ExportSlots>();

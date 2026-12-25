@@ -38,6 +38,8 @@ public sealed class ExportReader(ApplicationDbContext context)
             .OrderBy(a => a.CreatedAt)
             .Select(a => new ExportAccount(a.Id, a.Name, a.CreatedAt))
             .ToListAsync(token);
+        var google = await context.ExternalLogins.AsNoTracking()
+            .SingleOrDefaultAsync(l => l.UserId == userId && l.Provider == ExternalLoginProvider.Google, token);
         var passwordChangedAt = await context.PasswordHistory
             .Where(h => h.UserId == userId)
             .MaxAsync(h => (DateTime?)h.ReplacedAt, token);
@@ -149,6 +151,8 @@ public sealed class ExportReader(ApplicationDbContext context)
                 user.DeletionDate,
                 user.PasswordHash is not null,
                 passwordChangedAt,
+                google?.Subject,
+                google?.LinkedAt,
                 user.FailedSignInCount,
                 user.LastFailedSignInAt,
                 user.SignInBlockedUntil,
