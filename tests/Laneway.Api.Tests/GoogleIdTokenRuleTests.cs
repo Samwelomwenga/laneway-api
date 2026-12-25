@@ -26,8 +26,8 @@ public class GoogleIdTokenRuleTests
         var unverified = await CheckAsync(GoogleStub.IdToken(
             Now, "google-sub-1", Nonce, profile: new GoogleProfile("ana@gmail.com", EmailVerified: false)));
 
-        Assert.Equal(new GoogleIdentity("google-sub-1", "ana@weavers.example", true, "weavers.example"), workspace);
-        Assert.Equal(new GoogleIdentity("google-sub-1", "ana@gmail.com", false, null), unverified);
+        Assert.Equal(new GoogleIdentity("google-sub-1", "ana@weavers.example", true, "weavers.example", GoogleStub.GivenName), workspace);
+        Assert.Equal(new GoogleIdentity("google-sub-1", "ana@gmail.com", false, null, GoogleStub.GivenName), unverified);
     }
 
     [Fact]
