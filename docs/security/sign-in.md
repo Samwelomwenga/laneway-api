@@ -10,7 +10,8 @@ Every way to sign in to Laneway with the controls on it, and how a session lives
 
 - The `sign-in` policy allows 10 tries per minute by IP. [Rate limits](rate-limits.md) has the details.
 - Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. Wrong passwords given to change the password or email, undo an email change, delete the user, or export data count too. The count goes back to zero when the user signs in or after 12 hours without a wrong password. A block doesn't end the user's sessions.
-- An unknown email, a wrong password, and a blocked user all get the same 401 `invalidCredentials`.
+- An unknown email, a wrong password, a user with no password, and a blocked user all get the same 401 `invalidCredentials`.
+- A sign-in try on a user with no password costs the same hash as a wrong password, and it never counts toward the block. Once verified, that user can set a first password through the reset link.
 - An unverified user with the right password gets 403 `emailNotVerified` and no session.
 - The request must pass `CsrfCheck`.
 

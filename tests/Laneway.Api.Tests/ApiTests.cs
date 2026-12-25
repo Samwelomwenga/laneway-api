@@ -299,6 +299,11 @@ public abstract class ApiTests : IAsyncLifetime
     protected Task<HttpResponseMessage> ResetPasswordAsync(string token, string newPassword) =>
         SendAnonymousAsync(HttpMethod.Post, "/api/v1/auth/reset-password", new { token, newPassword });
 
+    protected Task RemovePasswordAsync(Guid userId) =>
+        FromDatabaseAsync(database => database.Users
+            .Where(user => user.Id == userId)
+            .ExecuteUpdateAsync(user => user.SetProperty(u => u.PasswordHash, (string?)null)));
+
     protected Task SuppressAsync(string email) =>
         FromDatabaseAsync(database =>
         {

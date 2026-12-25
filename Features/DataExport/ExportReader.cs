@@ -147,7 +147,7 @@ public sealed class ExportReader(ApplicationDbContext context)
                 user.CreatedAt,
                 user.AgeConfirmedAt,
                 user.DeletionDate,
-                !string.IsNullOrEmpty(user.PasswordHash),
+                user.PasswordHash is not null,
                 passwordChangedAt,
                 user.FailedSignInCount,
                 user.LastFailedSignInAt,

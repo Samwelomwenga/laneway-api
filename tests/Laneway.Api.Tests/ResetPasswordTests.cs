@@ -170,6 +170,22 @@ public class ResetPasswordTests : ApiTests
         Assert.Equal(Time.GetUtcNow().UtcDateTime, row.ReplacedAt, TimeSpan.FromMilliseconds(1));
     }
 
+    [Fact]
+    public async Task A_reset_sets_a_first_password()
+    {
+        await RemovePasswordAsync(ActorId);
+        var token = await ResetTokenAsync();
+
+        using var response = await ResetPasswordAsync(token, NewPassword);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(await FromDatabaseAsync(database => database.PasswordHistory.AnyAsync()));
+        using var profile = await GetAsync("/api/v1/profile");
+        Assert.Equal(HttpStatusCode.Unauthorized, profile.StatusCode);
+        using var signIn = await SignInAsync(NewPassword);
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+    }
+
     private async Task<string> ResetTokenAsync()
     {
         using var response = await ForgotPasswordAsync(ActorUser.User.Email);

@@ -317,6 +317,25 @@ public class UndoEmailChangeTests : ApiTests
         Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
     }
 
+    [Fact]
+    public async Task A_user_with_no_password_is_refused_without_using_up_a_try()
+    {
+        var token = await UndoTokenAsync(NewEmail());
+        await RemovePasswordAsync(ActorId);
+
+        using var response = await UndoAsync(token, TestUser.Password, NewPassword);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = Assert.Single(await response.ReadErrors());
+        Assert.Equal(("recentPassword", ErrorCodes.NoPassword), (error.Field, error.Code));
+        Assert.Equal((0, 0), await FromDatabaseAsync(async database => (
+            await database.Users.Where(u => u.Id == ActorId).Select(u => u.FailedSignInCount).SingleAsync(),
+            await database.AuthTokens
+                .Where(t => t.UserId == ActorId && t.Kind == AuthTokenKind.Undo)
+                .Select(t => t.WrongPasswordCount)
+                .SingleAsync())));
+    }
+
     private async Task<string> UndoTokenAsync(string newEmail, string password = TestUser.Password, int nth = 1)
     {
         var oldEmail = await EmailOfAsync(ActorId);

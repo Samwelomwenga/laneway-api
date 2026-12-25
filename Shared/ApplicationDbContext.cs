@@ -95,8 +95,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 .IsUnique()
                 .HasFilter("\"DeletedAt\" IS NULL");
             entity.Property(u => u.PasswordHash)
-                .HasColumnType("varchar(500)")
-                .IsRequired();
+                .HasColumnType("varchar(500)");
             entity.Property(u => u.PhoneNumber)
                 .HasColumnType($"varchar({FieldLimits.UserPhoneNumber})")
                 .HasDefaultValue(string.Empty);

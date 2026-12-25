@@ -159,7 +159,7 @@ One stretch of a user being signed in on one device. It starts when the user sig
 _Avoid_: Login, token family
 
 **Password reset**:
-Setting a new password through a link Laneway emails to a verified user who forgot theirs. The link works for 1 hour, and only the newest one works. A reset ends every session and any sign-in block, and signs nobody in.
+Setting a new password through a link Laneway emails to a verified user who forgot theirs. A user who signs in with Google and has no password can use it to set a first one, and their Google link stays. The link works for 1 hour, and only the newest one works. A reset ends every session and any sign-in block, and signs nobody in.
 _Avoid_: Password recovery
 
 **Email change**:

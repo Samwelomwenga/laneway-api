@@ -308,7 +308,11 @@ public sealed class AuthService(
     private async Task ReplacePasswordAsync(Guid userId, string newHash, DateTime now)
     {
         var replaced = await database.Users.Where(u => u.Id == userId).Select(u => u.PasswordHash).SingleAsync();
-        database.PasswordHistory.Add(PasswordHistoryEntry.Of(userId, replaced, now));
+        if (replaced is not null)
+        {
+            database.PasswordHistory.Add(PasswordHistoryEntry.Of(userId, replaced, now));
+        }
+
         await database.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u
             .SetProperty(e => e.PasswordHash, newHash)
             .SetProperty(e => e.UpdatedAt, now)
@@ -463,6 +467,11 @@ public sealed class AuthService(
         if (SignInBlock.IsBlocked(user, now))
         {
             return Rejected(user.Id, SignInResult.Blocked);
+        }
+
+        if (user.PasswordHash is null)
+        {
+            return Rejected(user.Id, SignInResult.WrongPassword);
         }
 
         if (!check.Matched)
@@ -743,6 +752,11 @@ public sealed class AuthService(
         if (undo is null || user is null)
         {
             return InvalidLink();
+        }
+
+        if (user.PasswordHash is null)
+        {
+            return NoPassword("recentPassword");
         }
 
         if (!await ReserveGuessAsync(undo.Id, now))
@@ -1116,6 +1130,11 @@ public sealed class AuthService(
             return AuthReply.Of(NotAuthenticated.Response<bool>());
         }
 
+        if (user.PasswordHash is null)
+        {
+            return NoPassword(PasswordField(endpoint));
+        }
+
         var now = time.GetUtcNow().UtcDateTime;
         if (user.SignInBlockedUntil is { } runningBlock && SignInBlock.IsBlocked(user, now))
         {
@@ -1164,9 +1183,15 @@ public sealed class AuthService(
     {
         _log.PasswordCheckFailed(userId, sessionId, blocked: false);
         meter.PasswordCheckFailed(endpoint, blocked: false);
-        var field = endpoint == PasswordCheckedEndpoint.ChangePassword ? "currentPassword" : "password";
+        var field = PasswordField(endpoint);
         return Invalid(new ApiError(field, ErrorCodes.WrongPassword, $"'{field}' is wrong."));
     }
+
+    private static string PasswordField(PasswordCheckedEndpoint endpoint) =>
+        endpoint == PasswordCheckedEndpoint.ChangePassword ? "currentPassword" : "password";
+
+    private static AuthReply<bool> NoPassword(string field) =>
+        Invalid(new ApiError(field, ErrorCodes.NoPassword, "This user has no password."));
 
     private AuthReply<bool> PasswordCheckBlocked(
         Guid userId, Guid sessionId, PasswordCheckedEndpoint endpoint, TimeSpan retryAfter)

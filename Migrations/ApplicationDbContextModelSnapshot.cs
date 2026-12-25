@@ -1102,7 +1102,6 @@ namespace Laneway.Api.Migrations
                         .HasColumnType("varchar(300)");
 
                     b.Property<string>("PasswordHash")
-                        .IsRequired()
                         .HasColumnType("varchar(500)");
 
                     b.Property<string>("PhoneNumber")

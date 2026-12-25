@@ -44,6 +44,7 @@ public static class ErrorCodes
     public const string RefreshSuperseded = "refreshSuperseded";
     public const string CsrfRejected = "csrfRejected";
     public const string WrongPassword = "wrongPassword";
+    public const string NoPassword = "noPassword";
     public const string SameAsCurrent = "sameAsCurrent";
     public const string TooManyRequests = "tooManyRequests";
     public const string RequiresBoardMember = "requiresBoardMember";
