@@ -185,3 +185,7 @@ _Avoid_: Lockout, locked account, suspended user
 **Verified user**:
 A user who has proved they own their email by using the link Laneway sent to it. Until then the user is unverified. An unverified user can't sign in or be added as a member. Someone else who signs up with the same email takes their place.
 _Avoid_: Confirmed user, activated account, pending user
+
+**Google link**:
+The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes.
+_Avoid_: Linked Google account, social account, connected account

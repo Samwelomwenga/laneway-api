@@ -304,6 +304,13 @@ public abstract class ApiTests : IAsyncLifetime
             .Where(user => user.Id == userId)
             .ExecuteUpdateAsync(user => user.SetProperty(u => u.PasswordHash, (string?)null)));
 
+    protected Task LinkGoogleAsync(Guid userId, string subject = "google-sub-1") =>
+        FromDatabaseAsync(database =>
+        {
+            database.ExternalLogins.Add(ExternalLogin.Google(userId, subject, StoredNow()));
+            return database.SaveChangesAsync();
+        });
+
     protected Task SuppressAsync(string email) =>
         FromDatabaseAsync(database =>
         {

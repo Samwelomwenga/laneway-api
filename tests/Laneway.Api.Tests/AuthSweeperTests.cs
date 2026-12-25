@@ -35,6 +35,7 @@ public class AuthSweeperTests : ApiTests
         var email = NewEmail();
         using var signUp = await SignUpAsync(SignUpBody(email));
         var userId = await UserIdAsync(email);
+        await LinkGoogleAsync(userId!.Value);
 
         Time.Advance(AuthSweeper.UnverifiedLife - Minute);
         await SweepAsync();
@@ -44,6 +45,7 @@ public class AuthSweeperTests : ApiTests
 
         Assert.Null(await UserIdAsync(email));
         Assert.False(await FromDatabaseAsync(database => database.AuthTokens.AnyAsync(t => t.UserId == userId)));
+        Assert.False(await FromDatabaseAsync(database => database.ExternalLogins.AnyAsync()));
         Assert.Contains(ActorId, await FromDatabaseAsync(database => database.Users.Select(u => u.Id).ToListAsync()));
     }
 

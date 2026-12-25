@@ -137,6 +137,7 @@ public sealed class AuthService(
         }
 
         held.Replace(fields, passwordHash, now);
+        await database.ExternalLogins.Where(l => l.UserId == held.Id).ExecuteDeleteAsync();
         await database.TermsAcceptances.Where(a => a.UserId == held.Id).ExecuteDeleteAsync();
         AcceptTerms(held, termsVersion, now);
         await DeleteVerificationAsync(held.Id);

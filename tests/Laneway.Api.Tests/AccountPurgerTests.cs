@@ -32,6 +32,8 @@ public class AccountPurgerTests : ApiTests
         var soloId = (await solo.ReadEnvelope<WorkSpaceDto>()).Data!.Id;
         using var soloBoard = await PostAsync(BoardsPath(soloId), new { name = "Notes", visibility = "Workspace" }, leaver);
         Assert.Equal(HttpStatusCode.Created, soloBoard.StatusCode);
+        await LinkGoogleAsync(leaver.Id, "leaver-sub");
+        await LinkGoogleAsync(stayer.Id, "stayer-sub");
         await RequestDeletionAsync(leaver);
         await RequestDeletionAsync(stayer);
         using var cancel = await SendWithTokenAsync(
@@ -61,6 +63,8 @@ public class AccountPurgerTests : ApiTests
             await database.WorkSpaces.AnyAsync(w => w.Id == soloId),
             await database.Boards.AnyAsync(b => b.WorkspaceId == soloId)));
         Assert.Equal((0, 0, 0, 0, false, false), left);
+        Assert.Equal([stayer.Id], await FromDatabaseAsync(database =>
+            database.ExternalLogins.Select(l => l.UserId).ToListAsync()));
         Assert.NotNull((await FromDatabaseAsync(database =>
             database.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == stayer.Id)))?.Id);
 
