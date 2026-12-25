@@ -197,11 +197,21 @@ public sealed class AuthService(
         ArgumentNullException.ThrowIfNull(email);
 
         await EmailVerifiedUserAsync(email, _ => MessageType.ResetPassword, async (user, now) =>
-            messages.Add(new ResetPassword(user.Id, user.Username)
+            messages.Add(new ResetPassword(user.Id, user.Username, await ResetNoteAsync(user))
             {
                 Token = await ReissueTokenAsync(user.Id, AuthTokenKind.Reset, AuthToken.ResetLifetime, now)
             }));
         return ApiResponse<object?>.SuccessResponse(null, CheckYourEmailForReset, StatusCodes.Status202Accepted);
+    }
+
+    private async Task<ResetPasswordNote> ResetNoteAsync(User user)
+    {
+        if (!await database.ExternalLogins.AnyAsync(l => l.UserId == user.Id && l.Provider == ExternalLoginProvider.Google))
+        {
+            return ResetPasswordNote.None;
+        }
+
+        return user.PasswordHash is null ? ResetPasswordNote.AddsPassword : ResetPasswordNote.GoogleStaysLinked;
     }
 
     private async Task EmailVerifiedUserAsync(
