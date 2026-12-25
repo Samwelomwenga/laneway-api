@@ -18,6 +18,18 @@ public class GoogleIdTokenRuleTests
         Assert.Equal("google-sub-1", identity.Subject);
     }
 
+    [Fact]
+    public async Task A_token_carries_what_google_says_about_the_email()
+    {
+        var workspace = await CheckAsync(GoogleStub.IdToken(
+            Now, "google-sub-1", Nonce, profile: new GoogleProfile("Ana@Weavers.example", HostedDomain: "weavers.example")));
+        var unverified = await CheckAsync(GoogleStub.IdToken(
+            Now, "google-sub-1", Nonce, profile: new GoogleProfile("ana@gmail.com", EmailVerified: false)));
+
+        Assert.Equal(new GoogleIdentity("google-sub-1", "ana@weavers.example", true, "weavers.example"), workspace);
+        Assert.Equal(new GoogleIdentity("google-sub-1", "ana@gmail.com", false, null), unverified);
+    }
+
     [Theory]
     [InlineData("https://accounts.google.example")]
     [InlineData("accounts.google.com")]

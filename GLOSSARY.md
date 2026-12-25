@@ -189,3 +189,7 @@ _Avoid_: Confirmed user, activated account, pending user
 **Google link**:
 The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes.
 _Avoid_: Linked Google account, social account, connected account
+
+**Trusted Google email**:
+An address Google vouches for: a Gmail address, or one in a Google Workspace domain, that Google marks as verified. Signing in with Google on one proves the user owns it. Signing in on any other address proves nothing about the email.
+_Avoid_: Verified Google email

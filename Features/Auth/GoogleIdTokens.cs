@@ -3,7 +3,19 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Laneway.Api;
 
-public sealed record GoogleIdentity(string Subject);
+public sealed record GoogleIdentity(string Subject, string? Email, bool EmailVerified, string? HostedDomain)
+{
+    private const string GmailDomain = "@gmail.com";
+
+    /// <summary>
+    /// Whether Google vouches that this person owns the address. Google can mark any address as verified, so
+    /// that alone proves nothing outside Gmail and Workspace. See ADR 0004.
+    /// </summary>
+    public bool HasTrustedEmail =>
+        EmailVerified
+        && Email is not null
+        && (Email.EndsWith(GmailDomain, StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(HostedDomain));
+}
 
 public static class GoogleIdTokens
 {
@@ -50,8 +62,15 @@ public static class GoogleIdTokens
 
         return string.IsNullOrEmpty(token.Subject)
             ? throw new GoogleFlowException(GoogleFailure.MalformedIdToken)
-            : new GoogleIdentity(token.Subject);
+            : new GoogleIdentity(
+                token.Subject,
+                Emails.Normalize(Claim<string>(token, JwtRegisteredClaimNames.Email)),
+                Claim<bool>(token, "email_verified"),
+                Claim<string>(token, "hd"));
     }
+
+    private static T? Claim<T>(JsonWebToken token, string name) =>
+        token.TryGetPayloadValue<T>(name, out var value) ? value : default;
 
     private static JsonWebToken Parse(string? idToken)
     {

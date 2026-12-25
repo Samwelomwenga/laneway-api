@@ -39,14 +39,18 @@ internal sealed class GoogleStub(TimeProvider time) : HttpMessageHandler
 
     public string AcceptedSecret { get; set; } = ClientSecret;
 
-    public string IssueCode(Uri authorizeUrl, string subject)
+    public string IssueCode(Uri authorizeUrl, string subject, GoogleProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(authorizeUrl);
 
         var query = QueryHelpers.ParseQuery(authorizeUrl.Query);
         var code = $"code-{Guid.NewGuid():n}";
         _codes[code] = new Consent(
-            subject, query["nonce"].ToString(), query["code_challenge"].ToString(), query["redirect_uri"].ToString());
+            subject,
+            profile ?? GoogleProfile.Default,
+            query["nonce"].ToString(),
+            query["code_challenge"].ToString(),
+            query["redirect_uri"].ToString());
         return code;
     }
 
@@ -56,23 +60,33 @@ internal sealed class GoogleStub(TimeProvider time) : HttpMessageHandler
         string nonce,
         string issuer = Issuer,
         string audience = ClientId,
-        SigningCredentials? signing = null) =>
-        Handler.CreateToken(new SecurityTokenDescriptor
+        SigningCredentials? signing = null,
+        GoogleProfile? profile = null)
+    {
+        profile ??= GoogleProfile.Default;
+        var claims = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["sub"] = subject,
+            ["nonce"] = nonce,
+            ["email"] = profile.Email,
+            ["email_verified"] = profile.EmailVerified,
+            ["given_name"] = GivenName
+        };
+        if (profile.HostedDomain is { } hostedDomain)
+        {
+            claims["hd"] = hostedDomain;
+        }
+
+        return Handler.CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
             Audience = audience,
             IssuedAt = now,
             Expires = now + TimeSpan.FromHours(1),
             SigningCredentials = signing ?? new SigningCredentials(Key, SecurityAlgorithms.RsaSha256),
-            Claims = new Dictionary<string, object>(StringComparer.Ordinal)
-            {
-                ["sub"] = subject,
-                ["nonce"] = nonce,
-                ["email"] = Email,
-                ["email_verified"] = true,
-                ["given_name"] = GivenName
-            }
+            Claims = claims
         });
+    }
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
@@ -121,7 +135,8 @@ internal sealed class GoogleStub(TimeProvider time) : HttpMessageHandler
                     time.GetUtcNow().UtcDateTime,
                     consent!.Subject,
                     consent.Nonce,
-                    signing: new SigningCredentials(SigningKey, SecurityAlgorithms.RsaSha256))
+                    signing: new SigningCredentials(SigningKey, SecurityAlgorithms.RsaSha256),
+                    profile: consent.Profile)
             })
             : Json(new { error = "invalid_grant" }, HttpStatusCode.BadRequest);
     }
@@ -144,4 +159,10 @@ internal sealed class GoogleStub(TimeProvider time) : HttpMessageHandler
         new(status) { Content = JsonContent.Create(body) };
 }
 
-internal sealed record Consent(string Subject, string Nonce, string Challenge, string RedirectUri);
+internal sealed record GoogleProfile(string Email, bool EmailVerified = true, string? HostedDomain = null)
+{
+    public static readonly GoogleProfile Default = new(GoogleStub.Email);
+}
+
+internal sealed record Consent(
+    string Subject, GoogleProfile Profile, string Nonce, string Challenge, string RedirectUri);
