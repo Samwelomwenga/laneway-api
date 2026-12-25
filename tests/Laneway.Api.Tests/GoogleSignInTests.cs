@@ -232,10 +232,9 @@ public class GoogleSignInTests : GoogleFlowTests
         }
 
         Google.Unreachable = false;
-        using (var unlinkedStart = await GetAsBrowserAsync("start"))
-        using (var unlinked = await FinishAsync(unlinkedStart, Subject))
+        using (var noEmail = await SignInWithGoogleAsync(new GoogleProfile(string.Empty)))
         {
-            AssertFailed(unlinked, Failed);
+            AssertFailed(noEmail, Failed);
         }
 
         using (var start = await GetAsBrowserAsync("start"))
@@ -255,12 +254,12 @@ public class GoogleSignInTests : GoogleFlowTests
 
         var logged = LogsOf(AuthLog.Category, "GoogleFlowFailed");
         Assert.Equal(
-            ["googleUnavailable", "unlinked", "cancelled", "googleError", "codeRefused", "stateMismatch", "missingFlow"],
+            ["googleUnavailable", "unusableEmail", "cancelled", "googleError", "codeRefused", "stateMismatch", "missingFlow"],
             logged.Select(log => log.GetStructuredStateValue("reason")));
         Assert.All(logged, log => Assert.Equal(
             log.GetStructuredStateValue("reason") == "cancelled" ? LogLevel.Information : LogLevel.Warning, log.Level));
         Assert.Equal(
-            ["google_unavailable", "unlinked", "cancelled", "google_error", "code_refused", "state_mismatch", "missing_flow"],
+            ["google_unavailable", "unusable_email", "cancelled", "google_error", "code_refused", "state_mismatch", "missing_flow"],
             failures.GetMeasurementSnapshot().Select(measurement => measurement.Tags["reason"]));
         AssertNothingFromGoogleLogged();
     }
