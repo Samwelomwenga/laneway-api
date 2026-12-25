@@ -46,7 +46,7 @@ public class AccountPurgerTests : ApiTests
         var user = await FromDatabaseAsync(database =>
             database.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(u => u.Id == leaver.Id));
         Assert.Equal(
-            ("Deleted", "user", "", "", null, null, null, null, null),
+            ("Deleted", "user", "", null, null, null, null, null, null),
             (user.FirstName, user.LastName, user.Email, user.PasswordHash, user.PhoneNumber, user.Bio,
                 user.Location, user.ProfilePictureUrl, user.AgeConfirmedAt));
         Assert.NotEqual(leaver.User.Username, user.Username);
