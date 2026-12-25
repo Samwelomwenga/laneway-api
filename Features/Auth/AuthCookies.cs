@@ -6,11 +6,15 @@ public static class AuthCookies
 
     public const string Refresh = "__Host-Http-lnw_refresh";
 
+    public const string GoogleFlowCookie = "__Host-Http-lnw_google_flow";
+
     public static readonly TimeSpan AccessMaxAge = AccessTokens.Lifetime - TimeSpan.FromSeconds(60);
 
     public static string? ReadAccess(HttpRequest request) => Read(request, Access);
 
     public static string? ReadRefresh(HttpRequest request) => Read(request, Refresh);
+
+    public static string? ReadGoogleFlow(HttpRequest request) => Read(request, GoogleFlowCookie);
 
     public static bool AnyOn(HttpRequest request)
     {
@@ -33,6 +37,20 @@ public static class AuthCookies
         {
             response.Cookies.Append(Refresh, refresh, Options(change.RefreshMaxAge));
         }
+    }
+
+    public static void WriteGoogleFlow(HttpResponse response, string value)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        response.Cookies.Append(GoogleFlowCookie, value, Options(GoogleFlow.Lifetime));
+    }
+
+    public static void ClearGoogleFlow(HttpResponse response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        response.Cookies.Append(GoogleFlowCookie, string.Empty, Options(TimeSpan.Zero));
     }
 
     private static string? Read(HttpRequest request, string name)
