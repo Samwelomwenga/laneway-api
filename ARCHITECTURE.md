@@ -37,7 +37,7 @@ One folder per area of the product: `Account`, `Activity`, `Attachment`, `Auth`,
 - `<Slice>Service.cs` holds the interface and the class that does the work.
 - The entity, such as `Card.cs`.
 
-`Membership` also holds `Readable`, the authorization queries every other slice calls. `Message` holds the outgoing email queue and the Brevo webhook. `CopyJob` holds the worker that runs list and board copies. `DataExport` streams a zip of everything Laneway holds about the signed-in user, at most 3 at once, and keeps an export record of each. `Terms` holds the current terms and privacy policy versions and each user's terms acceptances. Its `TermsGate` middleware answers `403 termsNotAccepted` to a signed-in user on older terms, except on routes marked `OpenBeforeTermsAccepted`. `User` holds `DeletionGate`, which runs before `TermsGate` and answers `403 pendingDeletion` to a user pending deletion, except on routes marked `OpenWhilePendingDeletion`.
+`Membership` also holds `Readable`, the authorization queries every other slice calls. `Message` holds the outgoing email queue and the Brevo webhook. `CopyJob` holds the worker that runs list and board copies. `DataExport` streams a zip of everything Laneway holds about the signed-in user, at most 3 at once, and keeps an export record of each. `Terms` holds the current terms and privacy policy versions and each user's terms acceptances. Its `TermsGate` middleware answers `403 termsNotAccepted` to a signed-in user on older terms, except on routes marked `OpenBeforeTermsAccepted`. `User` holds `DeletionGate`, which runs before `TermsGate` and answers `403 pendingDeletion` to a user pending deletion, except on routes marked `OpenWhilePendingDeletion`. Both gates let anonymous routes through.
 
 ### `Shared/`
 
