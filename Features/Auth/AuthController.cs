@@ -168,6 +168,14 @@ public class AuthController : ApiControllerBase
             Writes.Required(undoDto.NewPassword, "newPassword")));
     }
 
+    [HttpGet("deletion-preview")]
+    [OpenBeforeTermsAccepted]
+    [Authorize]
+    public async Task<ActionResult<ApiResponse<DeleteRequestDto>>> PreviewDeletion()
+    {
+        return ToActionResult(await _authService.PreviewDeletionAsync(_actor.Id));
+    }
+
     [HttpPost("delete-user")]
     [OpenBeforeTermsAccepted]
     [RateLimited(RateLimits.PasswordCheck)]

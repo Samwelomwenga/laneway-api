@@ -46,6 +46,27 @@ public class AccountDeletionTests : ApiTests
         Assert.Equal((true, 1, 1), left);
     }
 
+    [Fact]
+    public async Task The_preview_names_the_date_and_every_place_that_goes_or_blocks_and_schedules_nothing()
+    {
+        var solo = await CreateWorkspaceAsync("Solo");
+        var design = await CreateWorkspaceAsync("Design");
+        var roadmap = await CreateBoardAsync(design.Id, "Roadmap");
+        await AddWorkspaceMemberAsync(design.Id, WorkspaceRole.Normal);
+        await AddBoardMemberAsync(roadmap.Id, BoardRole.Observer);
+
+        using var response = await GetAsync("/api/v1/auth/deletion-preview");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var facts = (await response.ReadEnvelope<DeleteRequestDto>()).Data!;
+        Assert.Equal((ActorUser.User.Email, StoredNow() + TimeSpan.FromDays(14)), (facts.Email, facts.DeletionDate));
+        Assert.Equal([new PlaceDto(solo.Id, "Solo")], facts.SoleMemberWorkspaces);
+        Assert.Equal([new PlaceDto(design.Id, "Design")], facts.SoleAdminWorkspaces);
+        Assert.Equal([new PlaceDto(roadmap.Id, "Roadmap")], facts.SoleAdminBoards);
+        using var profile = await GetAsync("/api/v1/profile");
+        Assert.Null((await profile.ReadEnvelope<UserDto>()).Data!.DeletionDate);
+    }
+
     private Task<HttpResponseMessage> DeleteUserAsync(TestUser user) =>
         PostAsync("/api/v1/auth/delete-user", new { password = TestUser.Password }, user);
 }
