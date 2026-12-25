@@ -39,7 +39,23 @@ An invite links to `/sign-up#email=…`, with the invited address in the fragmen
 
 ## The sign-in link in `DeletionScheduled`
 
-Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so only the password signs the user in. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every route but sign-in, `verify-email`, `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `GET` and `POST /api/v1/data-export`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
+Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so the user signs in with their password or with Google. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every route but sign-in, the Google start and callback, `verify-email`, `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `GET` and `POST /api/v1/data-export`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
+
+## Signing in with Google
+
+The sign-in page links to `/api/v1/auth/google/start?returnTo=…` as a plain link, not a `fetch`. `returnTo` is the path to open afterwards, up to 1,024 bytes. A longer one becomes `/`. The browser goes to Google and back, and the API ends the trip with a redirect:
+
+- Signed in: `returnTo`, with the session cookies set. If the browser already had a session, that one ends, even when it belongs to another user.
+- Anything else: `/sign-in?googleError=…`, and the browser keeps the session it had.
+
+| `googleError` | What happened |
+|---|---|
+| `cancelled` | The user turned back at Google |
+| `emailNotVerified` | The user hasn't used their verification link yet. Offer the resend |
+| `tooManyRequests` | A rate limit refused the start or the callback |
+| `failed` | Anything else. The log has the reason |
+
+The URL never carries an email address.
 
 ## The public delete page
 

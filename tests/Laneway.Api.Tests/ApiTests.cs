@@ -47,6 +47,8 @@ public abstract class ApiTests : IAsyncLifetime
 
     internal BrevoStub Brevo => Factory.Brevo;
 
+    internal GoogleStub Google => Factory.Google;
+
     internal LedgerStub Ledger => Factory.Ledger;
 
     internal AttachmentFilesStub AttachmentFiles => Factory.AttachmentFiles;
@@ -87,7 +89,8 @@ public abstract class ApiTests : IAsyncLifetime
         _https ??= Factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost"),
-            HandleCookies = false
+            HandleCookies = false,
+            AllowAutoRedirect = false
         });
 
     public async ValueTask InitializeAsync()

@@ -10,7 +10,7 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
 
 ### 6.3.3, MFA (L2)
 
-- What Laneway doesn't do: offer or require a second factor. A password alone signs a user in.
+- What Laneway doesn't do: offer or require a second factor. A password alone signs a user in, and so does Google alone. Laneway can't tell whether Google asked for a second step, so it counts every Google sign-in as one factor.
 - Why: the MFA effort owns enrolment and recovery. Laneway sends email now, but nothing in it enrols or recovers a second factor.
 - Mitigating controls:
   - A per-user sign-in block that grows with wrong passwords, and the `sign-in` rate limit by IP (6.1.1, 6.3.1, 2.4.1).
@@ -18,12 +18,16 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
   - A new password must pass a top-100k common-password list (6.2.4), a context-word check (6.2.11), and a Have I Been Pwned range lookup (6.2.12).
 - What closes it: the MFA effort.
 
-### 6.3.4, every way to set a password is documented (L2)
+### 6.3.4, every way to sign in or set a password is documented (L2)
 
-- The ways: change password with the current one, reset through a link sent to a verified address, and undo of an email change. A user with no password can set a first one through the reset link.
-- What Laneway doesn't do: follow the OWASP Forgot Password cheat sheet in two places. Notices carry no contact details, and Laneway has no support path.
-- Why: Laneway has no support team to send people to.
+- The ways to sign in: a password, Google through a Google link, or the verification link once at sign-up. `docs/security/sign-in.md` lists each with its controls (6.1.3).
+- The ways to set a password: change password with the current one, reset through a link sent to a verified address, and undo of an email change. A user with no password can set a first one through the reset link.
+- What Laneway doesn't do:
+  - Follow the OWASP Forgot Password cheat sheet in two places. Notices carry no contact details, and Laneway has no support path.
+  - Hold both ways to sign in to the same controls. The sign-in block stops passwords only, so a blocked user can still sign in with Google.
+- Why: Laneway has no support team to send people to. A Google sign-in gives an attacker no secret to guess, and a block on it would let anyone lock a user out.
 - Mitigating controls:
+  - The `google-flow` rate limit, 20 per minute by IP, covers the Google start and callback.
   - Undo needs the undo link from the old address and a recent password. A recent password is any the account had from 7 days before the change was confirmed until now.
   - A wrong recent password counts toward the sign-in block. The 5th wrong one burns that link.
   - The sign-in block never stops an undo, so an attacker can't lock the owner out of it. The `anonymous` limit by IP still covers the route.

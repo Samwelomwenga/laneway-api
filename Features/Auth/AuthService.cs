@@ -12,6 +12,7 @@ public interface IAuthService
     Task<AuthReply<bool>> ResetPasswordAsync(string token, string newPassword);
     Task<ApiResponse<UsernameAvailabilityDto>> UsernameAvailableAsync(string? username);
     Task<AuthReply<SignedInDto>> SignInAsync(SignInWrite write, Browser browser);
+    Task<GoogleSignedIn> SignInWithGoogleAsync(GoogleIdentity identity, Browser browser);
     Task<AuthReply<SignedInDto>> RefreshAsync(string? presented);
     Task<AuthReply<bool>> SignOutAsync(Guid userId, Guid sessionId);
     Task<AuthReply<bool>> SignOutEverywhereAsync(Guid userId);
@@ -514,6 +515,41 @@ public sealed class AuthService(
         await transaction.CommitAsync();
 
         return SessionStarted(started, now, "Signed in");
+    }
+
+    public async Task<GoogleSignedIn> SignInWithGoogleAsync(GoogleIdentity identity, Browser browser)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(browser);
+
+        var links = database.ExternalLogins
+            .Where(l => l.Provider == ExternalLoginProvider.Google && l.Subject == identity.Subject);
+        if (await links.Select(l => (Guid?)l.UserId).SingleOrDefaultAsync() is not { } userId)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.Unlinked);
+        }
+
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(userId);
+        var verified = await links
+            .Where(l => l.UserId == userId)
+            .Join(database.Users, l => l.UserId, u => u.Id, (_, u) => (bool?)u.Verified)
+            .SingleOrDefaultAsync();
+        if (verified is null)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.Unlinked);
+        }
+
+        if (verified is false)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.EmailNotVerified, userId);
+        }
+
+        var started = await StartSessionAsync(userId, browser, now);
+        await transaction.CommitAsync();
+
+        return new GoogleSignedIn(SessionStarted(started, now, "Signed in").Cookies);
     }
 
     private async Task<StartedSession> StartSessionAsync(Guid userId, Browser browser, DateTime now)

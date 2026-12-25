@@ -27,6 +27,8 @@ public sealed class AppLinks(IOptions<WebAppOptions> options)
 {
     public Uri To(string route) => new($"{options.Value.BaseUrl}{route}");
 
+    public Uri ToSignInError(string googleError) => To($"{AppRoutes.SignIn}?googleError={googleError}");
+
     public Uri To(string route, string token) => To(route, "token", token);
 
     public Uri To(string route, string name, string value) =>

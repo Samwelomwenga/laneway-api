@@ -6,7 +6,7 @@ This page is a map of the code. It names the folders, the path a request takes, 
 
 Laneway is one ASP.NET Core app on .NET 10 with one PostgreSQL database. It has no message broker and no second service. Background work runs in hosted services inside the same process, and the database is the queue.
 
-A request goes through a controller, a service, and EF Core. The controller binds the body to a DTO and maps it to a write record. The service checks who may do it, checks the rules, and saves everything in one transaction. The response always comes back in the same envelope.
+A request goes through a controller, a service, and EF Core. The controller binds the body to a DTO and maps it to a write record. The service checks who may do it, checks the rules, and saves everything in one transaction. The response comes back in the same envelope, with two exceptions listed under One envelope below.
 
 ```mermaid
 flowchart LR
@@ -81,7 +81,7 @@ These hold everywhere in the code today.
 - **A change and its activity entry commit together.** A service opens a transaction, writes the change, adds the activity entry through `ActivityWriter`, and commits once.
 - **A position is only an order.** `Placements` turns `top`, `bottom`, or a `before` or `after` neighbor into a number with gaps of 65536 between items. Placing locks the board and list rows first, so two moves at once can't land on the same spot.
 - **Archived items are read-only.** Writes to an archived item, or creates under one, fail with an error from `ArchiveErrors`.
-- **One envelope.** Every response, success or error, is an `ApiResponse<T>` with `success`, `message`, `data`, `statusCode`, and `errors`. The one exception is the data export's zip. Its refusals still come in the envelope, before the first byte.
+- **One envelope.** Every response, success or error, is an `ApiResponse<T>` with `success`, `message`, `data`, `statusCode`, and `errors`. There are two exceptions. The data export answers with a zip, and its refusals still come in the envelope, before the first byte. The Google start and callback are full page loads, so they answer with a redirect, for a failure or a rate limit refusal too. Only an unexpected error still gets the 500 envelope.
 
 ## Cross-cutting concerns
 

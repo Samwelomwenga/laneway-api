@@ -115,7 +115,7 @@ Delivery events, sweeps, `UnexpectedError`, and the other webhook events never c
 
 Every entry logged inside a request carries the request's W3C trace id, and so do its spans. `UseTraceIdentifier` runs first in the pipeline and sets `HttpContext.TraceIdentifier` to that trace id. The 500 body, `UnexpectedError`, and a ProblemDetails body all quote it as `traceId`. ProblemDetails would otherwise quote the whole `traceparent`.
 
-Each request starts a fresh root trace. The API ignores an inbound `traceparent`, `tracestate`, and `baggage`, so a client can't pick its trace id or join someone else's trace. It sends none of them on any outbound HttpClient either, so Brevo and Pwned Passwords learn nothing about our traces. Their client spans still ship. `TraceBoundary` does both by setting the runtime's propagator and OpenTelemetry's to ones that read and write nothing.
+Each request starts a fresh root trace. The API ignores an inbound `traceparent`, `tracestate`, and `baggage`, so a client can't pick its trace id or join someone else's trace. It sends none of them on any outbound HttpClient either, so Brevo, Google, and Pwned Passwords learn nothing about our traces. Their client spans still ship. `TraceBoundary` does both by setting the runtime's propagator and OpenTelemetry's to ones that read and write nothing.
 
 `AccessDenied` logs after the response, on `DenialDrainer`'s thread. The `Denial` record carries the request's trace context, and the drainer restores it for the log call only. The entry has the request's trace id and a span id that names no shipped span. The drainer's existence check runs before that, outside the request trace.
 
@@ -153,6 +153,7 @@ Auth events log under the `Laneway.Auth` category. Each has a fixed event id. Ev
 | 20 | `UsernameChanged` | Information | `sub` |
 | 21 | `SigningKeysLoaded` | Information | `kids`, `signingKid` |
 | 22 | `DeletionCancelled` | Information | `sub`, `sid` |
+| 23 | `GoogleFlowFailed` | Warning, or Information for `cancelled` | `reason`, and `sub` when the Google identity is linked to an unverified user |
 
 `reason` is one of `malformed`, `expired`, `unknownKey`, `invalidSignature`, `invalidAlgorithm`, `invalidType`, `invalidIssuer`, `invalidAudience`, `sessionEnded`, or `invalid`.
 
@@ -188,7 +189,23 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 
 `SigningKeysLoaded` logs once at startup. `kids` lists every id in `Auth:SigningKeys`, in order, and `signingKid` is key 0, the one that signs new tokens. Keys change only through a deploy, so this entry dates each rotation. It logs outside any request and has no `clientIp`.
 
-`RateLimited` logs a request that got a 429 from a rate limit. `policy` is any policy in [Rate limits](rate-limits.md), such as `sign-in`, `email-request`, or `anonymous`. Only `password-check` and `signed-in` count by user, so only they log `sub`. The limits are in [Rate limits](rate-limits.md).
+`GoogleFlowFailed` logs when the Google start or callback sends the browser back with a `googleError`. A 429 on either logs `RateLimited` instead. `sub` is Laneway's user id. Google's own `sub`, email, and name never reach a log. A user Google signs in logs `SignInSucceeded`, and the counter tags it `succeeded`. `reason` is one of these:
+
+- `cancelled`: the user turned down Google's consent page.
+- `missingFlow`: the browser sent no flow cookie, or one Laneway can't decrypt.
+- `expiredFlow`: the flow cookie is over 10 minutes old.
+- `stateMismatch`: the `state` isn't the one in the flow cookie. A second start in another tab replaces the cookie, so it causes this too.
+- `googleError`: Google sent back an error other than a cancel, or no code.
+- `googleUnavailable`: Laneway couldn't fetch or read Google's metadata or keys, or the token endpoint didn't answer within 10 seconds or answered with a 429 or a 5xx.
+- `wrongMetadata`: Google's metadata names another issuer, or has no endpoints or keys.
+- `clientRefused`: Google refused the client id or secret. Every sign-in with Google fails until it's fixed. [The Google runbook](../runbooks/google.md#when-sign-in-fails) says how.
+- `codeRefused`: Google refused the code.
+- `unknownKey`: a key Laneway hasn't fetched signed the ID token. Laneway then fetches Google's keys again, so the next try works if Google just changed them.
+- `malformedIdToken`, `invalidIssuer`, `invalidAudience`, `invalidAlgorithm`, `invalidSignature`, `expiredIdToken`, or `nonceMismatch`: the ID token failed that check. `malformedIdToken` covers a token reply Laneway can't read.
+- `unlinked`: no user has a Google link for that Google identity.
+- `emailNotVerified`: the linked user hasn't verified their email.
+
+`RateLimited` logs a request that got a 429 from a rate limit, or a redirect in its place on the Google start and callback. `policy` is any policy in [Rate limits](rate-limits.md), such as `sign-in`, `email-request`, or `anonymous`. Only `password-check` and `signed-in` count by user, so only they log `sub`. The limits are in [Rate limits](rate-limits.md).
 
 `BreachedCheckUnavailable` means the Pwned Passwords check failed or took over 2 seconds, so the password was accepted without it. Each entry is one password that skipped ASVS 6.2.12.
 
@@ -353,8 +370,9 @@ A `System.Diagnostics.Metrics` meter named `Laneway.Auth`. Counter tags hold onl
 | `laneway.auth.refresh` | `result`: `rotated`, `superseded`, `reused`, or `rejected` |
 | `laneway.auth.csrf.rejections` | `check`: `header`, `origin`, or `fetch_site` |
 | `laneway.auth.rate_limit.rejections` | `policy`: one of the [rate limit](rate-limits.md) policies |
+| `laneway.auth.google.failures` | `reason`: the `GoogleFlowFailed` reasons in snake case, such as `state_mismatch` |
 
-`laneway.auth.sign_in.attempts` includes successes, so the failure-to-success ratio is visible. A climbing ratio is the usual sign of credential stuffing. `blocked` counts attempts made during a block, and `sign_in.blocks` counts the blocks themselves.
+`laneway.auth.sign_in.attempts` includes successes, so the failure-to-success ratio is visible. A climbing ratio is the usual sign of credential stuffing. `blocked` counts attempts made during a block, and `sign_in.blocks` counts the blocks themselves. A Google sign-in adds to `succeeded`. A failed Google flow adds only to `google.failures`, so it never moves the failure ratio.
 
 ## Never logged
 
@@ -377,6 +395,7 @@ A `System.Diagnostics.Metrics` meter named `Laneway.Auth`. Counter tags hold onl
 - Brevo's error `message`. It's free text and may quote the address.
 - A webhook payload's `email`, `message-id`, `reason`, `subject`, `tags`, `X-Mailin-custom`, `sending_ip`, `user_agent`, or `link`. They're from outside, and a bounce reason often quotes the address. A matched event logs our own `deliveryId` instead of the `message-id`.
 - The Brevo request body. The `BrevoEmail` client has its HttpClient request logs turned off.
+- Google's `sub`, email, or name for a user, a code or token from Google, the client secret, or anything in the flow cookie. The Google client has its HttpClient request logs turned off.
 
 ## Enforcement
 

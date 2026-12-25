@@ -9,13 +9,29 @@ Every way to sign in to Laneway with the controls on it, and how a session lives
 `POST /api/v1/auth/sign-in` takes an email and a password.
 
 - The `sign-in` policy allows 10 tries per minute by IP. [Rate limits](rate-limits.md) has the details.
-- Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. Wrong passwords given to change the password or email, undo an email change, delete the user, or export data count too. The count goes back to zero when the user signs in or after 12 hours without a wrong password. A block doesn't end the user's sessions.
+- Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. It stops passwords only, so a blocked user can still sign in with Google. Wrong passwords given to change the password or email, undo an email change, delete the user, or export data count too. The count goes back to zero when the user signs in with their password or after 12 hours without a wrong password. A block doesn't end the user's sessions.
 - An unknown email, a wrong password, a user with no password, and a blocked user all get the same 401 `invalidCredentials`.
 - A sign-in try on a user with no password costs the same hash as a wrong password, and it never counts toward the block. Once verified, that user can set a first password through the reset link.
 - An unverified user with the right password gets 403 `emailNotVerified` and no session.
 - The request must pass `CsrfCheck`.
 
 A password alone signs a user in. [ADR 0004](../adr/0004-auth-targets-asvs-l2-with-exceptions.md#633-mfa-l2) records the missing second factor.
+
+### Google
+
+`GET /api/v1/auth/google/start` sends the browser to Google, and `GET /api/v1/auth/google/callback` takes it back. The API runs the authorization code flow itself. [ADR 0016](../adr/0016-browsers-call-the-api-directly-with-httponly-cookies.md#google-sign-in) has the reasons.
+
+- Only a Google identity with a Google link signs in. The link goes by Google's `sub`, whatever address Google has for them now.
+- The start puts a fresh state, nonce, and PKCE verifier in the flow cookie. The cookie is encrypted, `HttpOnly`, and `SameSite=Lax`. It lasts 10 minutes, and the encrypted part carries its own expiry.
+- The callback checks the state before anything else, exchanges the code with the client secret and the verifier, and checks the ID token's signature, audience, expiry, and nonce. The issuer `https://accounts.google.com` and `RS256` are constants in the code. It deletes the flow cookie whatever happens, and keeps no token from Google.
+- `returnTo` must be a path on the web app. Anything else becomes `/`.
+- The `google-flow` policy allows 20 requests per minute by IP across both routes.
+- A sign-in block doesn't stop Google, and a failed Google flow never counts toward one. A Google sign-in doesn't reset the wrong password count.
+- An unverified user gets `emailNotVerified` and no session.
+- A user pending deletion gets the same limited session a password gives them, which can cancel the deletion.
+- Every failure logs its reason, as the [logging inventory](logging-inventory.md) says.
+
+Google alone signs a user in. Laneway can't tell whether Google asked for a second step, so it counts as one factor in ADR 0004's MFA entry. The session is Laneway's own. Signing out of Google, or losing the Google account, doesn't end it, and signing out of Laneway doesn't sign the user out of Google.
 
 ### Verification link
 
@@ -45,14 +61,14 @@ Every authenticated request reads the session row, so an ended session stops wor
 | `EmailChangeUndone` | An undone email change | All of the user's |
 | `DeletionRequested` | The user asked to be deleted | All of the user's |
 | `TokenReused` | An old refresh token came back more than 10 seconds after it was replaced | The one the token belongs to |
-| `Replaced` | A sign-in or a used verification link in the same browser | The one the browser had |
+| `Replaced` | A sign-in, with a password or Google, or a used verification link in the same browser | The one the browser had |
 
 A session that runs out gets no reason. Neither does one whose user the purge erased, though it stops working too.
 
 ### A new sign-in replaces the browser's session
 
-A password sign-in or a used verification link ends the session the browser already had, then starts its own. The old session may belong to another user. That user's sessions in other browsers stay.
+A password sign-in, a Google sign-in, or a used verification link ends the session the browser already had, then starts its own. The old session may belong to another user. That user's sessions in other browsers stay.
 
 - The API finds the old session from the refresh cookie, because the access cookie may be gone by then. It doesn't rotate the token. A replaced refresh token still names its session, so it ends the session too.
-- Both happen in one transaction. A wrong password, a block, an unverified user, or a dead link ends nothing.
-- Both routes are open to a browser signed in as a user pending deletion, so someone else can sign in on it.
+- Both happen in one transaction. A wrong password, a block, a failed Google flow, an unverified user, or a dead link ends nothing.
+- All of these routes are open to a browser signed in as a user pending deletion, so someone else can sign in on it.
