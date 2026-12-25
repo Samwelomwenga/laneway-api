@@ -65,6 +65,8 @@ public class EmailSampleTests
             "Africa/Nairobi")),
         ["PasswordChanged-Reset"] = Render(new PasswordChanged(
             Guid.Empty, PasswordChangeHow.Reset, At, UserAgent: null, "Africa/Nairobi")),
+        ["PasswordChanged-AddedByReset"] = Render(new PasswordChanged(
+            Guid.Empty, PasswordChangeHow.AddedByReset, At, UserAgent: null, "Africa/Nairobi")),
         ["ResetPassword"] = Render(new ResetPassword(Guid.Empty, "ana-waweru") { Token = SampleToken }),
         ["VerifyEmail"] = Render(new VerifyEmail(Guid.Empty) { Token = SampleToken })
     };

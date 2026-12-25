@@ -171,7 +171,7 @@ public class ResetPasswordTests : ApiTests
     }
 
     [Fact]
-    public async Task A_reset_sets_a_first_password()
+    public async Task A_reset_sets_a_first_password_and_says_one_was_added()
     {
         await RemovePasswordAsync(ActorId);
         var token = await ResetTokenAsync();
@@ -179,6 +179,8 @@ public class ResetPasswordTests : ApiTests
         using var response = await ResetPasswordAsync(token, NewPassword);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var notice = (await Brevo.AwaitSendsAsync(2))[1];
+        Assert.Equal("A password was added to your Laneway account", notice.Subject);
         Assert.False(await FromDatabaseAsync(database => database.PasswordHistory.AnyAsync()));
         using var profile = await GetAsync("/api/v1/profile");
         Assert.Equal(HttpStatusCode.Unauthorized, profile.StatusCode);

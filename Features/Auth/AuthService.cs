@@ -289,14 +289,15 @@ public sealed class AuthService(
             return InvalidLink();
         }
 
-        await ReplacePasswordAsync(user.Id, newHash, now);
+        var replacedHash = await ReplacePasswordAsync(user.Id, newHash, now);
         await database.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(u => u
             .SetProperty(e => e.FailedSignInCount, 0)
             .SetProperty(e => e.LastFailedSignInAt, (DateTime?)null)
             .SetProperty(e => e.SignInBlockedUntil, (DateTime?)null));
         await DeleteTokensAsync(user.Id, AuthTokenKind.ChangeEmail);
         var ended = await EndAllAsync(user.Id, keep: null, SessionEndReason.PasswordReset, now);
-        messages.Add(new PasswordChanged(user.Id, PasswordChangeHow.Reset, now, UserAgent: null, user.TimeZone));
+        var how = replacedHash is null ? PasswordChangeHow.AddedByReset : PasswordChangeHow.Reset;
+        messages.Add(new PasswordChanged(user.Id, how, now, UserAgent: null, user.TimeZone));
         await database.SaveChangesAsync();
         await transaction.CommitAsync();
 
@@ -305,7 +306,7 @@ public sealed class AuthService(
         return NoContent("Password reset", AuthCookiesChange.None);
     }
 
-    private async Task ReplacePasswordAsync(Guid userId, string newHash, DateTime now)
+    private async Task<string?> ReplacePasswordAsync(Guid userId, string newHash, DateTime now)
     {
         var replaced = await database.Users.Where(u => u.Id == userId).Select(u => u.PasswordHash).SingleAsync();
         if (replaced is not null)
@@ -317,6 +318,7 @@ public sealed class AuthService(
             .SetProperty(e => e.PasswordHash, newHash)
             .SetProperty(e => e.UpdatedAt, now)
             .SetProperty(e => e.UpdatedBy, userId));
+        return replaced;
     }
 
     private async Task<AuthReply<bool>?> NewPasswordRefusedAsync(string newPassword, string username, string email)
