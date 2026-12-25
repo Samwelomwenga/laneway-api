@@ -27,6 +27,7 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("verify-email")]
+    [OpenWhilePendingDeletion]
     [AllowAnonymous]
     [CsrfChecked]
     public async Task<ActionResult<ApiResponse<SignedInDto>>> VerifyEmail([FromBody] VerifyEmailDto verifyEmailDto)
@@ -80,6 +81,7 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("sign-in")]
+    [OpenWhilePendingDeletion]
     [RateLimited(RateLimits.SignIn)]
     [AllowAnonymous]
     [CsrfChecked]

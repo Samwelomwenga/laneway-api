@@ -307,6 +307,26 @@ public class SessionTests : ApiTests
         await AssertSessionLiveAsync(started, startedCookie);
     }
 
+    [Theory]
+    [InlineData("sign-in")]
+    [InlineData("verify-email")]
+    public async Task A_browser_of_a_user_pending_deletion_can_start_a_session_as_someone_else(string route)
+    {
+        var (leaver, cookie) = await SignUpOverHttpsAsync();
+        object body = route == "sign-in"
+            ? new { email = ActorUser.User.Email, password = TestUser.Password }
+            : new { token = await VerifyTokenForNewUserAsync() };
+        await FromDatabaseAsync(database => database.Users
+            .Where(u => u.Id == leaver.User.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.DeletionDate, StoredNow() + TimeSpan.FromDays(14))));
+
+        using var response = await PostFromSignedInBrowserAsync(
+            $"/api/v1/auth/{route}", body, leaver.AccessToken, cookie);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await AssertReplacedAsync(SessionOf(leaver.AccessToken));
+    }
+
     private async Task<string> VerifyTokenForNewUserAsync()
     {
         var email = NewEmail();

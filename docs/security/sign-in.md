@@ -54,3 +54,4 @@ A password sign-in or a used verification link ends the session the browser alre
 
 - The API finds the old session from the refresh cookie, because the access cookie may be gone by then. It doesn't rotate the token. A replaced refresh token still names its session, so it ends the session too.
 - Both happen in one transaction. A wrong password, a block, an unverified user, or a dead link ends nothing.
+- Both routes are open to a browser signed in as a user pending deletion, so someone else can sign in on it.
