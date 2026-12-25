@@ -30,6 +30,21 @@ public class GoogleIdTokenRuleTests
         Assert.Equal(new GoogleIdentity("google-sub-1", "ana@gmail.com", false, null), unverified);
     }
 
+    [Fact]
+    public async Task A_token_carries_the_names_and_the_photo()
+    {
+        var identity = await CheckAsync(GoogleStub.IdToken(
+            Now,
+            "google-sub-1",
+            Nonce,
+            profile: new GoogleProfile(
+                "ana@gmail.com", FamilyName: "Waweru", Picture: "https://lh3.googleusercontent.com/a/ana=s96-c")));
+
+        Assert.Equal(
+            ("Anastasia", "Waweru", "https://lh3.googleusercontent.com/a/ana=s96-c"),
+            (identity.GivenName, identity.FamilyName, identity.Picture));
+    }
+
     [Theory]
     [InlineData("https://accounts.google.example")]
     [InlineData("accounts.google.com")]

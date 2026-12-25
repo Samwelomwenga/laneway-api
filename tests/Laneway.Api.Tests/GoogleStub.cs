@@ -77,6 +77,16 @@ internal sealed class GoogleStub(TimeProvider time) : HttpMessageHandler
             claims["hd"] = hostedDomain;
         }
 
+        if (profile.FamilyName is { } familyName)
+        {
+            claims["family_name"] = familyName;
+        }
+
+        if (profile.Picture is { } picture)
+        {
+            claims["picture"] = picture;
+        }
+
         return Handler.CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
@@ -159,7 +169,12 @@ internal sealed class GoogleStub(TimeProvider time) : HttpMessageHandler
         new(status) { Content = JsonContent.Create(body) };
 }
 
-internal sealed record GoogleProfile(string Email, bool EmailVerified = true, string? HostedDomain = null)
+internal sealed record GoogleProfile(
+    string Email,
+    bool EmailVerified = true,
+    string? HostedDomain = null,
+    string? FamilyName = null,
+    string? Picture = null)
 {
     public static readonly GoogleProfile Default = new(GoogleStub.Email);
 }

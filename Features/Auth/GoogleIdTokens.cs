@@ -3,7 +3,14 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Laneway.Api;
 
-public sealed record GoogleIdentity(string Subject, string? Email, bool EmailVerified, string? HostedDomain)
+public sealed record GoogleIdentity(
+    string Subject,
+    string? Email,
+    bool EmailVerified,
+    string? HostedDomain,
+    string? GivenName = null,
+    string? FamilyName = null,
+    string? Picture = null)
 {
     private const string GmailDomain = "@gmail.com";
 
@@ -66,7 +73,10 @@ public static class GoogleIdTokens
                 token.Subject,
                 Emails.Normalize(Claim<string>(token, JwtRegisteredClaimNames.Email)),
                 Claim<bool>(token, "email_verified"),
-                Claim<string>(token, "hd"));
+                Claim<string>(token, "hd"),
+                Claim<string>(token, JwtRegisteredClaimNames.GivenName),
+                Claim<string>(token, JwtRegisteredClaimNames.FamilyName),
+                Claim<string>(token, "picture"));
     }
 
     private static T? Claim<T>(JsonWebToken token, string name) =>
