@@ -146,6 +146,10 @@ _Avoid_: Consent, agreement
 The notice that tells users what Laneway does with their personal data. Users read it. They do not accept it.
 _Avoid_: Privacy terms, privacy consent
 
+**Data export**:
+A copy of everything Laneway holds about one user, which the user downloads themselves. It holds their own work and activity, with other people shown only as labels. It is not a copy of a board or a workspace.
+_Avoid_: Backup, board export, download
+
 **Data breach**:
 Personal data that someone without permission accessed or took. The controller decides whether one happened, and a suspicion is not a data breach until the controller is reasonably sure. Every data breach is recorded, whether or not anyone is told.
 _Avoid_: Incident, leak, security event
