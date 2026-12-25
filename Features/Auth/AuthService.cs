@@ -25,6 +25,7 @@ public interface IAuthService
     Task<AuthReply<bool>> CancelDeletionAsync(Guid userId, Guid sessionId);
     Task<ApiResponse<object?>> AskToDeleteAsync(string email);
     Task<ApiResponse<DeleteRequestDto>> PreviewDeleteRequestAsync(string token);
+    Task<ApiResponse<DeleteRequestDto>> PreviewDeletionAsync(Guid userId);
     Task<AuthReply<bool>> ConfirmDeleteRequestAsync(string token);
     Task<AuthReply<bool>> CheckPasswordAsync(
         Guid userId, Guid sessionId, string password, PasswordCheckedEndpoint endpoint);
@@ -912,14 +913,26 @@ public sealed class AuthService(
                 "Invalid data", StatusCodes.Status400BadRequest, [InvalidTokenError()]);
         }
 
-        var soleAdmin = await database.SoleAdminPlacesAsync(user.Id);
-        var facts = new DeleteRequestDto(
-            user.Email,
+        return ApiResponse<DeleteRequestDto>.SuccessResponse(
+            await DeletionFactsAsync(user.Id, user.Email, now), "Delete request found");
+    }
+
+    public async Task<ApiResponse<DeleteRequestDto>> PreviewDeletionAsync(Guid userId)
+    {
+        var email = await database.Users.Where(u => u.Id == userId).Select(u => u.Email).SingleAsync();
+        return ApiResponse<DeleteRequestDto>.SuccessResponse(
+            await DeletionFactsAsync(userId, email, time.GetUtcNow().UtcDateTime), "Deletion preview");
+    }
+
+    private async Task<DeleteRequestDto> DeletionFactsAsync(Guid userId, string email, DateTime now)
+    {
+        var soleAdmin = await database.SoleAdminPlacesAsync(userId);
+        return new DeleteRequestDto(
+            email,
             User.DeletionDateFrom(now),
-            await database.SoleMemberWorkspacesAsync(user.Id),
+            await database.SoleMemberWorkspacesAsync(userId),
             soleAdmin.Workspaces,
             soleAdmin.Boards);
-        return ApiResponse<DeleteRequestDto>.SuccessResponse(facts, "Delete request found");
     }
 
     public async Task<AuthReply<bool>> ConfirmDeleteRequestAsync(string token)
