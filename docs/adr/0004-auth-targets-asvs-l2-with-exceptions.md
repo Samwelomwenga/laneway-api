@@ -59,8 +59,8 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
   - Only a trusted Google email links. Google must send `email_verified` as true, and the address must be Gmail or come with `hd`. Laneway refuses any other address a verified user holds.
   - `prompt=select_account` makes the user pick an account at Google.
   - Laneway emails the address that Google was linked, and says to secure Google and reset the password if it wasn't them.
-  - One leftover risk is that an auto-link is quieter than a reset. A reset ends every session, and an auto-link ends only the one the browser already had.
-  - Another is that the link outlives an undone email change. Someone who knows the password can move the user to their own Gmail address and sign in with Google there. The undo restores the old address and sets a new password, but their Google link stays and still signs them in.
+  - Undoing an email change deletes any Google link made since the change. Someone who moves a user to their own Gmail address and signs in with Google there loses that way in.
+  - The leftover risk is that an auto-link is quieter than a reset. A reset ends every session, and an auto-link ends only the one the browser already had.
 - What closes it: the MFA effort. Once a user has a second factor, an auto-link must ask for it.
 
 ### 7.5.2, re-authentication before ending sessions (L2)

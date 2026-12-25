@@ -913,6 +913,9 @@ public sealed class AuthService(
         }
 
         await ReplacePasswordAsync(userId, newHash, now);
+        await database.ExternalLogins
+            .Where(l => l.UserId == userId && l.LinkedAt >= undo.CreatedAt)
+            .ExecuteDeleteAsync();
         await DeleteTokensAsync(userId, AuthTokenKind.Undo, AuthTokenKind.Reset, AuthTokenKind.ChangeEmail);
         var ended = await EndAllAsync(userId, keep: null, SessionEndReason.EmailChangeUndone, now);
         messages.Add(new EmailChangeUndone(replacedEmail, now, user.TimeZone));

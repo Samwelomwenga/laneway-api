@@ -28,6 +28,31 @@ public class UndoEmailChangeTests : ApiTests
         Assert.Equal(HttpStatusCode.OK, newPassword.StatusCode);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Undoing_removes_a_google_link_only_if_it_came_after_the_change(bool linkedAfter)
+    {
+        if (!linkedAfter)
+        {
+            await LinkGoogleAsync(ActorId);
+            Time.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        var token = await UndoTokenAsync(NewEmail());
+        if (linkedAfter)
+        {
+            Time.Advance(TimeSpan.FromMinutes(1));
+            await LinkGoogleAsync(ActorId);
+        }
+
+        using var response = await UndoAsync(token, TestUser.Password, NewPassword);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(!linkedAfter, await FromDatabaseAsync(database =>
+            database.ExternalLogins.AnyAsync(l => l.UserId == ActorId)));
+    }
+
     [Fact]
     public async Task A_password_changed_after_the_email_change_still_counts_as_recent()
     {

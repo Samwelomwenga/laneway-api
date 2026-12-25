@@ -167,7 +167,7 @@ Moving a user's sign-in address to a new one. The user asks with their password,
 _Avoid_: Email update, email swap
 
 **Undo email change**:
-Taking back an email change through the link sent to the old address. It needs a password the user had from 7 days before the change until now, and it sets a new one. It restores the old address, ends every session and any sign-in block, and voids every other undo link, any reset link, and any pending email change. Five wrong recent passwords burn the link.
+Taking back an email change through the link sent to the old address. It needs a password the user had from 7 days before the change until now, and it sets a new one. It restores the old address, ends every session and any sign-in block, and voids every other undo link, any reset link, and any pending email change. It also removes a Google link made since the change. Five wrong recent passwords burn the link.
 _Avoid_: Revert email, email rollback
 
 **Password history**:
