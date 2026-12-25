@@ -25,7 +25,7 @@ public static class TermsGate
                 {
                     Message = AcceptFirst,
                     StatusCode = StatusCodes.Status403Forbidden,
-                    Data = new TermsNotAcceptedDto(LegalVersions.Terms),
+                    Data = new TermsNotAcceptedDto(LegalVersions.Terms, actor.AcceptedTerms),
                     Errors = [new ApiError(null, ErrorCodes.TermsNotAccepted, AcceptFirst)]
                 },
                 context.RequestAborted);

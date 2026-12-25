@@ -31,6 +31,7 @@ public class TermsGateTests : ApiTests
             var envelope = await response.ReadEnvelope<TermsNotAcceptedDto>();
             Assert.Equal(ErrorCodes.TermsNotAccepted, Assert.Single(envelope.Errors!).Code);
             Assert.Equal(new DateOnly(2026, 12, 23), envelope.Data!.TermsVersion);
+            Assert.Equal(OldTerms, envelope.Data.AcceptedTermsVersion);
         }
 
         Assert.True(routes.Count > 50, $"Only {routes.Count} routes were found.");
@@ -57,7 +58,9 @@ public class TermsGateTests : ApiTests
         using var response = await GetAsync("/api/v1/workspaces");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(ErrorCodes.TermsNotAccepted, Assert.Single(await response.ReadErrors()).Code);
+        var envelope = await response.ReadEnvelope<TermsNotAcceptedDto>();
+        Assert.Equal(ErrorCodes.TermsNotAccepted, Assert.Single(envelope.Errors!).Code);
+        Assert.Null(envelope.Data!.AcceptedTermsVersion);
         Assert.True(await FromDatabaseAsync(database => database.Users.AnyAsync(user => user.Id == ActorId)));
     }
 
