@@ -49,6 +49,11 @@ public class EmailSampleTests
             "Africa/Nairobi")
         { Token = SampleToken }),
         ["EmailChangeUndone"] = Render(new EmailChangeUndone("jane.doe@gmail.com", At, "Africa/Nairobi")),
+        ["GoogleLinked"] = Render(new GoogleLinked(
+            Guid.Empty,
+            At,
+            "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
+            "Africa/Nairobi")),
         ["InviteSent"] = Render(new InviteSent(
             "jane.doe@gmail.com",
             Guid.Empty,

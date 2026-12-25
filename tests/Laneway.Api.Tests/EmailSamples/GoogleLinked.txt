@@ -1,0 +1,9 @@
+Laneway
+
+Someone signed in to Laneway with the Google account for this address on 20 October 2026 at 14:05 East Africa Time from Firefox on Linux. We linked it, so it can sign in from now on.
+
+If this wasn't you, someone can use your Google account. Secure it with Google first, then reset your Laneway password. That signs everyone out.
+
+https://app.laneway.example/forgot-password
+
+You got this email because it belongs to a Laneway account.
