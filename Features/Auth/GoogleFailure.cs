@@ -25,7 +25,10 @@ public enum GoogleFailure
     EmailNotVerified,
     EmailInUse,
     IdentityLinked,
-    UserLinked
+    UserLinked,
+    UnusableEmail,
+    MissingTicket,
+    ExpiredTicket
 }
 
 public static class GoogleFailures
