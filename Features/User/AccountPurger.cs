@@ -209,7 +209,7 @@ public sealed partial class AccountPurger : BackgroundService
                 .SetProperty(user => user.LastName, User.DeletedLastName)
                 .SetProperty(user => user.Username, User.DeletedUsername)
                 .SetProperty(user => user.Email, string.Empty)
-                .SetProperty(user => user.PasswordHash, string.Empty)
+                .SetProperty(user => user.PasswordHash, (string?)null)
                 .SetProperty(user => user.PhoneNumber, (string?)null)
                 .SetProperty(user => user.ProfilePictureUrl, (Uri?)null)
                 .SetProperty(user => user.Bio, (string?)null)
