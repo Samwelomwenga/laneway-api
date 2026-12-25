@@ -98,6 +98,8 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("sign-out")]
+    [OpenBeforeTermsAccepted]
+    [OpenWhilePendingDeletion]
     [Authorize]
     public async Task<ActionResult> SignOutOfThisSession()
     {
@@ -105,6 +107,8 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("sign-out-everywhere")]
+    [OpenBeforeTermsAccepted]
+    [OpenWhilePendingDeletion]
     [Authorize]
     public async Task<ActionResult> SignOutEverywhere()
     {
@@ -165,11 +169,50 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("delete-user")]
+    [OpenBeforeTermsAccepted]
     [RateLimited(RateLimits.PasswordCheck)]
     [Authorize]
     public async Task<ActionResult> DeleteUser([FromBody] DeleteUserDto deleteUserDto)
     {
         return Reply(await _authService.DeleteUserAsync(_actor.Id, _actor.SessionId, DeleteUserWrite.Of(deleteUserDto)));
+    }
+
+    [HttpPost("cancel-deletion")]
+    [OpenBeforeTermsAccepted]
+    [OpenWhilePendingDeletion]
+    [Authorize]
+    public async Task<ActionResult> CancelDeletion()
+    {
+        return Reply(await _authService.CancelDeletionAsync(_actor.Id, _actor.SessionId));
+    }
+
+    [HttpPost("delete-request")]
+    [RateLimited(RateLimits.EmailRequest)]
+    [AllowAnonymous]
+    public async Task<ActionResult<ApiResponse<object?>>> AskToDelete([FromBody] DeleteRequestAskDto askDto)
+    {
+        ArgumentNullException.ThrowIfNull(askDto);
+
+        return ToActionResult(await _authService.AskToDeleteAsync(Writes.Required(askDto.Email, "email")));
+    }
+
+    [HttpPost("delete-request/preview")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ApiResponse<DeleteRequestDto>>> PreviewDeleteRequest(
+        [FromBody] DeleteRequestTokenDto tokenDto)
+    {
+        ArgumentNullException.ThrowIfNull(tokenDto);
+
+        return ToActionResult(await _authService.PreviewDeleteRequestAsync(Writes.Required(tokenDto.Token, "token")));
+    }
+
+    [HttpPost("delete-request/confirm")]
+    [AllowAnonymous]
+    public async Task<ActionResult> ConfirmDeleteRequest([FromBody] DeleteRequestTokenDto tokenDto)
+    {
+        ArgumentNullException.ThrowIfNull(tokenDto);
+
+        return Reply(await _authService.ConfirmDeleteRequestAsync(Writes.Required(tokenDto.Token, "token")));
     }
 
     private ActionResult Reply<T>(AuthReply<T> reply)

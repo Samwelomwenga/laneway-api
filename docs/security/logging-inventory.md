@@ -57,6 +57,7 @@ Grafana alerts the operator from these logs and counters. OWASP A09 asks for ale
 | No backup in 26 hours | No `laneway-backup` `result=ok` from the VM in 26 hours | notify | [no-backup-in-26-hours.md](../runbooks/alerts/no-backup-in-26-hours.md) |
 | Backup older than its period | `laneway-backup` `oldest_hours` from the VM, 2 days past its prefix's period | notify | [backup-older-than-its-period.md](../runbooks/alerts/backup-older-than-its-period.md) |
 | Log usage | `bytes_over_time` over the whole stack | notify | [log-usage.md](../runbooks/alerts/log-usage.md) |
+| Purge overdue | `Laneway.Api.AccountPurger` `PurgeOverdue` | notify | [purge-overdue.md](../runbooks/alerts/purge-overdue.md) |
 
 Two contact points carry them. `Laneway page` goes to Grafana IRM, which pushes to the operator's phone and emails after 15 minutes without an ack, and to Telegram. `Laneway notify` goes to email and Telegram. A rule whose query fails sends Grafana's `DatasourceError`, which goes to `Laneway notify`.
 
@@ -120,7 +121,7 @@ Each request starts a fresh root trace. The API ignores an inbound `traceparent`
 
 Deliveries and copy jobs store their origin's `traceparent`, which is the span that added the row. `DeliveryWorker` starts a `DeliveryAttempt` span under the `Laneway.Message` source for each send attempt, and `CopyJobWorker` starts a `CopyJobAttempt` span under `Laneway.CopyJob`. Each attempt is its own root trace with a link to that origin, so a retry hours later doesn't stretch the request's trace. A row added outside a request has no `traceparent`, and its span has no link. Brevo webhooks are requests with their own traces and no link to a delivery.
 
-Timed workers make a span only when a poll finds work. `DeliverySweep` and `CopyJobSweep` start a root span under their worker's source. `AuthSweeper`, `SessionSweeper`, `InviteSweeper`, and `PendingObjectDrainer` start one under `Laneway.Worker`. The sampler drops any database or HTTP client span with no parent, so an empty poll ships nothing. Its log entries, such as a failed poll, carry no trace id, and the category names the worker.
+Timed workers make a span only when a poll finds work. `DeliverySweep` and `CopyJobSweep` start a root span under their worker's source. `AuthSweeper`, `SessionSweeper`, `InviteSweeper`, `DeletedPlaceSweeper`, `ExportRecordSweeper`, `AccountPurger`, `ErasureWorker`, and `PendingObjectDrainer` start one under `Laneway.Worker`. The sampler drops any database or HTTP client span with no parent, so an empty poll ships nothing. Its log entries, such as a failed poll, carry no trace id, and the category names the worker.
 
 A passing health probe ships no spans. `ProbeTraceDrop` clears the Recorded flag on every span under a `/health/live` or `/health/ready` request unless the span itself failed. A failed probe ships its server span with error status, and the failed Postgres span when there is one.
 
@@ -145,28 +146,29 @@ Auth events log under the `Laneway.Auth` category. Each has a fixed event id. Ev
 | 13 | `PasswordCheckFailed` | Warning | `sub`, `sid` when a session sent it, `blocked` |
 | 14 | `PasswordChanged` | Information | `sub`, and `sid` when a session made the change |
 | 15 | `EmailChanged` | Information | `sub` |
-| 16 | `UserDeleted` | Information | `sub`, `sid` |
+| 16 | `DeletionRequested` | Information | `sub`, and `sid` when a session asked |
 | 17 | `RateLimited` | Warning | `policy`, and `sub` when the policy counts by user |
 | 18 | `MessageSkipped` | Information, or Warning for `addressCapped` | `messageType`, `reason`, and `sub` when the address belongs to a user |
 | 19 | `EmailChangeUndone` | Warning | `sub` |
 | 20 | `UsernameChanged` | Information | `sub` |
 | 21 | `SigningKeysLoaded` | Information | `kids`, `signingKid` |
+| 22 | `DeletionCancelled` | Information | `sub`, `sid` |
 
 `reason` is one of `malformed`, `expired`, `unknownKey`, `invalidSignature`, `invalidAlgorithm`, `invalidType`, `invalidIssuer`, `invalidAudience`, `sessionEnded`, or `invalid`.
 
-`RefreshRejected` has `reason` `missingCookie`, `unknownToken`, or `sessionEnded`. `sessionEnded` covers a session that ended, passed its 30-day limit, sat idle for 7 days, or belongs to a deleted user.
+`RefreshRejected` has `reason` `missingCookie`, `unknownToken`, or `sessionEnded`. `sessionEnded` covers a session that ended, passed its 30-day limit, sat idle for 7 days, or belongs to a deleted user. A user pending deletion still refreshes.
 
 `RefreshSuperseded` is a refresh that lost a race inside the 10-second grace window. It ends nothing. `RefreshTokenReused` is a retired token back after that window, and a `SessionEnded` with `endReason` `TokenReused` follows it.
 
-`SessionEnded` logs when an action ends a session. A session that runs out logs nothing, because nothing happens at that moment. `endReason` is `SignedOut`, `SignedOutEverywhere`, `EndedFromSessionList`, `PasswordChanged`, `UserDeleted`, `TokenReused`, `PasswordReset`, or `EmailChangeUndone`. Sign-out everywhere, change password, password reset, undo email change, and delete user log one entry per session they end. Ending a session that already ended logs nothing.
+`SessionEnded` logs when an action ends a session. A session that runs out logs nothing, because nothing happens at that moment. `endReason` is `SignedOut`, `SignedOutEverywhere`, `EndedFromSessionList`, `PasswordChanged`, `DeletionRequested`, `TokenReused`, `PasswordReset`, or `EmailChangeUndone`. Sign-out everywhere, change password, password reset, undo email change, and asking to be deleted log one entry per session they end. Ending a session that already ended logs nothing.
 
 `SignUp` logs when a sign-up creates an unverified user or takes over one. A sign-up whose address belongs to a verified user logs `MessageSkipped` instead. `AuthSweeper` runs hourly and logs nothing per row. It deletes expired token rows, deletes password history rows replaced more than 14 days ago, and hard-deletes users still unverified 7 days after their latest sign-up, in batches of 1,000. A failed sweep logs `SweepFailed`, listed under [Background jobs and cleanup](#background-jobs-and-cleanup). No session exists yet, so there is no `sid`. Using the verification link logs `SignInSucceeded` with the new session, and the counter tags it `succeeded`.
 
-`MessageSkipped` logs when sign-up, resend verification, forgot password, or change email sends no email and still answers 202. `messageType` is `VerifyEmail` for the first two, `ResetPassword` for forgot password, and `ConfirmEmailChange` for change email. `reason` is one of these:
+`MessageSkipped` logs when sign-up, resend verification, forgot password, change email, or the delete request sends no email and still answers 202. `messageType` is `VerifyEmail` for the first two, `ResetPassword` for forgot password, and `ConfirmEmailChange` for change email. The delete request logs `ConfirmDeletion`, or `DeletionScheduled` when the user is already pending deletion. `reason` is one of these:
 
-- `unknownAccount`: no user has the address. Only resend and forgot password log it, and it has no `sub`.
+- `unknownAccount`: no user has the address. Only resend, forgot password, and the delete request log it, and it has no `sub`.
 - `verified`: a verified user has the address, for `VerifyEmail`.
-- `unverified`: an unverified user has the address, for `ResetPassword`. Only verified users get a reset link.
+- `unverified`: an unverified user has the address, for `ResetPassword` or the delete request. Only verified users get a reset or delete link.
 - `suppressed`: the address hard-bounced, marked mail as spam, or was blocked. Sign-up still creates or takes over the user.
 - `addressCapped`: the user already got 5 token emails in the last 24 hours. For change email, the new address already got 5 confirm emails in the last 24 hours, from any account. The request changed nothing. It logs at Warning, since that many to one address looks like mail-bombing.
 
@@ -176,9 +178,9 @@ An unverified user who sends the right password gets a 403 and logs `SignInFaile
 
 `SignInFailed` has `blocked: true` when the user was in a sign-in block, whatever password they sent. An unknown email always has `blocked: false`. `SignInBlockStarted` logs when a block starts, on every 5th wrong password since the count last reset. `failureCount` is the count that started the block, and `blockedUntil` is when it ends. Attempts during a block don't add to the count. A successful sign-in resets the count, and so do 12 hours with no wrong password.
 
-`PasswordCheckFailed` is a wrong password, or any password during a sign-in block, sent to change password, change email, or delete user. `sid` is the session that sent it. A wrong password there counts toward the sign-in block, so it can also log `SignInBlockStarted`. `blocked: true` means the request got a 429 because a block was running. A wrong recent password sent to undo email change logs it with no `sid`, since no session sent it. It counts toward the sign-in block too. A running block never stops an undo, so there `blocked: true` only says a block was running.
+`PasswordCheckFailed` is a wrong password, or any password during a sign-in block, sent to change password, change email, delete user, or the data export. `sid` is the session that sent it. A wrong password there counts toward the sign-in block, so it can also log `SignInBlockStarted`. `blocked: true` means the request got a 429 because a block was running. A wrong recent password sent to undo email change logs it with no `sid`, since no session sent it. It counts toward the sign-in block too. A running block never stops an undo, so there `blocked: true` only says a block was running.
 
-`PasswordChanged` and `UserDeleted` log the action itself, with the `sid` of the session that made it. A password reset logs `PasswordChanged` with no `sid`, since a link made the change and no session did. `EmailChanged` logs when someone uses the confirm link, so it has no `sid` either. Asking for a change logs nothing, because nothing on the account changes yet. `EmailChanged` never logs either email. `EmailChangeUndone` logs when someone uses an undo link, with no `sid` and no email. It also covers the new password the undo sets, so no `PasswordChanged` logs. It logs at Warning, since an undo means someone the owner didn't trust changed the address.
+`PasswordChanged`, `DeletionRequested`, and `DeletionCancelled` log the action itself, with the `sid` when a session made it. `DeletionRequested` means the user is now pending deletion. Nothing is erased yet. `DeletionCancelled` logs only when a deletion date was cleared, so a cancel from a user who isn't pending logs nothing. A password reset logs `PasswordChanged` with no `sid`, since a link made the change and no session did. Confirming a delete link logs `DeletionRequested` with no `sid` for the same reason. `EmailChanged` logs when someone uses the confirm link, so it has no `sid` either. Asking for a change logs nothing, because nothing on the account changes yet. `EmailChanged` never logs either email. `EmailChangeUndone` logs when someone uses an undo link, with no `sid` and no email. It also covers the new password the undo sets, so no `PasswordChanged` logs. It logs at Warning, since an undo means someone the owner didn't trust changed the address.
 
 `UsernameChanged` logs a profile edit that changes the username. It never logs the old name or the new one. A put that keeps the name logs nothing. A sign-up that takes over an unverified user logs `SignUp`, not `UsernameChanged`, even when it brings a new username.
 
@@ -234,7 +236,7 @@ Leaving logs `MemberRemoved` with `sub` equal to `memberSub`. A self-join logs `
 
 Verifying an address, or confirming an email change to it, turns its live invites into memberships. Each one logs `MemberAdded` with `sub` as the user who sent the invite, `memberSub` as the new member, the invite's `role`, and its `inviteId`. That matches the activity entry and ADR 0010. The entry carries the invitee's `clientIp` and trace id, since their request made the change. An invite for a place the user is already in is deleted and logs nothing, and conversion never logs `InviteRevoked`.
 
-Creating a workspace or board makes its creator an admin and logs no `MemberAdded`. Deleting a user ends their memberships and logs `UserDeleted` only.
+Creating a workspace or board makes its creator an admin and logs no `MemberAdded`. Asking to be deleted keeps the user's memberships and logs `DeletionRequested` only.
 
 `VisibilityChanged` logs a workspace edit or a board settings change that changes the visibility. `visibility` and `previousVisibility` are `Private`, `Workspace`, or `Public`. A workspace is only ever `Private` or `Public`. A put that keeps the visibility logs nothing.
 
@@ -295,6 +297,21 @@ Sweepers, drainers, copy jobs, and attachment cleanup log under their class name
 | `Laneway.Api.AuthSweeper` | 1 | `SweepFailed` | Warning | the exception |
 | `Laneway.Api.SessionSweeper` | 1 | `SweepFailed` | Warning | the exception |
 | `Laneway.Api.InviteSweeper` | 1 | `SweepFailed` | Warning | the exception |
+| `Laneway.Api.DeletedPlaceSweeper` | 1 | `SweepFailed` | Warning | the exception |
+| `Laneway.Api.ExportRecordSweeper` | 1 | `SweepFailed` | Warning | the exception |
+| `Laneway.Api.AccountPurger` | 1 | `SweepFailed` | Warning | the exception |
+| `Laneway.Api.AccountPurger` | 2 | `PurgeFailed` | Warning | `UserId`, and the exception |
+| `Laneway.Api.AccountPurger` | 3 | `PurgeOverdue` | Warning | `Overdue` |
+| `Laneway.Api.AccountPurger` | 4 | `UserPurged` | Information | `UserId` |
+| `Laneway.Api.AccountPurger` | 5 | `LedgerReplayed` | Information | `Events`, `Applied` |
+| `Laneway.Api.AccountPurger` | 6 | `LedgerReplayFailed` | Warning | the exception |
+| `Laneway.Api.ErasureWorker` | 1 | `PollFailed` | Warning | the exception |
+| `Laneway.Api.ErasureWorker` | 2 | `BrevoLogsDeleted` | Information | `Attempts` |
+| `Laneway.Api.ErasureWorker` | 3 | `BrevoLogDeleteRetrying` | Information | `Status`, `NextAttemptAt` |
+| `Laneway.Api.ErasureWorker` | 4 | `BrevoLogDeleteAbandoned` | Warning | `Attempts` |
+| `Laneway.Api.ErasureWorker` | 5 | `LedgerWritten` | Information | `Attempts` |
+| `Laneway.Api.ErasureWorker` | 6 | `LedgerWriteRetrying` | Warning | `NextAttemptAt`, and the exception |
+| `Laneway.Api.ErasureWorker` | 7 | `LedgerExpired` | Information | `Removed` |
 | `Laneway.Api.PendingObjectDrainer` | 1 | `ObjectsAlreadyGone` | Information | `Missing`, `Batch` |
 | `Laneway.Api.PendingObjectDrainer` | 2 | `DrainFailed` | Warning | the exception |
 | `Laneway.Api.ObjectCopies` | 1 | `CleanupFailed` | Warning | `Count`, and the exception |
@@ -305,7 +322,7 @@ Sweepers, drainers, copy jobs, and attachment cleanup log under their class name
 | `Laneway.Api.ListCopyRunner` | 1 | `CopyBodyUnreadable` | Error | `JobId`, and the exception |
 | `Laneway.Api.BoardCopyRunner` | 1 | `CopyBodyUnreadable` | Error | `JobId`, and the exception |
 
-A failed sweep, drain, or poll keeps the batches it already finished, and the next run picks up what is left. `ObjectsAlreadyGone` counts pending deletes whose object was already gone from storage. The drainer treats them as done. Both `CleanupFailed` events leave the objects to the pending delete outbox. The `AttachmentService` one fires during the request, after a failed create. `CopyJobThrew` fails the job once it threw on its last attempt. `CopyJobGaveUp` is a job claimed again after its last attempt, which fails with `internalError`. `CopyBodyUnreadable` is a stored copy body missing a field the runner needs, which also fails the job with `internalError`.
+A failed sweep, drain, or poll keeps the batches it already finished, and the next run picks up what is left. `AccountPurger` runs hourly and purges each user past their deletion date in their own transaction. `PurgeFailed` rolls back that one user and the next run retries them. `UserId` is the only thing either event says about the user, and the exception carries no row values, since `Program.cs` refuses `Include Error Detail`. `PurgeOverdue` counts users more than a day past their date and still not purged, and the "Purge overdue" alert reads it. Each purge queues a delete of the purged address's Brevo logs. `ErasureWorker` calls Brevo for it and retries after 1 minute, 10 minutes, 1 hour, then every 6 hours. Its events never carry the address. `Status` is Brevo's answer, empty for a timeout or a network error. `BrevoLogDeleteAbandoned` drops a delete still failing 30 days after the purge, by which time Brevo's own 1-month retention has removed the logs. Each deletion request and cancel queues an erasure ledger event, which `ErasureWorker` writes to Supabase with the same retry delays and never drops. `LedgerWriteRetrying` carries the storage exception, which names the object key, a time and an event id, never the user. `LedgerExpired` counts ledger objects removed after 90 days. `LedgerReplayed` is the one line the first purge run after each start logs: `Events` is the ledger's size and `Applied` the number of users the replay changed. `LedgerReplayFailed` means the run couldn't read the ledger, so it purged nobody and the next run tries again. It still counts overdue users. `ObjectsAlreadyGone` counts pending deletes whose object was already gone from storage. The drainer treats them as done. Both `CleanupFailed` events leave the objects to the pending delete outbox. The `AttachmentService` one fires during the request, after a failed create. `CopyJobThrew` fails the job once it threw on its last attempt. `CopyJobGaveUp` is a job claimed again after its last attempt, which fails with `internalError`. `CopyBodyUnreadable` is a stored copy body missing a field the runner needs, which also fails the job with `internalError`.
 
 ## Unexpected errors
 
@@ -329,7 +346,7 @@ A `System.Diagnostics.Metrics` meter named `Laneway.Auth`. Counter tags hold onl
 |---|---|
 | `laneway.auth.sign_in.attempts` | `result`: `succeeded`, `wrong_password`, `unknown_account`, `blocked`, or `unverified` |
 | `laneway.auth.sign_in.blocks` | none |
-| `laneway.auth.password_check.failures` | `endpoint`: `change_password`, `change_email`, `delete_user`, or `undo_email_change`. `blocked`: `true` or `false` |
+| `laneway.auth.password_check.failures` | `endpoint`: `change_password`, `change_email`, `delete_user`, `undo_email_change`, or `data_export`. `blocked`: `true` or `false` |
 | `laneway.auth.breached_check.unavailable` | none |
 | `laneway.auth.refresh` | `result`: `rotated`, `superseded`, `reused`, or `rejected` |
 | `laneway.auth.csrf.rejections` | `check`: `header`, `origin`, or `fetch_site` |
@@ -345,6 +362,7 @@ A `System.Diagnostics.Metrics` meter named `Laneway.Auth`. Counter tags hold onl
 - Any part of an access token. A `kid` is a key name, not part of the secret, and follows the rule below.
 - A user agent.
 - The Pwned Passwords request URI. It ends in the first 5 hex characters of the password's SHA-1, so the `BreachedPasswords` client has its HttpClient request logs turned off. Its span ships `url.full` as `https://api.pwnedpasswords.com/range/{prefix}`.
+- The Brevo log delete URI. It ends in the purged address, and the Brevo client has its HttpClient request logs turned off. Its span ships `url.full` as `https://api.brevo.com/v3/smtp/log/{address}`.
 - The raw request path. `http.route` names the endpoint instead.
 - The query string.
 - Request or response headers.

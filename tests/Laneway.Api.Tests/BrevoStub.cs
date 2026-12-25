@@ -9,6 +9,8 @@ internal sealed class BrevoStub : HttpMessageHandler
 {
     private readonly ConcurrentQueue<BrevoSend> _sends = new();
 
+    private readonly ConcurrentQueue<BrevoLogDeleteCall> _logDeletes = new();
+
     private readonly ConcurrentQueue<BrevoAnswer> _answers = new();
 
     private readonly SemaphoreSlim _sent = new(0);
@@ -20,6 +22,8 @@ internal sealed class BrevoStub : HttpMessageHandler
     private int _maxInFlight;
 
     public IReadOnlyList<BrevoSend> Sends => [.. _sends];
+
+    public IReadOnlyList<BrevoLogDeleteCall> LogDeletes => [.. _logDeletes];
 
     public int InFlight => Volatile.Read(ref _inFlight);
 
@@ -48,6 +52,11 @@ internal sealed class BrevoStub : HttpMessageHandler
                 .Skip(nth - 1)
                 .FirstOrDefault(),
             $"No {tag} email number {nth} reached Brevo for {to} within 5 seconds.");
+
+    public Task<BrevoLogDeleteCall> AwaitLogDeleteAsync(string address, int nth = 1) =>
+        AwaitAsync(
+            () => LogDeletes.Where(delete => delete.Address == address).Skip(nth - 1).FirstOrDefault(),
+            $"Brevo didn't see log delete number {nth} for {address} within 5 seconds.");
 
     public Task<IReadOnlyList<BrevoSend>> AwaitSendsAsync(int count) =>
         AwaitAsync(sends => sends.Count >= count ? sends : null,
@@ -90,6 +99,11 @@ internal sealed class BrevoStub : HttpMessageHandler
 
     private async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (request.Method == HttpMethod.Delete)
+        {
+            return AnswerLogDelete(request);
+        }
+
         var answer = _answers.TryDequeue(out var queued) ? queued : HttpStatusCode.Created;
         using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
         var root = body.RootElement;
@@ -128,6 +142,29 @@ internal sealed class BrevoStub : HttpMessageHandler
         };
     }
 
+    private HttpResponseMessage AnswerLogDelete(HttpRequestMessage request)
+    {
+        const string prefix = "/v3/smtp/log/";
+        var path = request.RequestUri!.AbsolutePath;
+        if (!path.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"The Brevo stub doesn't answer DELETE {path}.");
+        }
+
+        var answer = _answers.TryDequeue(out var queued) ? queued : HttpStatusCode.NoContent;
+        _logDeletes.Enqueue(new BrevoLogDeleteCall(
+            Uri.UnescapeDataString(path[prefix.Length..]),
+            request.Headers.TryGetValues("api-key", out var keys) ? keys.Single() : null,
+            answer.Status));
+        _sent.Release();
+        if (answer.Status is not { } status)
+        {
+            throw new HttpRequestException("Connection refused (api.brevo.com:443)");
+        }
+
+        return new HttpResponseMessage(status);
+    }
+
     private static TaskCompletionSource Released()
     {
         var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -150,12 +187,15 @@ internal sealed class BrevoStub : HttpMessageHandler
         }
     }
 
-    private async Task<T> AwaitAsync<T>(Func<IReadOnlyList<BrevoSend>, T?> find, string timeoutMessage)
+    private Task<T> AwaitAsync<T>(Func<IReadOnlyList<BrevoSend>, T?> find, string timeoutMessage) =>
+        AwaitAsync(() => find(Sends), timeoutMessage);
+
+    private async Task<T> AwaitAsync<T>(Func<T?> find, string timeoutMessage)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (true)
         {
-            if (find(Sends) is { } found)
+            if (find() is { } found)
             {
                 return found;
             }
@@ -180,6 +220,8 @@ internal sealed record BrevoAnswer(HttpStatusCode? Status, string? Code = null, 
 
     public static implicit operator BrevoAnswer(HttpStatusCode status) => new(status);
 }
+
+internal sealed record BrevoLogDeleteCall(string Address, string? ApiKey, HttpStatusCode? Status);
 
 internal sealed record BrevoSend(
     Uri Uri,

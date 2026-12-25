@@ -24,6 +24,18 @@ public sealed record OtherMembers(int Count, int Admins)
     }
 }
 
+public sealed record SoleAdminPlaces(List<PlaceDto> Workspaces, List<PlaceDto> Boards)
+{
+    public bool Any => Workspaces.Count > 0 || Boards.Count > 0;
+
+    public List<ApiError> Errors() =>
+    [
+        .. Workspaces.Select(place => new ApiError(
+            "workspaces", ErrorCodes.LastAdmin, $"Make another member of the workspace '{place.Name}' an admin first.")),
+        .. Boards.Select(place => MemberLimits.OnBoard(ErrorCodes.LastAdmin, place.Name))
+    ];
+}
+
 public static class MemberLimits
 {
     public const string LastAdminMessage = "Make another member an admin first.";
@@ -35,7 +47,10 @@ public static class MemberLimits
         var others = context.BoardMembers.Where(member => member.BoardId == boardId && member.UserId != userId);
         return context.Boards
             .Where(board => board.Id == boardId)
-            .Select(_ => new OtherMembers(others.Count(), others.Count(member => member.Role == BoardRole.Admin)))
+            .Select(_ => new OtherMembers(
+                others.Count(),
+                others.Count(member => member.Role == BoardRole.Admin
+                    && context.StayingUserIds().Contains(member.UserId))))
             .SingleAsync();
     }
 
@@ -47,7 +62,10 @@ public static class MemberLimits
         var others = context.WorkspaceMembers.Where(member => member.WorkspaceId == workspaceId && member.UserId != userId);
         return context.WorkSpaces
             .Where(workspace => workspace.Id == workspaceId)
-            .Select(_ => new OtherMembers(others.Count(), others.Count(member => member.Role == WorkspaceRole.Admin)))
+            .Select(_ => new OtherMembers(
+                others.Count(),
+                others.Count(member => member.Role == WorkspaceRole.Admin
+                    && context.StayingUserIds().Contains(member.UserId))))
             .SingleAsync();
     }
 
@@ -71,7 +89,7 @@ public static class MemberLimits
         return ApiResponse<T>.ErrorResponse(message, StatusCodes.Status409Conflict, errors);
     }
 
-    public static async Task<List<ApiError>> SoleAdminPlacesAsync(this ApplicationDbContext context, Guid userId)
+    public static async Task<SoleAdminPlaces> SoleAdminPlacesAsync(this ApplicationDbContext context, Guid userId)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -81,9 +99,10 @@ public static class MemberLimits
             .Where(workspace =>
                 context.WorkspaceMembers.Any(other => other.WorkspaceId == workspace.Id && other.UserId != userId)
                 && !context.WorkspaceMembers.Any(other => other.WorkspaceId == workspace.Id
-                    && other.UserId != userId && other.Role == WorkspaceRole.Admin))
+                    && other.UserId != userId && other.Role == WorkspaceRole.Admin
+                    && context.StayingUserIds().Contains(other.UserId)))
             .OrderBy(workspace => workspace.Name)
-            .Select(workspace => workspace.Name)
+            .Select(workspace => new PlaceDto(workspace.Id, workspace.Name))
             .ToListAsync();
         var boards = await context.BoardMembers
             .Where(member => member.UserId == userId && member.Role == BoardRole.Admin)
@@ -91,16 +110,28 @@ public static class MemberLimits
             .Where(board =>
                 context.BoardMembers.Any(other => other.BoardId == board.Id && other.UserId != userId)
                 && !context.BoardMembers.Any(other => other.BoardId == board.Id
-                    && other.UserId != userId && other.Role == BoardRole.Admin))
+                    && other.UserId != userId && other.Role == BoardRole.Admin
+                    && context.StayingUserIds().Contains(other.UserId)))
             .OrderBy(board => board.Name)
-            .Select(board => board.Name)
+            .Select(board => new PlaceDto(board.Id, board.Name))
             .ToListAsync();
 
-        return
-        [
-            .. workspaces.Select(name => new ApiError(
-                "workspaces", ErrorCodes.LastAdmin, $"Make another member of the workspace '{name}' an admin first.")),
-            .. boards.Select(name => OnBoard(ErrorCodes.LastAdmin, name))
-        ];
+        return new SoleAdminPlaces(workspaces, boards);
     }
+
+    public static Task<List<PlaceDto>> SoleMemberWorkspacesAsync(this ApplicationDbContext context, Guid userId)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return context.WorkspaceMembers
+            .Where(member => member.UserId == userId)
+            .Join(context.WorkSpaces, member => member.WorkspaceId, workspace => workspace.Id, (_, workspace) => workspace)
+            .Where(workspace => !context.WorkspaceMembers.Any(other => other.WorkspaceId == workspace.Id && other.UserId != userId))
+            .OrderBy(workspace => workspace.Name)
+            .Select(workspace => new PlaceDto(workspace.Id, workspace.Name))
+            .ToListAsync();
+    }
+
+    private static IQueryable<Guid> StayingUserIds(this ApplicationDbContext context) =>
+        context.Users.Where(user => user.DeletionDate == null).Select(user => user.Id);
 }

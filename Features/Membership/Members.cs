@@ -36,6 +36,6 @@ public static class Members
     public static MemberUserDto UserOf(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return new MemberUserDto(user.Id, user.Username, user.FirstName, user.LastName, user.ProfilePictureUrl);
+        return new MemberUserDto(user.Id, user.Username, user.FirstName, user.LastName, user.ProfilePictureUrl, user.DeletionDate != null);
     }
 }

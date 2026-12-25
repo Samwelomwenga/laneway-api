@@ -3,13 +3,16 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Laneway.Api;
 
+public record PlaceDto(Guid Id, string Name);
+
 public record MemberUserDto
 (
     Guid Id,
     string Username,
     string FirstName,
     string LastName,
-    Uri? ProfilePictureUrl
+    Uri? ProfilePictureUrl,
+    bool PendingDeletion
 );
 
 public record WorkspaceMemberDto

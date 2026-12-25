@@ -15,6 +15,7 @@ public class ActivityEntry
     public Guid? FromWorkspaceId { get; set; }
     public Guid? FromBoardId { get; set; }
     public Guid? FromListId { get; set; }
+    public Guid[] UserIds { get; set; } = [];
     public required JsonDocument Data { get; set; }
     public string? Text { get; set; }
     public DateTime? UpdatedAt { get; set; }

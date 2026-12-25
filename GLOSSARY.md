@@ -87,7 +87,7 @@ _Avoid_: Note, reply
 ### People
 
 **User**:
-A person who works on boards.
+A person who works on boards. A user is 18 or older.
 _Avoid_: Account
 
 **Account**:
@@ -107,7 +107,7 @@ A board member who isn't a member of the board's workspace. Being a guest is a s
 _Avoid_: External member, outside collaborator
 
 **Former reader**:
-A user who was a member of a workspace or board when it was deleted. A deleted Workspace or Public board also keeps every member of its workspace. Former readers keep reading its activity. Someone who joins the workspace later doesn't.
+A user who was a member of a workspace or board when it was deleted. A deleted Workspace or Public board also keeps every member of its workspace. Former readers keep reading its activity for 90 days after the deletion. Someone who joins the workspace later doesn't.
 _Avoid_: Past member
 
 **Visibility**:
@@ -126,16 +126,36 @@ _Avoid_: Permissions, rights
 The user who makes a change. Every change has exactly one.
 _Avoid_: Creator, current user
 
+**Pending deletion**:
+A user who asked to be deleted and can still undo it until their deletion date, 14 days later. Asking ends their sessions. They keep their memberships, email, and username until then, and other members see them marked as pending deletion. They can sign in, but that session can only read their own user, cancel, and sign out. They don't count as an admin when another admin steps down or asks to be deleted. Cancelling clears the date and restores everything. Being pending deletion is a state, not a role.
+_Avoid_: Leaving user, deactivated user
+
 **Deleted user**:
-A user who is gone for good. The work they did stays, and their activity entries still show their name, but the user can no longer be looked up.
+A user who is gone for good. Once a pending deletion's date passes, the purge erases their email, name, and profile and keeps only their id. Work they did in shared places stays and shows "Deleted user", and so do their activity entries. Names other people typed into text stay as typed. The user can no longer be looked up, and their email and username can sign up again.
 _Avoid_: Removed user, inactive user, disabled user
+
+**Terms version**:
+One published wording of the terms of service, named by the date it takes effect. Only a material change makes a new terms version. A fixed typo does not.
+_Avoid_: Terms revision, terms update
+
+**Terms acceptance**:
+A user's agreement to one terms version, at one time. A user makes one at sign-up and one each time a new terms version takes effect. It is a contract, not consent.
+_Avoid_: Consent, agreement
+
+**Privacy policy**:
+The notice that tells users what Laneway does with their personal data. Users read it. They do not accept it.
+_Avoid_: Privacy terms, privacy consent
+
+**Data export**:
+A copy of everything Laneway holds about one user, which the user downloads themselves. It holds their own work and activity, with other people shown only as labels. It is not a copy of a board or a workspace.
+_Avoid_: Backup, board export, download
 
 **Data breach**:
 Personal data that someone without permission accessed or took. The controller decides whether one happened, and a suspicion is not a data breach until the controller is reasonably sure. Every data breach is recorded, whether or not anyone is told.
 _Avoid_: Incident, leak, security event
 
 **Session**:
-One stretch of a user being signed in on one device. It starts when the user signs in or uses their verification link. It ends when they sign out, sign out everywhere, or are deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A user can have several at once.
+One stretch of a user being signed in on one device. It starts when the user signs in or uses their verification link. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A user can have several at once.
 _Avoid_: Login, token family
 
 **Password reset**:

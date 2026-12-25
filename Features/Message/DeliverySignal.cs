@@ -5,23 +5,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Laneway.Api;
 
-public sealed class DeliverySignal
-{
-    private readonly SemaphoreSlim _waiting = new(0, 1);
-
-    public void Poke()
-    {
-        try
-        {
-            _waiting.Release();
-        }
-        catch (SemaphoreFullException)
-        {
-        }
-    }
-
-    public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken token) => _waiting.WaitAsync(timeout, token);
-}
+public sealed class DeliverySignal : WakeSignal;
 
 public sealed class DeliveryCommitPoke(DeliverySignal signal) : ISaveChangesInterceptor, IDbTransactionInterceptor
 {

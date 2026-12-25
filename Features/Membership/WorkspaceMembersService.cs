@@ -55,7 +55,7 @@ public class WorkspaceMembersService : IWorkspaceMembersService
             join user in _context.Users on member.UserId equals user.Id
             orderby member.CreatedAt, member.UserId
             select new WorkspaceMemberDto(
-                new MemberUserDto(user.Id, user.Username, user.FirstName, user.LastName, user.ProfilePictureUrl),
+                new MemberUserDto(user.Id, user.Username, user.FirstName, user.LastName, user.ProfilePictureUrl, user.DeletionDate != null),
                 member.Role,
                 member.Status);
 

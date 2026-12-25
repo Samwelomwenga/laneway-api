@@ -1,0 +1,21 @@
+ABOUT YOUR DATA
+===============
+
+From the Laneway privacy policy dated 2026-12-23.
+
+Laneway controls this data. Contact: privacy@samwelomwenga.com.
+
+We hold it to run Laneway for you. Logs and backups also keep the
+service working and secure.
+
+Service providers for hosting, files, email, and logging process it,
+some outside Kenya.
+
+We keep your account until you delete it. Logs last up to 30 days and
+backups up to 90.
+
+Not in this download: server logs, email logs, and backups. Email us
+if you want your log lines.
+
+You can complain to the Office of the Data Protection Commissioner of
+Kenya.

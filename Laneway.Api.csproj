@@ -15,6 +15,7 @@
 
     <ItemGroup>
         <EmbeddedResource Include="Features/Auth/CommonPasswords/common-passwords.txt" LogicalName="Laneway.Api.CommonPasswords.txt" />
+        <EmbeddedResource Include="Features/Terms/about-your-data.txt" LogicalName="Laneway.Api.AboutYourData.txt" />
     </ItemGroup>
 
     <ItemGroup>

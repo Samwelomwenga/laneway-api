@@ -1,0 +1,11 @@
+Laneway
+
+Someone asked to delete the Laneway account for this address.
+
+If it was you, open the link within 1 hour to see what deletion removes and to confirm.
+
+https://app.laneway.example/delete-account/confirm#token=Zm9yLXRoZS1zYW1wbGUtb25seS1ub3QtYS1yZWFsLXRva2Vu
+
+If it wasn't you, ignore this email. Nothing happens unless someone uses the link.
+
+You got this email because it belongs to a Laneway account.

@@ -25,6 +25,7 @@ public class BoardService : IBoardService
     private readonly CardReads _cards;
     private readonly Readable _readable;
     private readonly Invites _invites;
+    private readonly TimeProvider _time;
     private readonly ILogger _log;
 
     public BoardService(
@@ -36,6 +37,7 @@ public class BoardService : IBoardService
         CardReads cards,
         Readable readable,
         Invites invites,
+        TimeProvider time,
         ILoggerFactory loggers)
     {
         ArgumentNullException.ThrowIfNull(loggers);
@@ -48,6 +50,7 @@ public class BoardService : IBoardService
         _cards = cards;
         _readable = readable;
         _invites = invites;
+        _time = time;
         _log = loggers.CreateLogger(AccessLog.Category);
     }
 
@@ -319,7 +322,7 @@ public class BoardService : IBoardService
         }
 
         var workspace = await _tree.WorkspaceAsync(existingBoard.WorkspaceId);
-        await _context.KeepBoardReadersAsync(existingBoard);
+        await _context.RecordBoardDeletionAsync(existingBoard, _time.GetUtcNow().UtcDateTime);
         _context.Boards.Remove(existingBoard);
         await _activity.AddAsync(
             ActivityType.DeleteBoard,

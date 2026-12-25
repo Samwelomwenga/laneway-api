@@ -19,6 +19,8 @@ Content-Type: application/json
   "lastName": "User",
   "language": "en-US",
   "timeZone": "UTC",
+  "termsVersion": "2026-12-23",
+  "ageConfirmed": true,
   "location": "Nairobi"
 }
 
@@ -119,6 +121,15 @@ Content-Type: application/json
 }
 
 > {% client.global.set("accessToken", response.headers.valuesOf("Set-Cookie").find(c => c.startsWith("__Host-Http-lnw_access=")).split(";")[0].split("=")[1]); %}
+
+### Accept the current terms again. 204. A user on older terms gets 403 termsNotAccepted everywhere but here, the profile read, sign out, and delete-user.
+POST {{Laneway_Api_HostAddress}}/api/v1/terms/acceptances
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "termsVersion": "2026-12-23"
+}
 
 ### Create a workspace with no description. It comes back with "description": "" and "visibility": "Public".
 POST {{Laneway_Api_HostAddress}}/api/v1/workspaces

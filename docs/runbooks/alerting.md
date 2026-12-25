@@ -31,6 +31,7 @@ A merge to `main` that touches `terraform/alerting` plans it in CI. The apply wa
 | [No backup in 26 hours](alerts/no-backup-in-26-hours.md) | LogQL `absent_over_time`, `laneway-backup` `result=ok` | none in 26 hours, checked hourly | notify |
 | [Backup older than its period](alerts/backup-older-than-its-period.md) | LogQL `last_over_time` on `laneway-backup` `oldest_hours`, by store and prefix | a dump 2 days past its prefix's period, checked hourly | notify |
 | [Log usage](alerts/log-usage.md) | LogQL `bytes_over_time`, whole stack | over 1.33 GB in a day | notify |
+| [Purge overdue](alerts/purge-overdue.md) | LogQL, `Laneway.Api.AccountPurger` `PurgeOverdue` | any in 2 hours, checked hourly | notify |
 
 Every rule filters on `deployment_environment_name="production"`, except log usage. The cap covers the whole stack, staging included, so that rule counts every stream. Uptime check failing filters on its check's `job`, `laneway-api-ready`, and UI uptime check failing on `laneway-ui-health`, because Synthetic Monitoring metrics carry no environment label. Every threshold is a starting guess.
 

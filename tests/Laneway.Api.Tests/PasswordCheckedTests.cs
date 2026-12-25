@@ -20,7 +20,7 @@ public class PasswordCheckedTests : ApiTests
     {
     }
 
-    public static TheoryData<string> Endpoints => ["change-password", "change-email", "delete-user"];
+    public static TheoryData<string> Endpoints => ["change-password", "change-email", "delete-user", "data-export"];
 
     [Fact]
     public async Task Change_password_swaps_the_password_and_keeps_the_callers_session()
@@ -165,7 +165,7 @@ public class PasswordCheckedTests : ApiTests
     }
 
     [Fact]
-    public async Task Delete_user_deletes_the_caller_and_ends_every_session()
+    public async Task Delete_user_ends_every_session_and_leaves_sign_in_open()
     {
         var other = await SignInForTokenAsync();
 
@@ -175,21 +175,21 @@ public class PasswordCheckedTests : ApiTests
         using var profile = await GetAsync("/api/v1/profile");
         Assert.Equal(HttpStatusCode.Unauthorized, profile.StatusCode);
         using var signIn = await SignInAsync(TestUser.Password);
-        Assert.Equal(HttpStatusCode.Unauthorized, signIn.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
         var user = await FromDatabaseAsync(database =>
             database.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(u => u.Id == ActorId));
-        Assert.Equal(Time.GetUtcNow().UtcDateTime, user.DeletedAt!.Value, TimeSpan.FromMilliseconds(1));
+        Assert.Null(user.DeletedAt);
         foreach (var sid in new[] { ActorUser.SessionId, SessionOf(other) })
         {
-            Assert.Equal(SessionEndReason.UserDeleted, (await SessionAsync(sid)).EndReason);
+            Assert.Equal(SessionEndReason.DeletionRequested, (await SessionAsync(sid)).EndReason);
         }
 
         Assert.Equal(
-            ["UserDeleted", "UserDeleted"],
+            ["DeletionRequested", "DeletionRequested"],
             Logs().Where(log => log.Id.Name == "SessionEnded").Select(log => log.GetStructuredStateValue("endReason")));
-        var deleted = Assert.Single(Logs(), log => log.Id.Name == "UserDeleted");
-        Assert.Equal(ActorId.ToString(), deleted.GetStructuredStateValue("sub"));
-        Assert.Equal(ActorUser.SessionId.ToString(), deleted.GetStructuredStateValue("sid"));
+        var requested = Assert.Single(Logs(), log => log.Id.Name == "DeletionRequested");
+        Assert.Equal(ActorId.ToString(), requested.GetStructuredStateValue("sub"));
+        Assert.Equal(ActorUser.SessionId.ToString(), requested.GetStructuredStateValue("sid"));
     }
 
     [Fact]
@@ -238,7 +238,13 @@ public class PasswordCheckedTests : ApiTests
         using var response = await CheckAsync(endpoint, TestUser.Password);
 
         Assert.Equal(
-            endpoint == "change-email" ? HttpStatusCode.Accepted : HttpStatusCode.NoContent, response.StatusCode);
+            endpoint switch
+            {
+                "change-email" => HttpStatusCode.Accepted,
+                "data-export" => HttpStatusCode.OK,
+                _ => HttpStatusCode.NoContent
+            },
+            response.StatusCode);
         var user = await ActorRowAsync();
         Assert.Equal(0, user.FailedSignInCount);
         Assert.Null(user.LastFailedSignInAt);
@@ -321,6 +327,8 @@ public class PasswordCheckedTests : ApiTests
         "change-password" => ChangePasswordAsync(password, NewPassword),
         "change-email" => PostAsync("/api/v1/auth/change-email", new { password, newEmail = NewEmail() }),
         "delete-user" => PostAsync("/api/v1/auth/delete-user", new { password }),
+        "data-export" => SendWithTokenAsync(
+            HttpMethod.Post, "/api/v1/data-export", ActorUser.AccessToken, new { password }, BrowserHeaders()),
         _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, null)
     };
 

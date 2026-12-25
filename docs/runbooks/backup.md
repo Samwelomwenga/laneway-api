@@ -1,6 +1,6 @@
 # Backups
 
-The VM dumps the `laneway` database every night at 23:00 UTC and before every migration. The script checks each dump, encrypts it with `age`, and uploads it twice: once to the OCI bucket `laneway-backups` and once to the R2 bucket. This page covers where the dumps go, how to read the job's logs, the monthly restore on the laptop, and password rotation.
+The VM dumps the `laneway` database every night at 23:00 UTC and before every migration. The script checks each dump, encrypts it with `age`, and uploads it twice: once to the OCI bucket `laneway-backups` and once to the R2 bucket. This page covers where the dumps go, how to read the job's logs, the monthly restore on the laptop, restoring production, and password rotation.
 
 ## What runs
 
@@ -115,6 +115,20 @@ You need Docker, `age`, `rclone`, and the Doppler CLI logged in with access to `
 | Date | Dump | Dump age | Restore time | Newest migration | Notes |
 |---|---|---|---|---|---|
 | 2026-11-15 | `daily/laneway-20261115T220008Z.dump.age` | 2 minutes | 9.7 s | `20261111131016_AddDataProtectionKeys` | First restore. No users yet, so users, boards, and cards are 0 and keys is 1. rclone ran from the `rclone/rclone` container. |
+
+## Restoring production
+
+A full disaster-recovery runbook doesn't exist yet. This section covers the one step a production restore runs by itself: the erasure ledger replay.
+
+A backup lacks every deletion request and cancel made after it was taken. The API writes each one to the erasure ledger, a private `erasure-ledger` bucket in the `laneway-prd` Supabase project, outside Postgres. [ADR 0018](../adr/0018-the-erasure-ledger-lives-outside-postgres.md) says why. A restore restarts the API, and the first hourly purge run after the start replays the ledger before it purges anyone:
+
+- A request the database lost makes the user Pending deletion again, with the ledger's date.
+- A cancel the database lost clears the request it cancelled.
+- The same run then purges anyone past their date and queues their Brevo log delete again.
+
+Check for one `Laneway.Api.AccountPurger` `LedgerReplayed` line about an hour after the restart. `Events` is the number of ledger events read and `Applied` the number of users it changed. A `LedgerReplayFailed` warning instead means the API couldn't read the ledger. It purges nobody until it can, and retries every hour. The [purge overdue](alerts/purge-overdue.md) alert fires if that lasts a day.
+
+The ledger keeps each event 90 days, as long as the oldest backup. A deletion an operator made by hand, outside the app, writes no ledger event, so a restore undoes it. Redo it by hand.
 
 ## Rotating a database password
 

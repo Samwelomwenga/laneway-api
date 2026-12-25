@@ -47,6 +47,10 @@ public abstract class ApiTests : IAsyncLifetime
 
     internal BrevoStub Brevo => Factory.Brevo;
 
+    internal LedgerStub Ledger => Factory.Ledger;
+
+    internal AttachmentFilesStub AttachmentFiles => Factory.AttachmentFiles;
+
     internal Shipped<LogRecord> ShippedLogs => Factory.ShippedLogs;
 
     internal Shipped<Activity> ShippedSpans => Factory.ShippedSpans;
@@ -234,6 +238,8 @@ public abstract class ApiTests : IAsyncLifetime
         lastName = "Waweru",
         language = "en-US",
         timeZone = "UTC",
+        termsVersion = LegalVersions.Terms,
+        ageConfirmed = true,
         location = "Nairobi"
     };
 
@@ -366,18 +372,11 @@ public abstract class ApiTests : IAsyncLifetime
             TimeZone = "UTC",
             Location = "Nairobi",
             CreatedAt = now,
-            Verified = true
+            Verified = true,
+            AgeConfirmedAt = now
         };
         user.CreatedBy = user.Id;
-        var session = new Session
-        {
-            Id = Guid.NewGuid(),
-            UserId = user.Id,
-            CreatedAt = now,
-            LastUsedAt = now,
-            ExpiresAt = now + Session.AbsoluteLifetime,
-            UserAgent = "Laneway.Api.Tests"
-        };
+        var session = NewSession(user.Id, now);
 
         await FromDatabaseAsync(async database =>
         {
@@ -391,6 +390,7 @@ public abstract class ApiTests : IAsyncLifetime
                 CreatedBy = user.Id
             });
             database.Sessions.Add(session);
+            database.TermsAcceptances.Add(TermsAcceptance.Of(user.Id, LegalVersions.Terms, now));
             return await database.SaveChangesAsync();
         });
 
@@ -400,6 +400,34 @@ public abstract class ApiTests : IAsyncLifetime
 
         return new TestUser((await response.ReadEnvelope<UserDto>()).Data!, session.Id, token);
     }
+
+    protected DateTime StoredNow()
+    {
+        var ticks = Time.GetUtcNow().UtcTicks;
+        return new DateTime(ticks - ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
+    }
+
+    protected async Task<string> StartSessionAsync(Guid userId)
+    {
+        var session = NewSession(userId, Time.GetUtcNow().UtcDateTime);
+        await FromDatabaseAsync(database =>
+        {
+            database.Sessions.Add(session);
+            return database.SaveChangesAsync();
+        });
+
+        return await IssueTokenAsync(userId, session.Id);
+    }
+
+    private static Session NewSession(Guid userId, DateTime now) => new()
+    {
+        Id = Guid.NewGuid(),
+        UserId = userId,
+        CreatedAt = now,
+        LastUsedAt = now,
+        ExpiresAt = now + Session.AbsoluteLifetime,
+        UserAgent = "Laneway.Api.Tests"
+    };
 
     protected Task<string> IssueTokenAsync(TestUser user)
     {
@@ -511,7 +539,11 @@ public abstract class ApiTests : IAsyncLifetime
     }
 
     protected async Task<HttpResponseMessage> SendWithTokenAsync(
-        HttpMethod method, string path, string token, object? body = null)
+        HttpMethod method,
+        string path,
+        string token,
+        object? body = null,
+        IReadOnlyDictionary<string, string>? headers = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null)
@@ -520,6 +552,10 @@ public abstract class ApiTests : IAsyncLifetime
         }
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (headers is not null)
+        {
+            AddHeaders(request, headers);
+        }
 
         return await Client.SendAsync(request);
     }

@@ -9,6 +9,8 @@ public record SignUpDto
     string? LastName,
     string? Language,
     string? TimeZone,
+    DateOnly? TermsVersion,
+    bool? AgeConfirmed,
     string? Location = null,
     string? PhoneNumber = null,
     string? Bio = null,
@@ -82,6 +84,20 @@ public record ResetPasswordDto(string? Token, string? NewPassword)
 }
 
 public record ConfirmEmailChangeDto(string? Token);
+
+public record DeleteRequestAskDto(string? Email)
+{
+    public string? Email { get; init; } = Emails.Normalize(Email);
+}
+
+public record DeleteRequestTokenDto(string? Token);
+
+public record DeleteRequestDto(
+    string Email,
+    DateTime DeletionDate,
+    List<PlaceDto> SoleMemberWorkspaces,
+    List<PlaceDto> SoleAdminWorkspaces,
+    List<PlaceDto> SoleAdminBoards);
 
 public record UndoEmailChangeDto(string? Token, string? RecentPassword, string? NewPassword)
 {

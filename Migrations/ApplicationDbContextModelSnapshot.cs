@@ -120,6 +120,10 @@ namespace Laneway.Api.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.PrimitiveCollection<Guid[]>("UserIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
                     b.Property<Guid?>("WorkspaceId")
                         .HasColumnType("uuid");
 
@@ -130,6 +134,10 @@ namespace Laneway.Api.Migrations
                         .HasFilter("\"Type\" = 'Comment'");
 
                     b.HasIndex("CreatedBy");
+
+                    b.HasIndex("UserIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("UserIds"), "gin");
 
                     b.HasIndex("BoardId", "CreatedAt", "Id")
                         .IsDescending(false, true, true);
@@ -356,6 +364,32 @@ namespace Laneway.Api.Migrations
                     b.ToTable("BoardMembers");
                 });
 
+            modelBuilder.Entity("Laneway.Api.BrevoLogDelete", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextAttemptAt");
+
+                    b.ToTable("BrevoLogDeletes");
+                });
+
             modelBuilder.Entity("Laneway.Api.Card", b =>
                 {
                     b.Property<Guid>("Id")
@@ -566,6 +600,26 @@ namespace Laneway.Api.Migrations
                     b.ToTable("CopyJobs");
                 });
 
+            modelBuilder.Entity("Laneway.Api.DeletedPlace", b =>
+                {
+                    b.Property<Guid>("PlaceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PlaceType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("PlaceId");
+
+                    b.HasIndex("DeletedAt");
+
+                    b.ToTable("DeletedPlaces");
+                });
+
             modelBuilder.Entity("Laneway.Api.Delivery", b =>
                 {
                     b.Property<Guid>("Id")
@@ -630,6 +684,36 @@ namespace Laneway.Api.Migrations
                     b.HasIndex("Status", "NextAttemptAt");
 
                     b.ToTable("Deliveries");
+                });
+
+            modelBuilder.Entity("Laneway.Api.ExportRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("FileCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FormatVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("UserId", "StartedAt");
+
+                    b.ToTable("ExportRecords");
                 });
 
             modelBuilder.Entity("Laneway.Api.FormerReader", b =>
@@ -736,6 +820,38 @@ namespace Laneway.Api.Migrations
                     b.HasIndex("UpdatedBy");
 
                     b.ToTable("Labels");
+                });
+
+            modelBuilder.Entity("Laneway.Api.LedgerWrite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("DeletionDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextAttemptAt");
+
+                    b.ToTable("LedgerWrites");
                 });
 
             modelBuilder.Entity("Laneway.Api.List", b =>
@@ -905,11 +1021,39 @@ namespace Laneway.Api.Migrations
                     b.ToTable("Suppressions");
                 });
 
+            modelBuilder.Entity("Laneway.Api.TermsAcceptance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("PrivacyPolicyVersion")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("TermsVersion")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "AcceptedAt");
+
+                    b.ToTable("TermsAcceptances");
+                });
+
             modelBuilder.Entity("Laneway.Api.User", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AgeConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Bio")
                         .ValueGeneratedOnAdd()
@@ -925,6 +1069,9 @@ namespace Laneway.Api.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletionDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Email")
@@ -965,6 +1112,9 @@ namespace Laneway.Api.Migrations
 
                     b.Property<string>("ProfilePictureUrl")
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("PurgedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("SignInBlockedUntil")
                         .HasColumnType("timestamp with time zone");
@@ -1304,6 +1454,15 @@ namespace Laneway.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Laneway.Api.ExportRecord", b =>
+                {
+                    b.HasOne("Laneway.Api.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Laneway.Api.FormerReader", b =>
                 {
                     b.HasOne("Laneway.Api.User", null)
@@ -1391,6 +1550,15 @@ namespace Laneway.Api.Migrations
                 });
 
             modelBuilder.Entity("Laneway.Api.Session", b =>
+                {
+                    b.HasOne("Laneway.Api.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Laneway.Api.TermsAcceptance", b =>
                 {
                     b.HasOne("Laneway.Api.User", null)
                         .WithMany()

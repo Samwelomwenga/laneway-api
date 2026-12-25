@@ -84,9 +84,25 @@ public static partial class AuthLog
     [LoggerMessage(EventId = 15, EventName = "EmailChanged", Level = LogLevel.Information, Message = "Email changed: sub {sub}")]
     public static partial void EmailChanged(this ILogger logger, Guid sub);
 
-    [LoggerMessage(EventId = 16, EventName = "UserDeleted", Level = LogLevel.Information,
-        Message = "User deleted: sub {sub}, sid {sid}")]
-    public static partial void UserDeleted(this ILogger logger, Guid sub, Guid sid);
+    [LoggerMessage(EventId = 16, EventName = "DeletionRequested", Level = LogLevel.Information,
+        Message = "Deletion requested: sub {sub}, sid {sid}")]
+    private static partial void DeletionRequestedInSession(ILogger logger, Guid sub, Guid sid);
+
+    [LoggerMessage(EventId = 16, EventName = "DeletionRequested", Level = LogLevel.Information,
+        Message = "Deletion requested: sub {sub}")]
+    private static partial void DeletionRequestedByLink(ILogger logger, Guid sub);
+
+    public static void DeletionRequested(this ILogger logger, Guid sub, Guid? sid)
+    {
+        if (sid is { } session)
+        {
+            DeletionRequestedInSession(logger, sub, session);
+        }
+        else
+        {
+            DeletionRequestedByLink(logger, sub);
+        }
+    }
 
     [LoggerMessage(EventId = 17, EventName = "RateLimited", Level = LogLevel.Warning,
         Message = "Rate limited: policy {policy}, sub {sub}")]
@@ -125,6 +141,10 @@ public static partial class AuthLog
 
         SigningKeysLoadedEvent(logger, [.. keys.All.Select(key => key.KeyId)], keys.Signing.Key.KeyId);
     }
+
+    [LoggerMessage(EventId = 22, EventName = "DeletionCancelled", Level = LogLevel.Information,
+        Message = "Deletion cancelled: sub {sub}, sid {sid}")]
+    public static partial void DeletionCancelled(this ILogger logger, Guid sub, Guid sid);
 
     public static void SignInFailed(this ILogger logger, Guid? userId, bool blocked)
     {

@@ -59,6 +59,8 @@ builder.Services.AddOpenApi(options =>
 builder.Services.Configure<AttachmentStorageOptions>(
     builder.Configuration.GetSection(AttachmentStorageOptions.Section));
 builder.Services.AddSingleton<AttachmentStorage>();
+builder.Services.AddSingleton<IAttachmentFiles>(provider => provider.GetRequiredService<AttachmentStorage>());
+builder.Services.AddSingleton<ExportSlots>();
 builder.Services.AddHostedService<PendingObjectDrainer>();
 builder.Services.AddSingleton<CopyJobSignal>();
 builder.Services.AddSingleton<CopyJobClaims>();
@@ -74,6 +76,15 @@ builder.Services.AddSingleton<AuthSweeper>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AuthSweeper>());
 builder.Services.AddSingleton<InviteSweeper>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<InviteSweeper>());
+builder.Services.AddSingleton<DeletedPlaceSweeper>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<DeletedPlaceSweeper>());
+builder.Services.AddSingleton<ExportRecordSweeper>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<ExportRecordSweeper>());
+builder.Services.AddSingleton<AccountPurger>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<AccountPurger>());
+builder.Services.AddSingleton<ErasureSignal>();
+builder.Services.AddSingleton<IErasureLedger, SupabaseErasureLedger>();
+builder.Services.AddHostedService<ErasureWorker>();
 builder.Services.AddSingleton<Passwords>();
 builder.Services.AddHttpClient<BreachedPasswords>(BreachedPasswords.Configure).RemoveAllLoggers();
 builder.Services.AddScoped<PasswordPolicy>();
@@ -122,6 +133,8 @@ builder.Services.AddScoped<Invites>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ITermsService, TermsService>();
+builder.Services.AddScoped<IDataExportService, DataExportService>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -183,6 +196,8 @@ app.UseRateLimits();
 app.RefusePlainHttp(app.Environment);
 app.RefuseFailedBearerTokens();
 app.UseAuthorization();
+app.UseDeletionGate();
+app.UseTermsGate();
 
 app.MapControllers();
 app.MapHealthProbes();

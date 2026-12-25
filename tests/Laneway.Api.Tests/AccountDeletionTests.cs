@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Laneway.Api.Tests;
@@ -32,23 +31,7 @@ public class AccountDeletionTests : ApiTests
     }
 
     [Fact]
-    public async Task Deleting_a_user_deletes_their_token_rows()
-    {
-        await FromDatabaseAsync(database =>
-        {
-            database.AuthTokens.Add(AuthToken.Issue(
-                ActorId, AuthTokenKind.Verification, AuthToken.VerificationLifetime, Time.GetUtcNow().UtcDateTime).Row);
-            return database.SaveChangesAsync();
-        });
-
-        using var response = await DeleteUserAsync(ActorUser);
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.False(await FromDatabaseAsync(database => database.AuthTokens.AnyAsync(t => t.UserId == ActorId)));
-    }
-
-    [Fact]
-    public async Task Being_the_only_member_does_not_block_deletion_and_the_place_stays()
+    public async Task Being_the_only_member_does_not_block_a_deletion_request_and_the_place_keeps_them()
     {
         var workspace = await CreateWorkspaceAsync("Solo");
         var board = await CreateBoardAsync(workspace.Id, "Notes");
@@ -60,28 +43,7 @@ public class AccountDeletionTests : ApiTests
             database.Boards.Any(found => found.Id == board.Id),
             database.WorkspaceMembers.Count(member => member.WorkspaceId == workspace.Id),
             database.BoardMembers.Count(member => member.BoardId == board.Id))));
-        Assert.Equal((true, 0, 0), left);
-    }
-
-    [Fact]
-    public async Task Deleting_a_member_removes_every_membership_and_keeps_their_history()
-    {
-        var workspace = await CreateWorkspaceAsync("Design");
-        var board = await CreateBoardAsync(workspace.Id, "Roadmap");
-        var leaver = await AddWorkspaceMemberAsync(workspace.Id, WorkspaceRole.Admin);
-        using (var joined = await PostAsync(BoardMembersPath(board.Id), new { userId = leaver.Id }, leaver))
-        {
-            Assert.Equal(HttpStatusCode.Created, joined.StatusCode);
-        }
-
-        using var response = await DeleteUserAsync(leaver);
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        using var workspaceMembers = await GetAsync(WorkspaceMembersPath(workspace.Id));
-        Assert.Equal([ActorId], (await workspaceMembers.ReadPage<WorkspaceMemberDto>()).Entries.Select(member => member.User.Id));
-        using var boardMembers = await GetAsync(BoardMembersPath(board.Id));
-        Assert.Equal([ActorId], (await boardMembers.ReadPage<BoardMemberDto>()).Entries.Select(member => member.User.Id));
-        Assert.Single((await ActivityAsync($"boardId={board.Id}&type=addMember")).Entries);
+        Assert.Equal((true, 1, 1), left);
     }
 
     private Task<HttpResponseMessage> DeleteUserAsync(TestUser user) =>

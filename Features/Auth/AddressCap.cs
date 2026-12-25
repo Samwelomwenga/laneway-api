@@ -8,7 +8,13 @@ public static class AddressCap
 
     public static readonly TimeSpan Window = TimeSpan.FromHours(24);
 
-    private static readonly MessageType[] Capped = [MessageType.VerifyEmail, MessageType.ResetPassword];
+    private static readonly MessageType[] Capped =
+    [
+        MessageType.VerifyEmail,
+        MessageType.ResetPassword,
+        MessageType.ConfirmDeletion,
+        MessageType.DeletionScheduled
+    ];
 
     public static async Task<bool> ReachedAsync(ApplicationDbContext database, Guid userId, DateTime now)
     {

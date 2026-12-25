@@ -13,6 +13,7 @@ public static class UserView
             user.Email,
             pending?.Email,
             pending?.ExpiresAt,
+            user.DeletionDate,
             user.FirstName,
             user.LastName,
             user.PhoneNumber,

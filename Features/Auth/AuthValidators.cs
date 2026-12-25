@@ -16,6 +16,11 @@ public sealed class SignUpDtoValidator : AbstractValidator<SignUpDto>
         RuleFor(x => x.Language).Required().MaxLength(FieldLimits.UserLanguage);
         RuleFor(x => x.TimeZone).Required().MaxLength(FieldLimits.UserTimeZone);
         RuleFor(x => x.Location).MaxLength(FieldLimits.UserLocation);
+        RuleFor(x => x.TermsVersion).Required().CurrentTerms();
+        RuleFor(x => x.AgeConfirmed).Required()
+            .Must(confirmed => confirmed != false)
+            .WithErrorCode(ErrorCodes.Required)
+            .WithMessage("Laneway is for people 18 or older. Confirm your age to sign up.");
     }
 }
 
@@ -40,6 +45,22 @@ public sealed class ForgotPasswordDtoValidator : AbstractValidator<ForgotPasswor
     public ForgotPasswordDtoValidator()
     {
         RuleFor(x => x.Email).Required().MaxLength(FieldLimits.UserEmail);
+    }
+}
+
+public sealed class DeleteRequestAskDtoValidator : AbstractValidator<DeleteRequestAskDto>
+{
+    public DeleteRequestAskDtoValidator()
+    {
+        RuleFor(x => x.Email).Required().MaxLength(FieldLimits.UserEmail);
+    }
+}
+
+public sealed class DeleteRequestTokenDtoValidator : AbstractValidator<DeleteRequestTokenDto>
+{
+    public DeleteRequestTokenDtoValidator()
+    {
+        RuleFor(x => x.Token).Required();
     }
 }
 

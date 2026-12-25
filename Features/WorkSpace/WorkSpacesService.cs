@@ -18,10 +18,12 @@ public class WorkSpaceService : IWorkSpaceService
     private readonly Actor _actor;
     private readonly ActivityWriter _activity;
     private readonly Readable _readable;
+    private readonly TimeProvider _time;
     private readonly ILogger _log;
 
     public WorkSpaceService(
-        ApplicationDbContext context, Actor actor, ActivityWriter activity, Readable readable, ILoggerFactory loggers)
+        ApplicationDbContext context, Actor actor, ActivityWriter activity, Readable readable, TimeProvider time,
+        ILoggerFactory loggers)
     {
         ArgumentNullException.ThrowIfNull(loggers);
 
@@ -29,6 +31,7 @@ public class WorkSpaceService : IWorkSpaceService
         _actor = actor;
         _activity = activity;
         _readable = readable;
+        _time = time;
         _log = loggers.CreateLogger(AccessLog.Category);
     }
 
@@ -159,7 +162,7 @@ public class WorkSpaceService : IWorkSpaceService
                     $"Move or delete this workspace's {boardCount} {(boardCount == 1 ? "board" : "boards")} first.")]);
         }
 
-        await _context.KeepWorkspaceReadersAsync(workSpace.Id);
+        await _context.RecordWorkspaceDeletionAsync(workSpace.Id, _time.GetUtcNow().UtcDateTime);
         _context.WorkSpaces.Remove(workSpace);
         await _activity.AddAsync(
             ActivityType.DeleteWorkspace,

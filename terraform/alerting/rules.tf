@@ -288,6 +288,19 @@ locals {
       fires_when    = { type = "gt", params = [1330000000] }
       no_data_state = "OK"
     },
+    {
+      group         = "Hourly"
+      title         = "Purge overdue"
+      playbook      = "purge-overdue"
+      tier          = "notify"
+      summary       = "A user is more than a day past their deletion date and still not purged."
+      source        = "logs"
+      expr          = "sum(count_over_time(${local.logs} | scope_name=\"Laneway.Api.AccountPurger\" | event_name=\"PurgeOverdue\" [2h]))"
+      range         = 7200
+      fires_when    = { type = "gt", params = [0] }
+      no_data_state = "OK"
+      paused        = !var.production_hosted
+    },
   ]
 
   sources = {

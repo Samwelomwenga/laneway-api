@@ -42,4 +42,9 @@ public static class ValidationRules
         rule.Must(password => password is null || Passwords.Length(password) <= Passwords.MaximumLength)
             .WithErrorCode(ErrorCodes.TooLong)
             .WithMessage($"'{{PropertyName}}' must be {Passwords.MaximumLength} characters or fewer.");
+
+    public static IRuleBuilderOptions<T, DateOnly?> CurrentTerms<T>(this IRuleBuilder<T, DateOnly?> rule) =>
+        rule.Must(version => version is null || version == LegalVersions.Terms)
+            .WithErrorCode(ErrorCodes.StaleTerms)
+            .WithMessage("The terms changed. Reload the page to read the current version.");
 }

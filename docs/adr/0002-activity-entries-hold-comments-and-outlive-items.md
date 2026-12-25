@@ -8,4 +8,5 @@ A comment is an activity entry of type `comment`, stored in `ActivityEntries` wi
 - Postgres doesn't stop an entry from naming an id that never existed. Only service code and tests keep the ids right.
 - Every entry copies the names it shows into `Data`, the actor's name included, because those rows can disappear or be hidden.
 - A deleted card's comments stay in the database. Nothing cascades, so removing them later means choosing which entries to delete by hand.
-- Deleting a user doesn't remove their name from their entries.
+- Entries don't outlive their workspace or board for good. When one is deleted, its activity and its former readers go 90 days later, so former readers have time to read or copy what they need. `DeletedPlaceSweeper` removes them. Deleted cards and lists inside a live board keep their activity for the life of the board.
+- Asking to be deleted doesn't remove a user's name from their entries. The purge does, by rewriting it to "Deleted user". [ADR 0017](0017-activity-keeps-name-copies-and-the-purge-rewrites-them.md) says how.

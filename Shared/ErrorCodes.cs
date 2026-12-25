@@ -57,6 +57,12 @@ public static class ErrorCodes
     public const string LastMember = "lastMember";
     public const string InvalidToken = "invalidToken";
     public const string EmailNotVerified = "emailNotVerified";
+    public const string StaleTerms = "staleTerms";
+    public const string TermsNotAccepted = "termsNotAccepted";
+    public const string PendingDeletion = "pendingDeletion";
+    public const string ExportsBusy = "exportsBusy";
+    public const string TooManyExports = "tooManyExports";
+    public const string ExportRunning = "exportRunning";
 
     public static FrozenSet<string> All { get; } = typeof(ErrorCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)

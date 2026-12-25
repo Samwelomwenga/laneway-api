@@ -7,6 +7,7 @@ public sealed class OpenApiRequestBodyTests : ApiTests
 {
     private static readonly SortedDictionary<string, string[]> RequiredFields = new(StringComparer.Ordinal)
     {
+        ["AcceptTermsDto"] = ["termsVersion"],
         ["AddBoardMemberDto"] = [],
         ["AddWorkspaceMemberDto"] = [],
         ["ArchivedDto"] = ["value"],
@@ -28,6 +29,9 @@ public sealed class OpenApiRequestBodyTests : ApiTests
         ["CreateLinkAttachmentDto"] = ["url"],
         ["CreateListDto"] = ["name"],
         ["CreateWorkSpaceDto"] = ["name", "visibility"],
+        ["DataExportDto"] = ["password"],
+        ["DeleteRequestAskDto"] = ["email"],
+        ["DeleteRequestTokenDto"] = ["token"],
         ["DeleteUserDto"] = ["password"],
         ["ForgotPasswordDto"] = ["email"],
         ["MoveBoardDto"] = ["workspaceId"],
@@ -38,7 +42,7 @@ public sealed class OpenApiRequestBodyTests : ApiTests
         ["ResendVerificationDto"] = ["email"],
         ["ResetPasswordDto"] = ["newPassword", "token"],
         ["SignInDto"] = ["email", "password"],
-        ["SignUpDto"] = ["email", "firstName", "language", "lastName", "password", "timeZone", "username"],
+        ["SignUpDto"] = ["ageConfirmed", "email", "firstName", "language", "lastName", "password", "termsVersion", "timeZone", "username"],
         ["UndoEmailChangeDto"] = ["newPassword", "recentPassword", "token"],
         ["UnsubscribeInvitesDto"] = ["token"],
         ["UpdateAccountDto"] = ["name"],

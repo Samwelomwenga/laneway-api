@@ -15,6 +15,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<WorkspaceMember> WorkspaceMembers { get; set; }
     public DbSet<BoardMember> BoardMembers { get; set; }
     public DbSet<FormerReader> FormerReaders { get; set; }
+    public DbSet<DeletedPlace> DeletedPlaces { get; set; }
     public DbSet<Invite> Invites { get; set; }
     public DbSet<List> Lists { get; set; }
     public DbSet<Card> Cards { get; set; }
@@ -27,12 +28,16 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<CopyJob> CopyJobs { get; set; }
     public DbSet<Delivery> Deliveries { get; set; }
     public DbSet<Suppression> Suppressions { get; set; }
+    public DbSet<BrevoLogDelete> BrevoLogDeletes { get; set; }
+    public DbSet<LedgerWrite> LedgerWrites { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<Account> Accounts { get; set; }
     public DbSet<Session> Sessions { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<AuthToken> AuthTokens { get; set; }
     public DbSet<PasswordHistoryEntry> PasswordHistory { get; set; }
+    public DbSet<TermsAcceptance> TermsAcceptances { get; set; }
+    public DbSet<ExportRecord> ExportRecords { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -120,6 +125,10 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
             entity.Property(u => u.DeletedAt)
                 .HasColumnType("timestamp with time zone")
                 .IsRequired(false);
+            entity.Property(u => u.DeletionDate)
+                .HasColumnType("timestamp with time zone");
+            entity.Property(u => u.PurgedAt)
+                .HasColumnType("timestamp with time zone");
             entity.HasQueryFilter(u => u.DeletedAt == null);
             ActorKeys(entity);
         });
@@ -156,6 +165,16 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(t => new { t.UserId, t.Kind });
         });
 
+        modelBuilder.Entity<ExportRecord>(entity =>
+        {
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(r => r.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(r => new { r.UserId, r.StartedAt });
+            entity.HasIndex(r => r.StartedAt);
+        });
+
         modelBuilder.Entity<PasswordHistoryEntry>(entity =>
         {
             entity.Property(h => h.PasswordHash).HasColumnType("varchar(500)");
@@ -164,6 +183,15 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 .HasForeignKey(h => h.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(h => new { h.UserId, h.ReplacedAt });
+        });
+
+        modelBuilder.Entity<TermsAcceptance>(entity =>
+        {
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(a => new { a.UserId, a.AcceptedAt });
         });
 
         modelBuilder.Entity<WorkSpace>(entity =>
@@ -249,6 +277,13 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(reader => reader.UserId);
         });
 
+        modelBuilder.Entity<DeletedPlace>(entity =>
+        {
+            entity.HasKey(place => place.PlaceId);
+            entity.Property(place => place.DeletedAt).HasColumnType("timestamp with time zone");
+            entity.HasIndex(place => place.DeletedAt);
+        });
+
         modelBuilder.Entity<List>(entity =>
         {
             entity.Property(l => l.Name).HasColumnType($"varchar({FieldLimits.ListName})");
@@ -329,6 +364,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 entity.HasIndex(place, nameof(ActivityEntry.CreatedAt), nameof(ActivityEntry.Id))
                     .IsDescending(false, true, true);
             }
+            entity.HasIndex(e => e.UserIds).HasMethod("gin");
             entity.HasIndex(e => e.CardId)
                 .HasDatabaseName("IX_ActivityEntries_CardId_Comment")
                 .HasFilter($"\"Type\" = '{nameof(ActivityType.Comment)}'");
@@ -360,6 +396,22 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(d => new { d.Status, d.NextAttemptAt });
             entity.HasIndex(d => d.CreatedAt);
             entity.HasIndex(d => d.ProviderMessageId);
+        });
+
+        modelBuilder.Entity<BrevoLogDelete>(entity =>
+        {
+            entity.Property(d => d.Address).HasColumnType($"varchar({FieldLimits.UserEmail})");
+            entity.Property(d => d.CreatedAt).HasColumnType("timestamp with time zone");
+            entity.Property(d => d.NextAttemptAt).HasColumnType("timestamp with time zone");
+            entity.HasIndex(d => d.NextAttemptAt);
+        });
+
+        modelBuilder.Entity<LedgerWrite>(entity =>
+        {
+            entity.Property(w => w.DeletionDate).HasColumnType("timestamp with time zone");
+            entity.Property(w => w.CreatedAt).HasColumnType("timestamp with time zone");
+            entity.Property(w => w.NextAttemptAt).HasColumnType("timestamp with time zone");
+            entity.HasIndex(w => w.NextAttemptAt);
         });
 
         modelBuilder.Entity<Suppression>(entity =>

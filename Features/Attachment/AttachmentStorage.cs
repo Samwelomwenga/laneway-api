@@ -13,9 +13,10 @@ public sealed class AttachmentStorageOptions
     public string? Url { get; set; }
     public string? ServiceRoleKey { get; set; }
     public string BucketName { get; set; } = "attachments";
+    public string LedgerBucketName { get; set; } = "erasure-ledger";
 }
 
-public sealed class AttachmentStorage
+public sealed class AttachmentStorage : IAttachmentFiles
 {
     private readonly IStorageFileApi<FileObject> _bucket;
 
@@ -23,7 +24,13 @@ public sealed class AttachmentStorage
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var settings = options.Value;
+        _bucket = ClientFor(options.Value).From(options.Value.BucketName);
+    }
+
+    public static Client ClientFor(AttachmentStorageOptions settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
         if (string.IsNullOrWhiteSpace(settings.Url) || string.IsNullOrWhiteSpace(settings.ServiceRoleKey))
         {
             throw new InvalidOperationException(
@@ -36,7 +43,7 @@ public sealed class AttachmentStorage
             ["apikey"] = settings.ServiceRoleKey,
             ["Authorization"] = $"Bearer {settings.ServiceRoleKey}"
         };
-        _bucket = new Client($"{settings.Url.TrimEnd('/')}/storage/v1", headers).From(settings.BucketName);
+        return new Client($"{settings.Url.TrimEnd('/')}/storage/v1", headers);
     }
 
     public static string KeyFor(Guid cardId, Guid attachmentId) => $"cards/{cardId}/{attachmentId}";
@@ -60,6 +67,18 @@ public sealed class AttachmentStorage
         }
 
         return true;
+    }
+
+    public async Task<byte[]?> TryDownloadAsync(string key, CancellationToken token)
+    {
+        try
+        {
+            return await _bucket.Download(key, (TransformOptions?)null, null).WaitAsync(token);
+        }
+        catch (Exception exception) when (exception is SupabaseStorageException or HttpRequestException)
+        {
+            return null;
+        }
     }
 
     public async Task<int> RemoveAsync(List<string> keys) => (await _bucket.Remove(keys))?.Count ?? 0;

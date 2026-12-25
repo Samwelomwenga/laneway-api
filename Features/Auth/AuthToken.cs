@@ -9,7 +9,8 @@ public enum AuthTokenKind
     Verification,
     Reset,
     ChangeEmail,
-    Undo
+    Undo,
+    DeleteRequest
 }
 
 public class AuthToken
@@ -21,6 +22,8 @@ public class AuthToken
     public static readonly TimeSpan ChangeEmailLifetime = TimeSpan.FromHours(24);
 
     public static readonly TimeSpan UndoLifetime = TimeSpan.FromDays(7);
+
+    public static readonly TimeSpan DeleteRequestLifetime = TimeSpan.FromHours(1);
 
     public const int UndoWrongPasswordLimit = 5;
 
