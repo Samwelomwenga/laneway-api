@@ -243,6 +243,91 @@ public class SessionTests : ApiTests
         await AssertSessionNotFoundAsync(response, missing);
     }
 
+    [Fact]
+    public async Task A_sign_in_replaces_the_browsers_session_even_when_it_is_another_users()
+    {
+        var (signedUp, cookie) = await SignUpOverHttpsAsync();
+        var (other, otherCookie) = await SignInOverHttpsAsync(signedUp.User.Email);
+        using var rotated = await RefreshAsync(cookie);
+        var newestCookie = AuthCookieAssert.Refresh(rotated, Session.AbsoluteLifetime);
+        Time.Advance(AccessTokens.Lifetime + TimeSpan.FromMinutes(5));
+
+        using var response = await PostFromSignedInBrowserAsync(
+            "/api/v1/auth/sign-in",
+            new { email = ActorUser.User.Email, password = TestUser.Password },
+            signedUp.AccessToken,
+            cookie);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var started = SessionOf((await ReadSignedInAsync(response)).AccessToken);
+        Assert.Equal(ActorId, (await SessionAsync(started)).UserId);
+        var sid = SessionOf(signedUp.AccessToken);
+        await AssertReplacedAsync(sid);
+        using var refresh = await RefreshAsync(newestCookie);
+        Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+        Assert.Null((await SessionAsync(SessionOf(other.AccessToken))).EndedAt);
+        using var otherRefresh = await RefreshAsync(otherCookie);
+        Assert.Equal(HttpStatusCode.OK, otherRefresh.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_failed_sign_in_leaves_the_browsers_session()
+    {
+        var (signedUp, cookie) = await SignUpOverHttpsAsync();
+
+        using var response = await PostFromSignedInBrowserAsync(
+            "/api/v1/auth/sign-in",
+            new { email = ActorUser.User.Email, password = "wrong plum tractor" },
+            signedUp.AccessToken,
+            cookie);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        AuthCookieAssert.Untouched(response);
+        await AssertSessionLiveAsync(signedUp.AccessToken, cookie);
+    }
+
+    [Fact]
+    public async Task A_verification_link_replaces_the_browsers_session_and_a_dead_one_leaves_it()
+    {
+        var (signedUp, cookie) = await SignUpOverHttpsAsync();
+        var body = new { token = await VerifyTokenForNewUserAsync() };
+
+        using var used = await PostFromSignedInBrowserAsync(
+            "/api/v1/auth/verify-email", body, signedUp.AccessToken, cookie);
+
+        Assert.Equal(HttpStatusCode.OK, used.StatusCode);
+        await AssertReplacedAsync(SessionOf(signedUp.AccessToken));
+        var started = (await ReadSignedInAsync(used)).AccessToken;
+        var startedCookie = AuthCookieAssert.Refresh(used, Session.AbsoluteLifetime);
+
+        using var dead = await PostFromSignedInBrowserAsync(
+            "/api/v1/auth/verify-email", body, started, startedCookie);
+
+        Assert.Equal(HttpStatusCode.BadRequest, dead.StatusCode);
+        await AssertSessionLiveAsync(started, startedCookie);
+    }
+
+    private async Task<string> VerifyTokenForNewUserAsync()
+    {
+        var email = NewEmail();
+        using var signUp = await PostOverHttpsAsync("/api/v1/auth/sign-up", SignUpBody(email));
+        Assert.Equal(HttpStatusCode.Accepted, signUp.StatusCode);
+        return await VerifyTokenSentToAsync(email);
+    }
+
+    private Task<HttpResponseMessage> PostFromSignedInBrowserAsync(
+        string path, object body, string accessToken, string refreshToken) =>
+        PostOverHttpsAsync(
+            path, body, cookies: $"{AuthCookies.Access}={accessToken}; {AuthCookies.Refresh}={refreshToken}");
+
+    private async Task AssertReplacedAsync(Guid sid)
+    {
+        var session = await SessionAsync(sid);
+        Assert.Equal(SessionEndReason.Replaced, session.EndReason);
+        Assert.Equal(Time.GetUtcNow().UtcDateTime, session.EndedAt!.Value, TimeSpan.FromMilliseconds(1));
+        AssertEnded(sid, "Replaced");
+    }
+
     private async Task<(SignedIn SignedIn, string Cookie)> SignInOverHttpsAsync(
         string email, string userAgent = "Laneway.Api.Tests")
     {

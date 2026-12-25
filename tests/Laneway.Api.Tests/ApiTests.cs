@@ -205,7 +205,7 @@ public abstract class ApiTests : IAsyncLifetime
     }
 
     protected async Task<HttpResponseMessage> PostOverHttpsAsync(
-        string path, object body, string? userAgent = null, string? clientIp = null)
+        string path, object body, string? userAgent = null, string? clientIp = null, string? cookies = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
         AddHeaders(request, BrowserHeaders());
@@ -216,6 +216,10 @@ public abstract class ApiTests : IAsyncLifetime
         if (clientIp is not null)
         {
             request.Headers.Add(ApiFactory.ClientIpHeader, clientIp);
+        }
+        if (cookies is not null)
+        {
+            request.Headers.Add("Cookie", cookies);
         }
 
         return await Https.SendAsync(request);

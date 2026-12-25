@@ -6,12 +6,12 @@ namespace Laneway.Api;
 public interface IAuthService
 {
     Task<ApiResponse<object?>> SignUpAsync(SignUpWrite write);
-    Task<AuthReply<SignedInDto>> VerifyEmailAsync(string token, string? userAgent);
+    Task<AuthReply<SignedInDto>> VerifyEmailAsync(string token, Browser browser);
     Task<ApiResponse<object?>> ResendVerificationAsync(string email);
     Task<ApiResponse<object?>> ForgotPasswordAsync(string email);
     Task<AuthReply<bool>> ResetPasswordAsync(string token, string newPassword);
     Task<ApiResponse<UsernameAvailabilityDto>> UsernameAvailableAsync(string? username);
-    Task<AuthReply<SignedInDto>> SignInAsync(SignInWrite write, string? userAgent);
+    Task<AuthReply<SignedInDto>> SignInAsync(SignInWrite write, Browser browser);
     Task<AuthReply<SignedInDto>> RefreshAsync(string? presented);
     Task<AuthReply<bool>> SignOutAsync(Guid userId, Guid sessionId);
     Task<AuthReply<bool>> SignOutEverywhereAsync(Guid userId);
@@ -391,9 +391,10 @@ public sealed class AuthService(
         UserRules.AlreadyExists<object?>(
             [new ApiError("username", ErrorCodes.Duplicate, "A user with this username already exists.")]);
 
-    public async Task<AuthReply<SignedInDto>> VerifyEmailAsync(string token, string? userAgent)
+    public async Task<AuthReply<SignedInDto>> VerifyEmailAsync(string token, Browser browser)
     {
         ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(browser);
 
         var hash = AuthToken.Hash(token);
         var now = time.GetUtcNow().UtcDateTime;
@@ -422,15 +423,11 @@ public sealed class AuthService(
             .SetProperty(e => e.UpdatedAt, now)
             .SetProperty(e => e.UpdatedBy, id));
         var converted = await invites.ConvertAsync(id);
-        var session = database.Sessions.Add(Session.Start(id, userAgent, now)).Entity;
-        var (refresh, _) = AddRefreshToken(session, now);
-        await database.SaveChangesAsync();
+        var started = await StartSessionAsync(id, browser, now);
         await transaction.CommitAsync();
         invites.LogConverted(converted);
 
-        _log.SignInSucceeded(id, session.Id);
-        meter.SignInAttempted(SignInResult.Succeeded);
-        return SignedIn(session, refresh, now, "Email verified");
+        return SessionStarted(started, now, "Email verified");
     }
 
     private static AuthReply<SignedInDto> InvalidToken() =>
@@ -449,9 +446,10 @@ public sealed class AuthService(
             new UsernameAvailabilityDto(available), "Username checked", StatusCodes.Status200OK);
     }
 
-    public async Task<AuthReply<SignedInDto>> SignInAsync(SignInWrite write, string? userAgent)
+    public async Task<AuthReply<SignedInDto>> SignInAsync(SignInWrite write, Browser browser)
     {
         ArgumentNullException.ThrowIfNull(write);
+        ArgumentNullException.ThrowIfNull(browser);
 
         var user = await database.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == write.Email);
         if (user is null)
@@ -490,15 +488,34 @@ public sealed class AuthService(
             return Rejected(user.Id, SignInResult.Blocked);
         }
 
-        var session = database.Sessions.Add(Session.Start(user.Id, userAgent, now)).Entity;
-        var (refresh, _) = AddRefreshToken(session, now);
-        await database.SaveChangesAsync();
+        var started = await StartSessionAsync(user.Id, browser, now);
         await transaction.CommitAsync();
 
-        _log.SignInSucceeded(user.Id, session.Id);
-        meter.SignInAttempted(SignInResult.Succeeded);
-        return SignedIn(session, refresh, now, "Signed in");
+        return SessionStarted(started, now, "Signed in");
     }
+
+    private async Task<StartedSession> StartSessionAsync(Guid userId, Browser browser, DateTime now)
+    {
+        var replaced = await EndReplacedAsync(browser, now);
+        var session = database.Sessions.Add(Session.Start(userId, browser.UserAgent, now)).Entity;
+        var (refresh, _) = AddRefreshToken(session, now);
+        await database.SaveChangesAsync();
+        return new StartedSession(session, refresh, replaced);
+    }
+
+    private AuthReply<SignedInDto> SessionStarted(StartedSession started, DateTime now, string message)
+    {
+        if (started.Replaced is { } replaced)
+        {
+            _log.SessionEnded(replaced.UserId, replaced.Id, SessionEndReason.Replaced);
+        }
+
+        _log.SignInSucceeded(started.Session.UserId, started.Session.Id);
+        meter.SignInAttempted(SignInResult.Succeeded);
+        return SignedIn(started.Session, started.Refresh, now, message);
+    }
+
+    private sealed record StartedSession(Session Session, string Refresh, Session? Replaced);
 
     public async Task<AuthReply<SignedInDto>> RefreshAsync(string? presented)
     {
@@ -1026,16 +1043,36 @@ public sealed class AuthService(
 
     private async Task EndAsync(Guid userId, Guid sessionId, SessionEndReason reason, DateTime now)
     {
-        var ended = await database.Sessions
+        if (await TryEndAsync(userId, sessionId, reason, now))
+        {
+            _log.SessionEnded(userId, sessionId, reason);
+        }
+    }
+
+    private async Task<bool> TryEndAsync(Guid userId, Guid sessionId, SessionEndReason reason, DateTime now) =>
+        await database.Sessions
             .Where(Session.ActiveAt(now))
             .Where(s => s.Id == sessionId && s.UserId == userId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(e => e.EndedAt, now)
-                .SetProperty(e => e.EndReason, reason));
-        if (ended == 1)
+                .SetProperty(e => e.EndReason, reason)) == 1;
+
+    private async Task<Session?> EndReplacedAsync(Browser browser, DateTime now)
+    {
+        if (browser.RefreshToken is not { } refreshToken)
         {
-            _log.SessionEnded(userId, sessionId, reason);
+            return null;
         }
+
+        var hash = RefreshToken.Hash(refreshToken);
+        var session = await database.RefreshTokens
+            .Where(t => t.TokenHash == hash)
+            .Join(database.Sessions, t => t.SessionId, s => s.Id, (_, s) => s)
+            .AsNoTracking()
+            .SingleOrDefaultAsync();
+        return session is not null && await TryEndAsync(session.UserId, session.Id, SessionEndReason.Replaced, now)
+            ? session
+            : null;
     }
 
     private async Task<List<Guid>> EndAllAsync(Guid userId, Guid? keep, SessionEndReason reason, DateTime now)

@@ -155,7 +155,7 @@ Personal data that someone without permission accessed or took. The controller d
 _Avoid_: Incident, leak, security event
 
 **Session**:
-One stretch of a user being signed in on one device. It starts when the user signs in or uses their verification link. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A user can have several at once.
+One stretch of a user being signed in on one device. It starts when the user signs in or uses their verification link. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A new sign-in or a used verification link in the same browser ends it and starts another. A user can have several at once.
 _Avoid_: Login, token family
 
 **Password reset**:
