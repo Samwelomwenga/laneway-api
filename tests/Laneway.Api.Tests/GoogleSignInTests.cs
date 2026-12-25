@@ -281,8 +281,10 @@ public class GoogleSignInTests : GoogleFlowTests
         Assert.Equal(HttpStatusCode.Redirect, limitedStart.StatusCode);
         Assert.Equal(tooMany, limitedStart.Headers.Location!.AbsoluteUri);
         AssertFailed(limitedCallback, tooMany);
+        using var withOldTicket = await GetAsBrowserAsync("callback", $"{AuthCookies.GoogleSignUpCookie}=old-ticket");
+        Assert.Equal(0, MaxAge(SetCookie(withOldTicket, AuthCookies.GoogleSignUpCookie)));
         Assert.Equal(
-            ["google-flow", "google-flow"],
+            ["google-flow", "google-flow", "google-flow"],
             LogsOf(AuthLog.Category, "RateLimited").Select(log => log.GetStructuredStateValue("policy")));
     }
 

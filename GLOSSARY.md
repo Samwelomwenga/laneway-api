@@ -155,7 +155,7 @@ Personal data that someone without permission accessed or took. The controller d
 _Avoid_: Incident, leak, security event
 
 **Session**:
-One stretch of a user being signed in on one device. It starts when the user signs in or uses their verification link. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A new sign-in or a used verification link in the same browser ends it and starts another. A user can have several at once.
+One stretch of a user being signed in on one device. It starts when the user signs in, uses their verification link, or signs up with Google on a trusted Google email. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A new sign-in, a used verification link, or such a Google sign-up in the same browser ends it and starts another. A user can have several at once.
 _Avoid_: Login, token family
 
 **Password reset**:
@@ -183,7 +183,7 @@ A stretch of time when a user can't sign in with their password, because someone
 _Avoid_: Lockout, locked account, suspended user
 
 **Verified user**:
-A user who has proved they own their email by using the link Laneway sent to it. Until then the user is unverified. An unverified user can't sign in or be added as a member. Someone else who signs up with the same email takes their place.
+A user who has proved they own their email, either by using the link Laneway sent to it or by signing up with Google on a trusted Google email. Until then the user is unverified. An unverified user can't sign in or be added as a member. Someone else who signs up with the same email takes their place.
 _Avoid_: Confirmed user, activated account, pending user
 
 **Google link**:

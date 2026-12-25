@@ -9,7 +9,9 @@ public static class GoogleSetup
         services.AddOptions<GoogleOptions>().BindConfiguration(GoogleOptions.Section).ValidateOnStart();
         services.AddSingleton<IValidateOptions<GoogleOptions>, GoogleOptionsValidator>();
         services.AddSingleton<GoogleFlowCookies>();
+        services.AddSingleton<GoogleSignUpTickets>();
         services.AddScoped<GoogleSignIn>();
+        services.AddScoped<GoogleSignUp>();
         return services.AddGoogleClient();
     }
 

@@ -40,6 +40,15 @@ public class GoogleAuthController(GoogleSignIn google) : ControllerBase
         var finish = await google.FinishAsync(
             new GoogleReturn(code, state, error), AuthCookies.ReadGoogleFlow(Request), Browser.Of(Request));
         AuthCookies.ClearGoogleFlow(Response);
+        if (finish.SignUpTicket is { } ticket)
+        {
+            AuthCookies.WriteGoogleSignUp(Response, ticket);
+        }
+        else
+        {
+            AuthCookies.ClearOldGoogleSignUp(HttpContext);
+        }
+
         AuthCookies.Write(Response, finish.Cookies);
         return Redirect(finish.To.AbsoluteUri);
     }

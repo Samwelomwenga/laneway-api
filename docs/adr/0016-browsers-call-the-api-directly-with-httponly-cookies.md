@@ -33,6 +33,8 @@ The API runs Google's authorization code flow with PKCE. Two GET routes break th
 
 Google's return is a cross-site top-level navigation, so a header check can't protect the callback. The flow cookie does. It is `__Host-Http-lnw_google_flow`, encrypted, `HttpOnly`, `SameSite=Lax`, and lives 10 minutes. It holds the state, the nonce, and the PKCE verifier. The callback refuses a state that doesn't match, deletes the cookie on every outcome, and checks the ID token's nonce. Strict would break the flow, since a browser withholds Strict cookies on that navigation.
 
+A Google identity with no user gets the sign-up ticket, `__Host-Http-lnw_google_sign_up`. It is encrypted, `HttpOnly`, and lives 30 minutes, and it holds what Google said about the person. `GET /auth/google/sign-up` reads it for the form, and a CSRF-checked `POST /auth/google/sign-up` spends it. Nothing reaches the database before that POST.
+
 The flow is hand-rolled on `ConfigurationManager` and `JsonWebTokenHandler`. `AddGoogle` and `AddGoogleOpenIdConnect` sign into an ASP.NET cookie scheme Laneway doesn't have, and hide the outcomes inside an event. The issuer and `RS256` are constants in the code, never read from Google's metadata.
 
 ## Considered options

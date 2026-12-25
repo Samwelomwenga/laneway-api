@@ -5,7 +5,7 @@ Every request except a CORS preflight falls under at least one written limit. Th
 | Policy | Applies to | Counts by | Limit |
 |---|---|---|---|
 | `sign-in` | `POST /api/v1/auth/sign-in` | IP | 10 per minute |
-| `sign-up` | `POST /api/v1/auth/sign-up` | IP | 10 per hour |
+| `sign-up` | `POST /api/v1/auth/sign-up`, `POST /api/v1/auth/google/sign-up` | IP | 10 per hour |
 | `refresh` | `POST /api/v1/auth/refresh` | IP | 60 per minute |
 | `username-check` | `GET /api/v1/auth/username-available` | IP | 30 per minute |
 | `email-request` | `POST /api/v1/auth/resend-verification`, `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/delete-request` | IP | 10 per hour |
@@ -16,7 +16,9 @@ Every request except a CORS preflight falls under at least one written limit. Th
 | `signed-in` | every request with a valid token | `sub` | 300 per minute |
 | `anonymous` | every other request with no valid token | IP | 60 per minute |
 
-Each policy is a sliding window with 6 segments. The limiter runs after authentication, so a valid token decides between `signed-in` and `anonymous`. A request with a missing or bad token counts as `anonymous`, unless it goes to sign-in, sign-up, refresh, the username checker, resend verification, forgot password, the delete request, the Google start or callback, or the Brevo webhook. Those ten count only under their own policy. Email verification, password reset, confirm email change, undo email change, the delete request's preview and confirm, and the invite unsubscribe have no policy of their own, so they count as `anonymous`. Each takes a 256-bit token or a Data Protection payload, so guessing is hopeless. `password-check` and `add-member` count on top of `signed-in`. The two member routes share one `add-member` bucket.
+Each policy is a sliding window with 6 segments. The limiter runs after authentication, so a valid token decides between `signed-in` and `anonymous`. A request with a missing or bad token counts as `anonymous`, unless it goes to sign-in, sign-up with a password or Google, refresh, the username checker, resend verification, forgot password, the delete request, the Google start or callback, or the Brevo webhook. Those eleven count only under their own policy. Email verification, password reset, confirm email change, undo email change, the delete request's preview and confirm, the invite unsubscribe, and reading the Google sign-up ticket have no policy of their own, so they count as `anonymous`. Each takes a 256-bit token or a Data Protection payload, so guessing is hopeless. `password-check` and `add-member` count on top of `signed-in`. The two member routes share one `add-member` bucket.
+
+Both sign-ups share one `sign-up` bucket, so a second way in doesn't double the limit.
 
 The Google start and callback share one `google-flow` bucket. One sign-in takes a request to each, so the policy allows 10 a minute, the same as `sign-in`. They have their own policy so that Google sign-ins don't use up the password tries of everyone behind one IP. No failed Google flow counts toward a sign-in block. There is no secret to guess, and a block would let anyone lock a user out.
 
@@ -48,6 +50,6 @@ Counters live in process memory. With more than one instance, each counts on its
 
 A client over a limit gets 429 with the `tooManyRequests` error code and a `Retry-After` of one segment, in seconds: 10 for a 1-minute window, 600 for the hour. That's the shortest possible wait, not the full one. A sliding window can stay full for up to the whole window, so a client that waits exactly `Retry-After` can get another 429. The message says "Wait at least the Retry-After delay" for that reason. The 429 carries the CORS headers, so a browser app can read it. Each rejection logs `RateLimited` and adds to `laneway.auth.rate_limit.rejections`, as the [logging inventory](logging-inventory.md) says.
 
-The Google start and callback are full page loads, so JSON would show raw in the browser. Whichever policy refuses them, they answer with a redirect to `/sign-in?googleError=tooManyRequests` instead of a 429, with no `Retry-After`. A refused callback also deletes the flow cookie. Both still log `RateLimited` and add to the counter.
+The Google start and callback are full page loads, so JSON would show raw in the browser. Whichever policy refuses them, they answer with a redirect to `/sign-in?googleError=tooManyRequests` instead of a 429, with no `Retry-After`. A refused callback also deletes the flow cookie and any old sign-up ticket. Both still log `RateLimited` and add to the counter.
 
 No setting turns the limits off. Tests run with the production numbers.

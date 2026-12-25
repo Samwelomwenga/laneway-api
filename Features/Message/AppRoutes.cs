@@ -18,6 +18,8 @@ public static class AppRoutes
 
     public const string SignUp = "/sign-up";
 
+    public const string GoogleSignUp = "/sign-up/google";
+
     public const string UnsubscribeInvites = "/unsubscribe-invites";
 
     public const string ConfirmDeletion = "/delete-account/confirm";

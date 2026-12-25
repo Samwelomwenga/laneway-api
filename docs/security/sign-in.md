@@ -24,10 +24,11 @@ A password alone signs a user in. [ADR 0004](../adr/0004-auth-targets-asvs-l2-wi
 - A Google identity with a Google link signs in its own user. The link goes by Google's `sub`, whatever address Google has for them now.
 - A Google identity with no link goes by its email. When a verified user holds that email and it's a trusted Google email, the callback links Google to that user, signs them in, and emails them that it did. Trusted means `email_verified` is true, and the address ends in `@gmail.com` or Google sent `hd`. [ADR 0004](../adr/0004-auth-targets-asvs-l2-with-exceptions.md#751-and-684-full-re-authentication-l2) records why it asks for no password.
 - When a verified user holds the email and it isn't trusted, the callback refuses with `emailInUse` and changes nothing.
+- When no user holds the email, or only an unverified one does, the callback writes nothing to the database. It sets the sign-up ticket and sends the browser to finish [Google sign-up](#google-sign-up).
 - A user has at most one linked Google identity, and an identity links to at most one user. Unique indexes hold both rules. When two links race, one ends on `failed`. So does a second Google identity with the same email as a user who already has one linked, every time it tries.
 - Undoing an email change deletes a Google link made since that change. An older link stays.
 - The start puts a fresh state, nonce, and PKCE verifier in the flow cookie. The cookie is encrypted, `HttpOnly`, and `SameSite=Lax`. It lasts 10 minutes, and the encrypted part carries its own expiry.
-- The callback checks the state before anything else, exchanges the code with the client secret and the verifier, and checks the ID token's signature, audience, expiry, and nonce. The issuer `https://accounts.google.com` and `RS256` are constants in the code. It deletes the flow cookie whatever happens, and keeps no token from Google.
+- The callback checks the state before anything else, exchanges the code with the client secret and the verifier, and checks the ID token's signature, audience, expiry, and nonce. The issuer `https://accounts.google.com` and `RS256` are constants in the code. It deletes the flow cookie and any older sign-up ticket whatever happens, and keeps no token from Google.
 - `returnTo` must be a path on the web app. Anything else becomes `/`.
 - The `google-flow` policy allows 20 requests per minute by IP across both routes.
 - A sign-in block doesn't stop Google, and a failed Google flow never counts toward one. A Google sign-in doesn't reset the wrong password count.
@@ -36,6 +37,19 @@ A password alone signs a user in. [ADR 0004](../adr/0004-auth-targets-asvs-l2-wi
 - Every failure logs its reason, as the [logging inventory](logging-inventory.md) says.
 
 Google alone signs a user in. Laneway can't tell whether Google asked for a second step, so it counts as one factor in ADR 0004's MFA entry. The session is Laneway's own. Signing out of Google, or losing the Google account, doesn't end it, and signing out of Laneway doesn't sign the user out of Google.
+
+### Google sign-up
+
+`GET /api/v1/auth/google/sign-up` returns what the ticket holds, to fill in the form. `POST /api/v1/auth/google/sign-up` creates the user. It takes a username, names, a language, a time zone, the current terms version, and the 18+ confirmation.
+
+- The ticket is an encrypted, `HttpOnly` cookie. It holds Google's `sub`, the email, whether it's a trusted Google email, the names, the photo's URL, and the return place. It lasts 30 minutes, and the encrypted part carries its own expiry. Both routes answer 401 `noGoogleSignUp` without a live one.
+- The email comes from the ticket, never from the form.
+- On a trusted Google email the user starts out verified. The POST converts their invites and signs them in.
+- On any other email the user starts out unverified and gets no session. Laneway emails its own verification link, under the per-address cap.
+- The POST replaces an unverified user who holds the email. The row keeps its id, and loses its password, password history, terms acceptances, Google link, verification link, and any sign-in block.
+- The POST only ever creates a user. If someone linked the identity or verified the email since the ticket went out, it answers 409 `duplicate` with no field. Of two POSTs at once, the loser gets the same 409.
+- The API deletes the ticket after a sign-up and after that 409. A taken username or a refused field keeps it.
+- The POST shares the `sign-up` policy with password sign-up, 10 per hour by IP, and must pass `CsrfCheck`.
 
 ### Verification link
 
@@ -71,7 +85,7 @@ A session that runs out gets no reason. Neither does one whose user the purge er
 
 ### A new sign-in replaces the browser's session
 
-A password sign-in, a Google sign-in, or a used verification link ends the session the browser already had, then starts its own. The old session may belong to another user. That user's sessions in other browsers stay.
+A password sign-in, a Google sign-in, a Google sign-up that signs the user in, or a used verification link ends the session the browser already had, then starts its own. The old session may belong to another user. That user's sessions in other browsers stay.
 
 - The API finds the old session from the refresh cookie, because the access cookie may be gone by then. It doesn't rotate the token. A replaced refresh token still names its session, so it ends the session too.
 - Both happen in one transaction. A wrong password, a block, a failed Google flow, an unverified user, or a dead link ends nothing.

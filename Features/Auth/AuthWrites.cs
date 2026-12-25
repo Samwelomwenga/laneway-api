@@ -23,6 +23,35 @@ public sealed record SignUpWrite(NewUser User, string Password, DateOnly TermsVe
     }
 }
 
+public sealed record GoogleSignUpWrite(
+    string Username, string FirstName, string LastName, string Language, string TimeZone, DateOnly TermsVersion)
+{
+    public static GoogleSignUpWrite Of(GoogleSignUpDto dto)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+
+        return new GoogleSignUpWrite(
+            Writes.Required(dto.Username, "username"),
+            Writes.Required(dto.FirstName, "firstName"),
+            Writes.Required(dto.LastName, "lastName"),
+            Writes.Required(dto.Language, "language"),
+            Writes.Required(dto.TimeZone, "timeZone"),
+            Writes.Required(dto.TermsVersion, "termsVersion"));
+    }
+
+    public NewUser UserWith(string email) => new(
+        Username,
+        email,
+        FirstName,
+        LastName,
+        PhoneNumber: null,
+        Bio: null,
+        Language,
+        TimeZone,
+        Location: null,
+        ProfilePictureUrl: null);
+}
+
 public sealed record SignInWrite(string Email, string Password)
 {
     public static SignInWrite Of(SignInDto dto)

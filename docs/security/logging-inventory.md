@@ -164,7 +164,7 @@ Auth events log under the `Laneway.Auth` category. Each has a fixed event id. Ev
 
 `SessionEnded` logs when an action ends a session. A session that runs out logs nothing, because nothing happens at that moment. `endReason` is `SignedOut`, `SignedOutEverywhere`, `EndedFromSessionList`, `PasswordChanged`, `DeletionRequested`, `TokenReused`, `PasswordReset`, `EmailChangeUndone`, or `Replaced`. Sign-out everywhere, change password, password reset, undo email change, and asking to be deleted log one entry per session they end. `Replaced` is a sign-in or a used verification link that ended the session the browser already had. Its `sub` is the old session's user, who may not be the one signing in. Ending a session that already ended logs nothing.
 
-`SignUp` logs when a sign-up creates an unverified user or takes over one. A sign-up whose address belongs to a verified user logs `MessageSkipped` instead. `AuthSweeper` runs hourly and logs nothing per row. It deletes expired token rows, deletes password history rows replaced more than 14 days ago, and hard-deletes users still unverified 7 days after their latest sign-up, in batches of 1,000. A failed sweep logs `SweepFailed`, listed under [Background jobs and cleanup](#background-jobs-and-cleanup). No session exists yet, so there is no `sid`. Using the verification link logs `SignInSucceeded` with the new session, and the counter tags it `succeeded`.
+`SignUp` logs when a sign-up, with a password or Google, creates a user or takes over an unverified one. A password sign-up whose address belongs to a verified user logs `MessageSkipped` instead. `AuthSweeper` runs hourly and logs nothing per row. It deletes expired token rows, deletes password history rows replaced more than 14 days ago, and hard-deletes users still unverified 7 days after their latest sign-up, in batches of 1,000. A failed sweep logs `SweepFailed`, listed under [Background jobs and cleanup](#background-jobs-and-cleanup). No session exists yet, so there is no `sid`. A Google sign-up on a trusted Google email signs the user in at once, so `SignInSucceeded` follows its `SignUp`. Using the verification link logs `SignInSucceeded` with the new session, and the counter tags it `succeeded`.
 
 `MessageSkipped` logs when sign-up, resend verification, forgot password, change email, or the delete request sends no email and still answers 202. `messageType` is `VerifyEmail` for the first two, `ResetPassword` for forgot password, and `ConfirmEmailChange` for change email. The delete request logs `ConfirmDeletion`, or `DeletionScheduled` when the user is already pending deletion. `reason` is one of these:
 
@@ -190,7 +190,7 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 
 `SigningKeysLoaded` logs once at startup. `kids` lists every id in `Auth:SigningKeys`, in order, and `signingKid` is key 0, the one that signs new tokens. Keys change only through a deploy, so this entry dates each rotation. It logs outside any request and has no `clientIp`.
 
-`GoogleFlowFailed` logs when the Google start or callback sends the browser back with a `googleError`. A 429 on either logs `RateLimited` instead. `sub` is Laneway's user id. Google's own `sub`, email, and name never reach a log. A user Google signs in logs `SignInSucceeded`, and the counter tags it `succeeded`. `reason` is one of these:
+`GoogleFlowFailed` logs when the Google start or callback sends the browser back with a `googleError`, and when a Google sign-up answers 401 or its 409 for a taken identity or email. A 429 on either logs `RateLimited` instead. `sub` is Laneway's user id. Google's own `sub`, email, and name never reach a log. A user Google signs in logs `SignInSucceeded`, and the counter tags it `succeeded`. `reason` is one of these:
 
 - `cancelled`: the user turned down Google's consent page.
 - `missingFlow`: the browser sent no flow cookie, or one Laneway can't decrypt.
@@ -203,10 +203,13 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 - `codeRefused`: Google refused the code.
 - `unknownKey`: a key Laneway hasn't fetched signed the ID token. Laneway then fetches Google's keys again, so the next try works if Google just changed them.
 - `malformedIdToken`, `invalidIssuer`, `invalidAudience`, `invalidAlgorithm`, `invalidSignature`, `expiredIdToken`, or `nonceMismatch`: the ID token failed that check. `malformedIdToken` covers a token reply Laneway can't read.
-- `unlinked`: no user has a Google link for that Google identity, and no verified user holds its email.
+- `unlinked`: the user with that Google link, or the verified user who held the email, was gone by the time Laneway locked them.
+- `unusableEmail`: Google sent no email, or one longer than Laneway stores, for an identity no user has linked.
+- `missingTicket`: a Google sign-up request sent no ticket, or one Laneway can't decrypt.
+- `expiredTicket`: the sign-up ticket is over 30 minutes old.
 - `emailNotVerified`: the linked user hasn't verified their email.
-- `emailInUse`: a verified user holds the email, and it isn't a trusted Google email. `sub` is that user.
-- `identityLinked`: another request linked that Google identity first. `sub` is the user this one tried to link.
+- `emailInUse`: a verified user holds the email, and it isn't a trusted Google email. On a Google sign-up it means a verified user took the email after the ticket went out, trusted or not. `sub` is that user.
+- `identityLinked`: another request linked that Google identity first. `sub` is the user this one tried to link. On a Google sign-up, `sub` is the user who has the link.
 - `userLinked`: the user who holds the email already has a different Google identity linked.
 
 `GoogleLinked` logs when a Google sign-in on a trusted Google email links Google to the verified user who holds that email. A `SignInSucceeded` for the same user follows it.
@@ -401,7 +404,7 @@ A `System.Diagnostics.Metrics` meter named `Laneway.Auth`. Counter tags hold onl
 - Brevo's error `message`. It's free text and may quote the address.
 - A webhook payload's `email`, `message-id`, `reason`, `subject`, `tags`, `X-Mailin-custom`, `sending_ip`, `user_agent`, or `link`. They're from outside, and a bounce reason often quotes the address. A matched event logs our own `deliveryId` instead of the `message-id`.
 - The Brevo request body. The `BrevoEmail` client has its HttpClient request logs turned off.
-- Google's `sub`, email, or name for a user, a code or token from Google, the client secret, or anything in the flow cookie. The Google client has its HttpClient request logs turned off.
+- Google's `sub`, email, or name for a user, a code or token from Google, the client secret, or anything in the flow cookie or the sign-up ticket. The Google client has its HttpClient request logs turned off.
 
 ## Enforcement
 

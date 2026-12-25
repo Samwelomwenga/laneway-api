@@ -39,13 +39,14 @@ An invite links to `/sign-up#email=…`, with the invited address in the fragmen
 
 ## The sign-in link in `DeletionScheduled`
 
-Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so the user signs in with their password or with Google. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every route but sign-in, the Google start and callback, `verify-email`, `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `GET` and `POST /api/v1/data-export`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
+Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so the user signs in with their password or with Google. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every route but sign-in, the Google start, callback, and sign-up, `verify-email`, `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `GET` and `POST /api/v1/data-export`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
 
 ## Signing in with Google
 
 The sign-in page links to `/api/v1/auth/google/start?returnTo=…` as a plain link, not a `fetch`. `returnTo` is the path to open afterwards, up to 1,024 bytes. A longer one becomes `/`. The browser goes to Google and back, and the API ends the trip with a redirect:
 
 - Signed in: `returnTo`, with the session cookies set. If the browser already had a session, that one ends, even when it belongs to another user.
+- Not a user yet: `/sign-up/google`. See [the Google sign-up page](#the-google-sign-up-page).
 - Anything else: `/sign-in?googleError=…`, and the browser keeps the session it had.
 
 | `googleError` | What happened |
@@ -57,6 +58,17 @@ The sign-in page links to `/api/v1/auth/google/start?returnTo=…` as a plain li
 | `failed` | Anything else. The log has the reason |
 
 The URL never carries an email address.
+
+## The Google sign-up page
+
+`/sign-up/google` finishes a sign-up that started at Google.
+
+- On load it calls `GET /api/v1/auth/google/sign-up`, which answers 200 with `email`, `emailTrusted`, `firstName`, `lastName`, `photoUrl`, and `returnTo`. The names and `photoUrl` can be null. The email isn't a field, because the API takes it from the ticket.
+- It then calls `POST /api/v1/auth/google/sign-up {username, firstName, lastName, language, timeZone, termsVersion, ageConfirmed}`.
+- A 200 means the user is signed in, so the page opens `returnTo`. A 202 has no `data` and sets no session. Laneway emailed a verification link, so the page goes to `/check-your-email`. `emailTrusted` tells the page which to expect.
+- A 401 `noGoogleSignUp` from either call means the ticket is missing or over 30 minutes old. Refreshing the session doesn't help. The user starts again with Google.
+- A 409 `duplicate` with no field means someone took the Google identity or the email meanwhile. The user starts again with Google, and the notice can't say it timed out.
+- A 409 `duplicate` on `username`, or any 400, keeps the ticket, so the user can fix the field and send it again.
 
 ## The public delete page
 

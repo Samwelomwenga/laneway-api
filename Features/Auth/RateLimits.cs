@@ -110,6 +110,7 @@ public static class RateLimits
             if (redirects.EndsGoogleFlow)
             {
                 AuthCookies.ClearGoogleFlow(http.Response);
+                AuthCookies.ClearOldGoogleSignUp(http);
             }
 
             http.Response.Redirect(

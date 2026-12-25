@@ -12,6 +12,7 @@ public interface IAuthService
     Task<AuthReply<bool>> ResetPasswordAsync(string token, string newPassword);
     Task<ApiResponse<UsernameAvailabilityDto>> UsernameAvailableAsync(string? username);
     Task<AuthReply<SignedInDto>> SignInAsync(SignInWrite write, Browser browser);
+    Task<GoogleSignedUp> SignUpWithGoogleAsync(GoogleSignUpWrite write, GoogleSignUpTicket ticket, Browser browser);
     Task<GoogleSignedIn> SignInWithGoogleAsync(GoogleIdentity identity, Browser browser);
     Task<AuthReply<SignedInDto>> RefreshAsync(string? presented);
     Task<AuthReply<bool>> SignOutAsync(Guid userId, Guid sessionId);
@@ -51,6 +52,10 @@ public sealed class AuthService(
 
     private const string ConfirmEmailFirst = "Confirm your email before signing in. Check your inbox for the link.";
 
+    private const string GoogleSignUpTaken = "This Google account or email signed up meanwhile. Start again with Google.";
+
+    private const int GoogleSignUpAttempts = 3;
+
     private const string RefreshedElsewhere = "Another request refreshed this session. Retry with its cookie.";
 
     private const string CheckYourEmailForDeletion = "If this email belongs to a user, we sent a delete link to it.";
@@ -66,7 +71,7 @@ public sealed class AuthService(
         var fields = write.User;
         if (await UsernameTakenAsync(fields.Username))
         {
-            return UsernameTaken();
+            return UsernameTaken<object?>();
         }
 
         if (await passwordPolicy.CheckAsync(write.Password, fields.Username, fields.Email) is { } refused)
@@ -86,7 +91,7 @@ public sealed class AuthService(
                 await transaction.CommitAsync();
 
                 LogVerification(outcome);
-                return CheckEmail();
+                return CheckEmail<object?>();
             }
             catch (DbUpdateException exception)
                 when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
@@ -94,7 +99,7 @@ public sealed class AuthService(
                 database.ChangeTracker.Clear();
                 if (await UsernameTakenAsync(fields.Username))
                 {
-                    return UsernameTaken();
+                    return UsernameTaken<object?>();
                 }
 
                 if (attempt > 1 || !await database.Users.AnyAsync(u => u.Email == fields.Email))
@@ -137,13 +142,136 @@ public sealed class AuthService(
             return Verification.Skip(held.Id, MessageSkip.AddressCapped);
         }
 
-        held.Replace(fields, passwordHash, now);
-        await database.ExternalLogins.Where(l => l.UserId == held.Id).ExecuteDeleteAsync();
-        await database.TermsAcceptances.Where(a => a.UserId == held.Id).ExecuteDeleteAsync();
+        await TakeOverAsync(held, fields, passwordHash, now);
         AcceptTerms(held, termsVersion, now);
-        await DeleteVerificationAsync(held.Id);
         return await IssueVerificationAsync(held.Id, held.Email, now);
     }
+
+    private async Task TakeOverAsync(User held, NewUser fields, string? passwordHash, DateTime now)
+    {
+        held.Replace(fields, passwordHash, now);
+        await database.PasswordHistory.Where(h => h.UserId == held.Id).ExecuteDeleteAsync();
+        await database.ExternalLogins.Where(l => l.UserId == held.Id).ExecuteDeleteAsync();
+        await database.TermsAcceptances.Where(a => a.UserId == held.Id).ExecuteDeleteAsync();
+        await DeleteVerificationAsync(held.Id);
+    }
+
+    public async Task<GoogleSignedUp> SignUpWithGoogleAsync(
+        GoogleSignUpWrite write, GoogleSignUpTicket ticket, Browser browser)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        ArgumentNullException.ThrowIfNull(ticket);
+        ArgumentNullException.ThrowIfNull(browser);
+
+        for (var attempt = 1; ; attempt++)
+        {
+            database.ChangeTracker.Clear();
+            if (await IdentityOrEmailTakenAsync(ticket) is var (failure, userId))
+            {
+                _log.GoogleFlowFailed(failure, userId);
+                meter.GoogleFlowFailed(failure);
+                return new GoogleSignedUp(
+                    AuthReply.Of(UserRules.AlreadyExists<SignedInDto>(
+                        [new ApiError(null, ErrorCodes.Duplicate, GoogleSignUpTaken)])),
+                    EndsTicket: true);
+            }
+
+            if (await UsernameTakenAsync(write.Username))
+            {
+                return new GoogleSignedUp(AuthReply.Of(UsernameTaken<SignedInDto>()), EndsTicket: false);
+            }
+
+            try
+            {
+                if (await TrySignUpWithGoogleAsync(write, ticket, browser) is { } reply)
+                {
+                    return new GoogleSignedUp(reply, EndsTicket: true);
+                }
+            }
+            catch (DbUpdateException exception)
+                when (attempt < GoogleSignUpAttempts
+                    && exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                continue;
+            }
+        }
+    }
+
+    private async Task<(GoogleFailure Failure, Guid UserId)?> IdentityOrEmailTakenAsync(GoogleSignUpTicket ticket)
+    {
+        if (await GoogleLinksOf(ticket.Subject).Select(l => (Guid?)l.UserId).SingleOrDefaultAsync() is { } linked)
+        {
+            return (GoogleFailure.IdentityLinked, linked);
+        }
+
+        var holder = await database.Users
+            .Where(u => u.Email == ticket.Email && u.Verified)
+            .Select(u => (Guid?)u.Id)
+            .SingleOrDefaultAsync();
+        return holder is { } userId ? (GoogleFailure.EmailInUse, userId) : null;
+    }
+
+    private async Task<AuthReply<SignedInDto>?> TrySignUpWithGoogleAsync(
+        GoogleSignUpWrite write, GoogleSignUpTicket ticket, Browser browser)
+    {
+        var fields = write.UserWith(ticket.Email);
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        var heldBy = await database.Users
+            .Where(u => u.Email == ticket.Email)
+            .Select(u => (Guid?)u.Id)
+            .SingleOrDefaultAsync();
+        User user;
+        if (heldBy is { } heldId)
+        {
+            await database.TryLockUserAsync(heldId);
+            var held = await database.Users.SingleOrDefaultAsync(u => u.Id == heldId && !u.Verified);
+            if (held is null || await GoogleLinksOf(ticket.Subject).AnyAsync())
+            {
+                return null;
+            }
+
+            if (!ticket.EmailTrusted && await AddressCap.ReachedAsync(database, heldId, now))
+            {
+                LogVerification(Verification.Skip(heldId, MessageSkip.AddressCapped));
+                return AuthReply.Of(CheckEmail<SignedInDto>());
+            }
+
+            await TakeOverAsync(held, fields, passwordHash: null, now);
+            (held.FailedSignInCount, held.LastFailedSignInAt, held.SignInBlockedUntil) = (0, null, null);
+            user = held;
+        }
+        else
+        {
+            user = UserRules.Create(fields, passwordHash: null, now);
+            database.Users.Add(user);
+        }
+
+        user.Verified = ticket.EmailTrusted;
+        AcceptTerms(user, write.TermsVersion, now);
+        database.ExternalLogins.Add(ExternalLogin.Google(user.Id, ticket.Subject, now));
+        if (!ticket.EmailTrusted)
+        {
+            var outcome = await IssueVerificationAsync(user.Id, user.Email, now);
+            await database.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            LogVerification(outcome);
+            return AuthReply.Of(CheckEmail<SignedInDto>());
+        }
+
+        await database.SaveChangesAsync();
+        var converted = await invites.ConvertAsync(user.Id);
+        var started = await StartSessionAsync(user.Id, browser, now);
+        await transaction.CommitAsync();
+
+        _log.SignUp(user.Id);
+        invites.LogConverted(converted);
+        return SessionStarted(started, now, "Signed up");
+    }
+
+    private IQueryable<ExternalLogin> GoogleLinksOf(string subject) =>
+        database.ExternalLogins.Where(l => l.Provider == ExternalLoginProvider.Google && l.Subject == subject);
 
     private void AcceptTerms(User user, DateOnly termsVersion, DateTime now)
     {
@@ -162,7 +290,7 @@ public sealed class AuthService(
         await transaction.CommitAsync();
 
         LogVerification(outcome);
-        return CheckEmail();
+        return CheckEmail<object?>();
     }
 
     private async Task<Verification> ResendToAsync(string email, DateTime now)
@@ -387,8 +515,8 @@ public sealed class AuthService(
         public static Verification Skip(Guid? userId, string reason) => new(userId, SignedUp: false, reason);
     }
 
-    private static ApiResponse<object?> CheckEmail() =>
-        ApiResponse<object?>.SuccessResponse(null, CheckYourEmail, StatusCodes.Status202Accepted);
+    private static ApiResponse<T> CheckEmail<T>() =>
+        ApiResponse<T>.SuccessResponse(default!, CheckYourEmail, StatusCodes.Status202Accepted);
 
     private Task DeleteVerificationAsync(Guid userId) => DeleteTokensAsync(userId, AuthTokenKind.Verification);
 
@@ -405,8 +533,8 @@ public sealed class AuthService(
     private Task<bool> UsernameTakenAsync(string username) =>
         database.Users.AnyAsync(u => u.Username == username);
 
-    private static ApiResponse<object?> UsernameTaken() =>
-        UserRules.AlreadyExists<object?>(
+    private static ApiResponse<T> UsernameTaken<T>() =>
+        UserRules.AlreadyExists<T>(
             [new ApiError("username", ErrorCodes.Duplicate, "A user with this username already exists.")]);
 
     public async Task<AuthReply<SignedInDto>> VerifyEmailAsync(string token, Browser browser)
@@ -522,8 +650,7 @@ public sealed class AuthService(
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(browser);
 
-        var links = database.ExternalLogins
-            .Where(l => l.Provider == ExternalLoginProvider.Google && l.Subject == identity.Subject);
+        var links = GoogleLinksOf(identity.Subject);
         if (await links.Select(l => (Guid?)l.UserId).SingleOrDefaultAsync() is not { } userId)
         {
             return await SignInUnlinkedAsync(identity, browser);
@@ -557,7 +684,7 @@ public sealed class AuthService(
         var holders = database.Users.AsNoTracking().Where(u => u.Email == identity.Email && u.Verified);
         if (await holders.Select(u => (Guid?)u.Id).SingleOrDefaultAsync() is not { } userId)
         {
-            return GoogleSignedIn.Refused(GoogleFailure.Unlinked);
+            return GoogleSignedIn.SignUpFirst;
         }
 
         if (!identity.HasTrustedEmail)
