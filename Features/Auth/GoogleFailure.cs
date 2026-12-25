@@ -22,7 +22,10 @@ public enum GoogleFailure
     ExpiredIdToken,
     NonceMismatch,
     Unlinked,
-    EmailNotVerified
+    EmailNotVerified,
+    EmailInUse,
+    IdentityLinked,
+    UserLinked
 }
 
 public static class GoogleFailures

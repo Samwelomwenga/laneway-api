@@ -153,7 +153,8 @@ Auth events log under the `Laneway.Auth` category. Each has a fixed event id. Ev
 | 20 | `UsernameChanged` | Information | `sub` |
 | 21 | `SigningKeysLoaded` | Information | `kids`, `signingKid` |
 | 22 | `DeletionCancelled` | Information | `sub`, `sid` |
-| 23 | `GoogleFlowFailed` | Warning, or Information for `cancelled` | `reason`, and `sub` when the Google identity is linked to an unverified user |
+| 23 | `GoogleFlowFailed` | Warning, or Information for `cancelled` | `reason`, and `sub` when the Google identity or its email points at a user |
+| 24 | `GoogleLinked` | Information | `sub` |
 
 `reason` is one of `malformed`, `expired`, `unknownKey`, `invalidSignature`, `invalidAlgorithm`, `invalidType`, `invalidIssuer`, `invalidAudience`, `sessionEnded`, or `invalid`.
 
@@ -202,8 +203,13 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 - `codeRefused`: Google refused the code.
 - `unknownKey`: a key Laneway hasn't fetched signed the ID token. Laneway then fetches Google's keys again, so the next try works if Google just changed them.
 - `malformedIdToken`, `invalidIssuer`, `invalidAudience`, `invalidAlgorithm`, `invalidSignature`, `expiredIdToken`, or `nonceMismatch`: the ID token failed that check. `malformedIdToken` covers a token reply Laneway can't read.
-- `unlinked`: no user has a Google link for that Google identity.
+- `unlinked`: no user has a Google link for that Google identity, and no verified user holds its email.
 - `emailNotVerified`: the linked user hasn't verified their email.
+- `emailInUse`: a verified user holds the email, and it isn't a trusted Google email. `sub` is that user.
+- `identityLinked`: another request linked that Google identity first. `sub` is the user this one tried to link.
+- `userLinked`: the user who holds the email already has a different Google identity linked.
+
+`GoogleLinked` logs when a Google sign-in on a trusted Google email links Google to the verified user who holds that email. A `SignInSucceeded` for the same user follows it.
 
 `RateLimited` logs a request that got a 429 from a rate limit, or a redirect in its place on the Google start and callback. `policy` is any policy in [Rate limits](rate-limits.md), such as `sign-in`, `email-request`, or `anonymous`. Only `password-check` and `signed-in` count by user, so only they log `sub`. The limits are in [Rate limits](rate-limits.md).
 

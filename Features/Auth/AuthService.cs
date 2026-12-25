@@ -526,7 +526,7 @@ public sealed class AuthService(
             .Where(l => l.Provider == ExternalLoginProvider.Google && l.Subject == identity.Subject);
         if (await links.Select(l => (Guid?)l.UserId).SingleOrDefaultAsync() is not { } userId)
         {
-            return GoogleSignedIn.Refused(GoogleFailure.Unlinked);
+            return await SignInUnlinkedAsync(identity, browser);
         }
 
         var now = time.GetUtcNow().UtcDateTime;
@@ -550,6 +550,57 @@ public sealed class AuthService(
         await transaction.CommitAsync();
 
         return new GoogleSignedIn(SessionStarted(started, now, "Signed in").Cookies);
+    }
+
+    private async Task<GoogleSignedIn> SignInUnlinkedAsync(GoogleIdentity identity, Browser browser)
+    {
+        var holders = database.Users.AsNoTracking().Where(u => u.Email == identity.Email && u.Verified);
+        if (await holders.Select(u => (Guid?)u.Id).SingleOrDefaultAsync() is not { } userId)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.Unlinked);
+        }
+
+        if (!identity.HasTrustedEmail)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.EmailInUse, userId);
+        }
+
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(userId);
+        if (await holders.SingleOrDefaultAsync(u => u.Id == userId) is not { } user)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.Unlinked);
+        }
+
+        if (await LinkGoogleAsync(user, identity, browser, now) is { } lost)
+        {
+            return GoogleSignedIn.Refused(lost, userId);
+        }
+
+        var started = await StartSessionAsync(userId, browser, now);
+        await transaction.CommitAsync();
+
+        _log.GoogleLinked(userId);
+        return new GoogleSignedIn(SessionStarted(started, now, "Signed in").Cookies);
+    }
+
+    private async Task<GoogleFailure?> LinkGoogleAsync(User user, GoogleIdentity identity, Browser browser, DateTime now)
+    {
+        database.ExternalLogins.Add(ExternalLogin.Google(user.Id, identity.Subject, now));
+        messages.Add(new GoogleLinked(user.Id, now, browser.UserAgent, user.TimeZone));
+        try
+        {
+            await database.SaveChangesAsync();
+            return null;
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } violation)
+        {
+            return violation.ConstraintName == ExternalLogin.SubjectIndex
+                ? GoogleFailure.IdentityLinked
+                : GoogleFailure.UserLinked;
+        }
     }
 
     private async Task<StartedSession> StartSessionAsync(Guid userId, Browser browser, DateTime now)

@@ -193,7 +193,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 .WithMany()
                 .HasForeignKey(l => l.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasIndex(l => new { l.Provider, l.Subject }).IsUnique();
+            entity.HasIndex(l => new { l.Provider, l.Subject }).IsUnique().HasDatabaseName(ExternalLogin.SubjectIndex);
             entity.HasIndex(l => new { l.UserId, l.Provider }).IsUnique();
         });
 

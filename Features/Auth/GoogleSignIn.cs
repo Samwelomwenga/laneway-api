@@ -71,6 +71,7 @@ public sealed class GoogleSignIn(
         {
             GoogleFailure.Cancelled => "cancelled",
             GoogleFailure.EmailNotVerified => ErrorCodes.EmailNotVerified,
+            GoogleFailure.EmailInUse => "emailInUse",
             _ => "failed"
         });
     }

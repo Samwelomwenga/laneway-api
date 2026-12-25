@@ -7,6 +7,8 @@ public enum ExternalLoginProvider
 
 public class ExternalLogin
 {
+    public const string SubjectIndex = "IX_ExternalLogins_Provider_Subject";
+
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
     public ExternalLoginProvider Provider { get; set; }

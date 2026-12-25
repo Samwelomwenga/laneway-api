@@ -7,7 +7,7 @@ Every link Laneway puts in an email points at a page in the web app. This file l
 | Route | Fragment | The page calls | Sent in |
 |---|---|---|---|
 | `/verify-email` | `token` | `POST /api/v1/auth/verify-email {token}` | `VerifyEmail` |
-| `/forgot-password` | none | `POST /api/v1/auth/forgot-password {email}` | `PasswordChanged` |
+| `/forgot-password` | none | `POST /api/v1/auth/forgot-password {email}` | `PasswordChanged`, `GoogleLinked` |
 | `/reset-password` | `token` | `POST /api/v1/auth/reset-password {token, newPassword}` | `ResetPassword` |
 | `/confirm-email-change` | `token` | `POST /api/v1/auth/confirm-email-change {token}` | `ConfirmEmailChange` |
 | `/undo-email-change` | `token` | `POST /api/v1/auth/undo-email-change {token, recentPassword, newPassword}` | `EmailChanged` |
@@ -52,6 +52,7 @@ The sign-in page links to `/api/v1/auth/google/start?returnTo=…` as a plain li
 |---|---|
 | `cancelled` | The user turned back at Google |
 | `emailNotVerified` | The user hasn't used their verification link yet. Offer the resend |
+| `emailInUse` | A user already has this email, and Google doesn't prove the person owns it. Tell them to sign in with their password |
 | `tooManyRequests` | A rate limit refused the start or the callback |
 | `failed` | Anything else. The log has the reason |
 

@@ -165,6 +165,10 @@ public static partial class AuthLog
         }
     }
 
+    [LoggerMessage(EventId = 24, EventName = "GoogleLinked", Level = LogLevel.Information,
+        Message = "Google linked: sub {sub}")]
+    public static partial void GoogleLinked(this ILogger logger, Guid sub);
+
     public static void SignInFailed(this ILogger logger, Guid? userId, bool blocked)
     {
         if (userId is { } sub)

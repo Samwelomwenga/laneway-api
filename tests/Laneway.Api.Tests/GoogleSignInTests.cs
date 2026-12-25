@@ -94,6 +94,135 @@ public class GoogleSignInTests : ApiTests
     }
 
     [Fact]
+    public async Task A_trusted_email_links_its_verified_user_signs_them_in_and_emails_them()
+    {
+        var user = await CreateUserAsync();
+        var photo = new Uri("https://photos.example/ana.png");
+        var workspace = await CreateWorkspaceAsync("Weavers");
+        await FromDatabaseAsync(async database =>
+        {
+            database.Invites.Add(new Invite
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspace.Id,
+                Email = user.User.Email,
+                Role = "Normal",
+                InvitedBy = ActorId,
+                CreatedAt = StoredNow(),
+                ExpiresAt = StoredNow() + Invites.Lifetime,
+                EmailedAt = StoredNow()
+            });
+            await database.SaveChangesAsync();
+            return await database.Users
+                .Where(u => u.Id == user.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.ProfilePictureUrl, photo));
+        });
+
+        using var finish = await SignInWithGoogleAsync(TrustedProfileOf(user));
+
+        Assert.Equal($"{ApiFactory.AllowedOrigin}/", finish.Headers.Location!.AbsoluteUri);
+        AssertFlowCleared(finish);
+        var access = SetCookie(finish, AuthCookies.Access).Split(';')[0].Split('=', 2)[1];
+        using var profile = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/profile", access);
+        Assert.Equal(user.Id, (await profile.ReadEnvelope<UserDto>()).Data!.Id);
+        var link = Assert.Single(await LinksAsync());
+        Assert.Equal((user.Id, Subject, StoredNow()), (link.UserId, link.Subject, link.LinkedAt));
+        var email = await AwaitEmailAsync(user.User.Email);
+        Assert.Equal("Google was linked to your Laneway account", email.Subject);
+        Assert.Equal(user.Id.ToString(), Assert.Single(LogsOf(AuthLog.Category, "GoogleLinked")).GetStructuredStateValue("sub"));
+        AssertNothingFromGoogleLogged();
+        Assert.True(await FromDatabaseAsync(database => database.Invites.AnyAsync(i => i.Email == user.User.Email)));
+        Assert.False(await FromDatabaseAsync(database => database.WorkspaceMembers.AnyAsync(m => m.UserId == user.Id)));
+        Assert.Equal(photo, await FromDatabaseAsync(database => database.Users
+            .Where(u => u.Id == user.Id).Select(u => u.ProfilePictureUrl).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task An_untrusted_email_a_verified_user_holds_is_refused_and_changes_nothing()
+    {
+        var sessions = await FromDatabaseAsync(database => database.Sessions.CountAsync());
+
+        using var finish = await SignInWithGoogleAsync(new GoogleProfile(ActorUser.User.Email));
+
+        AssertFailed(finish, $"{ApiFactory.AllowedOrigin}/sign-in?googleError=emailInUse");
+        AssertRefusedFor("emailInUse", ActorId);
+        Assert.Empty(await LinksAsync());
+        Assert.Equal(sessions, await FromDatabaseAsync(database => database.Sessions.CountAsync()));
+        Assert.False(await FromDatabaseAsync(database => database.Deliveries.AnyAsync()));
+    }
+
+    [Fact]
+    public async Task A_linked_identity_signs_in_its_own_user_when_its_email_matches_someone_else()
+    {
+        var other = await CreateUserAsync();
+        await LinkGoogleAsync(ActorId, Subject);
+
+        using var finish = await SignInWithGoogleAsync(TrustedProfileOf(other));
+
+        var access = SetCookie(finish, AuthCookies.Access).Split(';')[0].Split('=', 2)[1];
+        using var profile = await SendWithTokenAsync(HttpMethod.Get, "/api/v1/profile", access);
+        var signedIn = (await profile.ReadEnvelope<UserDto>()).Data!;
+        Assert.Equal((ActorId, ActorUser.User.Email), (signedIn.Id, signedIn.Email));
+        Assert.Equal(ActorId, Assert.Single(await LinksAsync()).UserId);
+    }
+
+    [Fact]
+    public async Task A_user_linked_to_another_identity_keeps_that_link()
+    {
+        await LinkGoogleAsync(ActorId, "another-google-sub");
+
+        using var finish = await SignInWithGoogleAsync(TrustedProfileOf(ActorUser));
+
+        AssertFailed(finish, Failed);
+        AssertRefusedFor("userLinked", ActorId);
+        Assert.Equal("another-google-sub", Assert.Single(await LinksAsync()).Subject);
+        Assert.False(await FromDatabaseAsync(database => database.Deliveries.AnyAsync()));
+    }
+
+    [Fact]
+    public async Task An_identity_linked_to_someone_else_meanwhile_ends_on_failed()
+    {
+        var winner = await CreateUserAsync();
+        await using var linking = Services.CreateAsyncScope();
+        var database = linking.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        database.ExternalLogins.Add(ExternalLogin.Google(winner.Id, Subject, StoredNow()));
+        await database.SaveChangesAsync();
+
+        var finishing = SignInWithGoogleAsync(TrustedProfileOf(ActorUser));
+        await WaitForLockWaitAsync();
+        await transaction.CommitAsync();
+        using var finish = await finishing;
+
+        AssertFailed(finish, Failed);
+        AssertRefusedFor("identityLinked", ActorId);
+        Assert.Equal(winner.Id, Assert.Single(await LinksAsync()).UserId);
+    }
+
+    [Fact]
+    public async Task A_user_purged_meanwhile_gets_no_link()
+    {
+        await using var purging = Services.CreateAsyncScope();
+        var database = purging.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.Users
+            .Where(u => u.Id == ActorId)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(u => u.Email, string.Empty)
+                .SetProperty(u => u.DeletedAt, StoredNow())
+                .SetProperty(u => u.PurgedAt, StoredNow()));
+
+        var finishing = SignInWithGoogleAsync(TrustedProfileOf(ActorUser));
+        await WaitForLockWaitAsync();
+        await transaction.CommitAsync();
+        using var finish = await finishing;
+
+        AssertFailed(finish, Failed);
+        AssertRefusedFor("unlinked", userId: null);
+        Assert.Empty(await LinksAsync());
+    }
+
+    [Fact]
     public async Task Every_failed_flow_redirects_clears_its_cookie_and_logs_and_counts_its_reason()
     {
         using var failures = new MetricCollector<long>(
@@ -172,8 +301,29 @@ public class GoogleSignInTests : ApiTests
         return await Https.SendAsync(request);
     }
 
-    private Task<HttpResponseMessage> FinishAsync(HttpResponseMessage start, string subject, string? cookies = null) =>
-        CallBackAsync(start, $"code={Google.IssueCode(start.Headers.Location!, subject)}&state={StateOf(start)}", cookies);
+    private Task<HttpResponseMessage> FinishAsync(
+        HttpResponseMessage start, string subject, string? cookies = null, GoogleProfile? profile = null) =>
+        CallBackAsync(
+            start, $"code={Google.IssueCode(start.Headers.Location!, subject, profile)}&state={StateOf(start)}", cookies);
+
+    private async Task<HttpResponseMessage> SignInWithGoogleAsync(GoogleProfile profile)
+    {
+        using var start = await GetAsBrowserAsync("start");
+        return await FinishAsync(start, Subject, profile: profile);
+    }
+
+    private static GoogleProfile TrustedProfileOf(TestUser user) => new(user.User.Email, HostedDomain: "example.com");
+
+    private Task<List<ExternalLogin>> LinksAsync() =>
+        FromDatabaseAsync(database => database.ExternalLogins.AsNoTracking().ToListAsync());
+
+    private void AssertRefusedFor(string reason, Guid? userId)
+    {
+        var logged = Assert.Single(LogsOf(AuthLog.Category, "GoogleFlowFailed"));
+        Assert.Equal(reason, logged.GetStructuredStateValue("reason"));
+        Assert.Equal(userId?.ToString(), logged.GetStructuredStateValue("sub"));
+        AssertNothingFromGoogleLogged();
+    }
 
     private Task<HttpResponseMessage> CallBackAsync(HttpResponseMessage start, string query, string? cookies = null)
     {
