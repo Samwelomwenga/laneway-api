@@ -214,7 +214,7 @@ public sealed class AuthService(
     private async Task<AuthReply<SignedInDto>?> TrySignUpWithGoogleAsync(
         GoogleSignUpWrite write, GoogleSignUpTicket ticket, Browser browser)
     {
-        var fields = write.UserWith(ticket.Email);
+        var fields = write.UserWith(ticket.Email, ticket.PhotoUrl);
         var now = time.GetUtcNow().UtcDateTime;
         await using var transaction = await database.Database.BeginTransactionAsync();
         var heldBy = await database.Users
@@ -659,18 +659,27 @@ public sealed class AuthService(
         var now = time.GetUtcNow().UtcDateTime;
         await using var transaction = await database.Database.BeginTransactionAsync();
         await database.TryLockUserAsync(userId);
-        var verified = await links
+        var user = await links
             .Where(l => l.UserId == userId)
-            .Join(database.Users, l => l.UserId, u => u.Id, (_, u) => (bool?)u.Verified)
+            .Join(database.Users, l => l.UserId, u => u.Id, (_, u) => new { u.Verified, u.ProfilePictureUrl })
             .SingleOrDefaultAsync();
-        if (verified is null)
+        if (user is null)
         {
             return GoogleSignedIn.Refused(GoogleFailure.Unlinked);
         }
 
-        if (verified is false)
+        if (!user.Verified)
         {
             return GoogleSignedIn.Refused(GoogleFailure.EmailNotVerified, userId);
+        }
+
+        var photo = GooglePhoto.Refresh(user.ProfilePictureUrl, identity.Picture);
+        if (photo != user.ProfilePictureUrl)
+        {
+            await database.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u
+                .SetProperty(e => e.ProfilePictureUrl, photo)
+                .SetProperty(e => e.UpdatedAt, now)
+                .SetProperty(e => e.UpdatedBy, userId));
         }
 
         var started = await StartSessionAsync(userId, browser, now);

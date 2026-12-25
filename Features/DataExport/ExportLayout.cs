@@ -39,7 +39,7 @@ public static class ExportLayout
             ["username"] = "your username",
             ["email"] = "the address you sign in with",
             ["phoneNumber"] = "your phone number, if you gave one",
-            ["profilePictureUrl"] = "the link you gave for your picture. Laneway never stores the image",
+            ["profilePictureUrl"] = "the link to your picture, either one you gave or your Google photo. Laneway never stores the image",
             ["bio"] = "your bio",
             ["language"] = "your language setting",
             ["timeZone"] = "your time zone setting",

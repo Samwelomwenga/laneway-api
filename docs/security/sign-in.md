@@ -40,10 +40,12 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 
 ### Google sign-up
 
-`GET /api/v1/auth/google/sign-up` returns what the ticket holds, to fill in the form. `POST /api/v1/auth/google/sign-up` creates the user. It takes a username, names, a language, a time zone, the current terms version, and the 18+ confirmation.
+`GET /api/v1/auth/google/sign-up` returns what the ticket holds, to fill in the form. `POST /api/v1/auth/google/sign-up` creates the user. It takes a username, names, a language, a time zone, the current terms version, the 18+ confirmation, and whether to keep the photo.
 
 - The ticket is an encrypted, `HttpOnly` cookie. It holds Google's `sub`, the email, whether it's a trusted Google email, the names, the photo's URL, and the return place. It lasts 30 minutes, and the encrypted part carries its own expiry. Both routes answer 401 `noGoogleSignUp` without a live one.
 - The email comes from the ticket, never from the form.
+- The photo's URL comes from the ticket too, and goes in the profile unless the form says no. The API takes only an `https` URL on `lh3.googleusercontent.com`, and never stores the image.
+- Each later Google sign-in updates that URL, but only when the stored one is still on that host. A removed photo stays removed. Linking Google to an existing user leaves their picture alone.
 - On a trusted Google email the user starts out verified. The POST converts their invites and signs them in.
 - On any other email the user starts out unverified and gets no session. Laneway emails its own verification link, under the per-address cap.
 - The POST replaces an unverified user who holds the email. The row keeps its id, and loses its password, password history, terms acceptances, Google link, verification link, and any sign-in block.

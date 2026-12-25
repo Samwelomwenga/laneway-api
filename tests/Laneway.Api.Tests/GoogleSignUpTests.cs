@@ -10,6 +10,8 @@ public class GoogleSignUpTests : GoogleFlowTests
 {
     private const string Photo = "https://lh3.googleusercontent.com/a/ana=s96-c";
 
+    private const string NewPhoto = "https://lh3.googleusercontent.com/a/ana-2=s96-c";
+
     public GoogleSignUpTests(TestStack stack) : base(stack)
     {
     }
@@ -88,6 +90,28 @@ public class GoogleSignUpTests : GoogleFlowTests
                 .Where(s => s.Id == SessionOf(other.AccessToken)).Select(s => s.EndReason).SingleAsync()));
         Assert.Equal(deliveries, await FromDatabaseAsync(database => database.Deliveries.CountAsync()));
         AssertNothingFromGoogleLogged();
+    }
+
+    [Theory]
+    [InlineData(null, Photo, NewPhoto)]
+    [InlineData(false, null, null)]
+    public async Task A_kept_google_photo_follows_later_sign_ins_and_a_removed_one_stays_removed(
+        bool? keepPhoto, string? signedUpWith, string? afterSignIn)
+    {
+        var profile = Trusted(NewEmail());
+        var body = Fields(Body("ana"));
+        if (keepPhoto is { } keep)
+        {
+            body["keepPhoto"] = keep;
+        }
+
+        using var signUp = await PostSignUpAsync(body, await TicketAsync(profile with { Picture = Photo }));
+
+        Assert.Equal(HttpStatusCode.OK, signUp.StatusCode);
+        Assert.Equal(signedUpWith, (await UserAsync(profile.Email)).ProfilePictureUrl?.AbsoluteUri);
+        using var signIn = await SignInWithGoogleAsync(profile with { Picture = NewPhoto });
+        Assert.Equal($"{ApiFactory.AllowedOrigin}/", signIn.Headers.Location!.AbsoluteUri);
+        Assert.Equal(afterSignIn, (await UserAsync(profile.Email)).ProfilePictureUrl?.AbsoluteUri);
     }
 
     [Theory]

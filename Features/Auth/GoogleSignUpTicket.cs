@@ -34,7 +34,7 @@ public sealed class GoogleSignUpTickets(IDataProtectionProvider protection, Time
                 identity.HasTrustedEmail,
                 identity.GivenName?.CutTo(FieldLimits.UserFirstName),
                 identity.FamilyName?.CutTo(FieldLimits.UserLastName),
-                PhotoOf(identity),
+                GooglePhoto.From(identity.Picture),
                 returnTo,
                 time.GetUtcNow().UtcDateTime + GoogleSignUpTicket.Lifetime);
     }
@@ -57,9 +57,4 @@ public sealed class GoogleSignUpTickets(IDataProtectionProvider protection, Time
             ? ticket
             : throw new GoogleFlowException(GoogleFailure.ExpiredTicket);
     }
-
-    private static Uri? PhotoOf(GoogleIdentity identity) =>
-        Uri.TryCreate(identity.Picture, UriKind.Absolute, out var photo) && photo.Scheme == Uri.UriSchemeHttps
-            ? photo
-            : null;
 }

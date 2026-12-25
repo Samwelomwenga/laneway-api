@@ -30,7 +30,8 @@ public record GoogleSignUpDto
     string? Language,
     string? TimeZone,
     DateOnly? TermsVersion,
-    bool? AgeConfirmed
+    bool? AgeConfirmed,
+    bool? KeepPhoto = null
 )
 {
     public string? Username { get; init; } = Usernames.Normalize(Username);

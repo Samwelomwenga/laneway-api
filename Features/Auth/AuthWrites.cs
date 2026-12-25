@@ -24,7 +24,13 @@ public sealed record SignUpWrite(NewUser User, string Password, DateOnly TermsVe
 }
 
 public sealed record GoogleSignUpWrite(
-    string Username, string FirstName, string LastName, string Language, string TimeZone, DateOnly TermsVersion)
+    string Username,
+    string FirstName,
+    string LastName,
+    string Language,
+    string TimeZone,
+    DateOnly TermsVersion,
+    bool KeepPhoto)
 {
     public static GoogleSignUpWrite Of(GoogleSignUpDto dto)
     {
@@ -36,10 +42,11 @@ public sealed record GoogleSignUpWrite(
             Writes.Required(dto.LastName, "lastName"),
             Writes.Required(dto.Language, "language"),
             Writes.Required(dto.TimeZone, "timeZone"),
-            Writes.Required(dto.TermsVersion, "termsVersion"));
+            Writes.Required(dto.TermsVersion, "termsVersion"),
+            dto.KeepPhoto ?? true);
     }
 
-    public NewUser UserWith(string email) => new(
+    public NewUser UserWith(string email, Uri? photo) => new(
         Username,
         email,
         FirstName,
@@ -49,7 +56,7 @@ public sealed record GoogleSignUpWrite(
         Language,
         TimeZone,
         Location: null,
-        ProfilePictureUrl: null);
+        ProfilePictureUrl: KeepPhoto ? photo : null);
 }
 
 public sealed record SignInWrite(string Email, string Password)
