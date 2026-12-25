@@ -2,7 +2,7 @@
 
 Laneway's auth targets OWASP ASVS 5.0 Level 2 in every chapter. Any L2 item it doesn't meet goes on the list below. Each entry gives the requirement and its level, what Laneway doesn't do, why, the controls that make up for it, and what closes it. A change that relaxes an L2 item adds its entry in the same diff.
 
-L1 was turned down. The auth design already meets L2 items such as 9.2.2, 9.2.3, 7.5.1, and 7.5.2, and an L1 label would let later work drop them without saying so.
+L1 was turned down. The auth design already meets L2 items such as 9.2.2, 9.2.3, and 7.4.3, and an L1 label would let later work drop them without saying so.
 
 The minimum password length is 8, which meets 6.2.1 at every level, so it isn't on the list. 6.2.1 and the Authentication cheat sheet, citing NIST SP 800-63B, ask for 15 when there's no MFA. Laneway chose 8 and leans harder on the common-password and breached-password checks.
 
@@ -45,6 +45,16 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
 - Mitigating controls: the `sign-up` limit of 10 per hour per IP and the `username-check` limit of 30 per minute per IP cap username harvesting. The checker looks up usernames only, never emails. Change email needs an access token and the current password, and the `password-check` limit of 5 per minute by `sub` caps it. Adding a member needs an access token and the right to add members to a place, and the `add-member` limit of 20 per minute by `sub` caps it. Each user sends at most 50 invite emails in 24 hours, and a 51st answers 429. Forgot password runs under the `email-request` limit of 10 per hour per IP. Sign-in resists enumeration with one 401 for an unknown user or a wrong password. An unknown email runs a dummy hash, which covers the hash cost only. A real user with a wrong password costs one more write, the failed sign-in count, so that reply comes a little later. The `sign-in` limit of 10 per minute per IP caps how many timing samples one client gets. The user accepted that gap over doing a real write on every unknown-email sign-in, as with forgot password. The 403 for an unverified user only comes with the right password.
 - Closed: forgot password. It always answers 202 with the same body, for an unknown address, an unverified user, a suppressed address, a capped user, and a verified owner. The leftover gap is timing: a verified owner costs one token insert and one delivery insert. The user accepted that gap over padding every reply to match.
 - What closes it: nothing planned. The username, change-email, and add-by-email answers stay as accepted risk under the limits above.
+
+### 7.5.2, re-authentication before ending sessions (L2)
+
+- What Laneway doesn't do: ask for the password before a user ends one of their sessions or signs out everywhere. A live session is enough.
+- Why: someone who spots a stranger's session should be able to end it at once.
+- Mitigating controls:
+  - The list shows only times and the browser's user agent. It shows no IP address and no token.
+  - Ending a session only takes access away. The worst someone with a stolen session can do here is sign the user out, and the user can sign back in.
+  - A thief who ends the user's other sessions still can't change the password or email without the current password.
+- What closes it: nothing planned.
 
 ### 13.2.1, short-lived service credentials (L2)
 
