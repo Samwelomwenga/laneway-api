@@ -68,6 +68,7 @@ The URL never carries an email address.
 - A 200 means the user is signed in, so the page opens `returnTo`. A 202 has no `data` and sets no session. Laneway emailed a verification link, so the page goes to `/check-your-email`. `emailTrusted` tells the page which to expect.
 - A 401 `noGoogleSignUp` from either call means the ticket is missing or over 30 minutes old. Refreshing the session doesn't help. The user starts again with Google.
 - A 409 `duplicate` with no field means someone took the Google identity or the email meanwhile. The user starts again with Google, and the notice can't say it timed out.
+- The username checker answers `false` for a name held by the unverified user this sign-up replaces, but the POST accepts it. Show the checker's answer as a hint and don't block the button on it.
 - A 409 `duplicate` on `username`, or any 400, keeps the ticket, so the user can fix the field and send it again.
 
 ## The public delete page

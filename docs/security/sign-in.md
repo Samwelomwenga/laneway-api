@@ -47,6 +47,7 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 - On a trusted Google email the user starts out verified. The POST converts their invites and signs them in.
 - On any other email the user starts out unverified and gets no session. Laneway emails its own verification link, under the per-address cap.
 - The POST replaces an unverified user who holds the email. The row keeps its id, and loses its password, password history, terms acceptances, Google link, verification link, and any sign-in block.
+- The replaced user's username is free to the new sign-up, so someone who never verified can keep their name. Password sign-up does the same. The username checker takes no email, so it still says the name is taken.
 - The POST only ever creates a user. If someone linked the identity or verified the email since the ticket went out, it answers 409 `duplicate` with no field. Of two POSTs at once, the loser gets the same 409.
 - The API deletes the ticket after a sign-up and after that 409. A taken username or a refused field keeps it.
 - The POST shares the `sign-up` policy with password sign-up, 10 per hour by IP, and must pass `CsrfCheck`.

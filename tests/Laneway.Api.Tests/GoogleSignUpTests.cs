@@ -57,7 +57,7 @@ public class GoogleSignUpTests : GoogleFlowTests
         var email = NewEmail();
         var workspace = await CreateWorkspaceAsync("Weavers");
         await InviteAsync(workspace.Id, email);
-        var holder = unverifiedHolder ? await SignUpUnverifiedAsync(email) : (Guid?)null;
+        var holder = unverifiedHolder ? await SignUpUnverifiedAsync(email, "ana") : (Guid?)null;
         var (other, otherRefresh) = await SignUpOverHttpsAsync();
         await ScheduleDeletionAsync(other.User.Id);
         Time.Advance(TimeSpan.FromMinutes(1));
@@ -96,7 +96,7 @@ public class GoogleSignUpTests : GoogleFlowTests
     public async Task An_untrusted_sign_up_makes_an_unverified_user_and_emails_them_the_link(bool unverifiedHolder)
     {
         var email = NewEmail();
-        var holder = unverifiedHolder ? await SignUpUnverifiedAsync(email) : (Guid?)null;
+        var holder = unverifiedHolder ? await SignUpUnverifiedAsync(email, "ana") : (Guid?)null;
         Time.Advance(TimeSpan.FromMinutes(1));
 
         using var signUp = await PostSignUpAsync(Body("ana"), await TicketAsync(new GoogleProfile(email)));
@@ -256,9 +256,9 @@ public class GoogleSignUpTests : GoogleFlowTests
         return TicketFrom(finish);
     }
 
-    private async Task<Guid> SignUpUnverifiedAsync(string email)
+    private async Task<Guid> SignUpUnverifiedAsync(string email, string? username = null)
     {
-        using var signUp = await SignUpAsync(SignUpBody(email));
+        using var signUp = await SignUpAsync(SignUpBody(email, username: username));
         Assert.Equal(HttpStatusCode.Accepted, signUp.StatusCode);
         var id = (await UserAsync(email)).Id;
         await FromDatabaseAsync(database =>

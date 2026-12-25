@@ -69,7 +69,7 @@ public sealed class AuthService(
         ArgumentNullException.ThrowIfNull(write);
 
         var fields = write.User;
-        if (await UsernameTakenAsync(fields.Username))
+        if (await UsernameTakenAsync(fields.Username, fields.Email))
         {
             return UsernameTaken<object?>();
         }
@@ -97,7 +97,7 @@ public sealed class AuthService(
                 when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
                 database.ChangeTracker.Clear();
-                if (await UsernameTakenAsync(fields.Username))
+                if (await UsernameTakenAsync(fields.Username, fields.Email))
                 {
                     return UsernameTaken<object?>();
                 }
@@ -176,7 +176,7 @@ public sealed class AuthService(
                     EndsTicket: true);
             }
 
-            if (await UsernameTakenAsync(write.Username))
+            if (await UsernameTakenAsync(write.Username, ticket.Email))
             {
                 return new GoogleSignedUp(AuthReply.Of(UsernameTaken<SignedInDto>()), EndsTicket: false);
             }
@@ -530,8 +530,8 @@ public sealed class AuthService(
         messages.Add(new VerifyEmail(userId) { Token = value });
     }
 
-    private Task<bool> UsernameTakenAsync(string username) =>
-        database.Users.AnyAsync(u => u.Username == username);
+    private Task<bool> UsernameTakenAsync(string username, string email) =>
+        database.Users.AnyAsync(u => u.Username == username && (u.Verified || u.Email != email));
 
     private static ApiResponse<T> UsernameTaken<T>() =>
         UserRules.AlreadyExists<T>(
