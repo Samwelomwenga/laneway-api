@@ -14,7 +14,6 @@ public class GoogleAuthController(GoogleSignIn google) : ControllerBase
     public const string CallbackPath = "/api/v1/auth/google/callback";
 
     [HttpGet("start")]
-    [OpenWhilePendingDeletion]
     [RateLimited(RateLimits.GoogleFlow)]
     [RedirectsWhenRateLimited]
     [AllowAnonymous]
@@ -30,7 +29,6 @@ public class GoogleAuthController(GoogleSignIn google) : ControllerBase
     }
 
     [HttpGet("callback")]
-    [OpenWhilePendingDeletion]
     [RateLimited(RateLimits.GoogleFlow)]
     [RedirectsWhenRateLimited(EndsGoogleFlow = true)]
     [AllowAnonymous]

@@ -8,13 +8,11 @@ namespace Laneway.Api;
 public class GoogleSignUpController(GoogleSignUp google) : ApiControllerBase
 {
     [HttpGet]
-    [OpenWhilePendingDeletion]
     [AllowAnonymous]
     public ActionResult<ApiResponse<GoogleSignUpPrefillDto>> Prefill() =>
         ToActionResult(google.Prefill(AuthCookies.ReadGoogleSignUp(Request)));
 
     [HttpPost]
-    [OpenWhilePendingDeletion]
     [RateLimited(RateLimits.SignUp)]
     [AllowAnonymous]
     [CsrfChecked]
