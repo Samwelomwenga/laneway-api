@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+
 namespace Laneway.Api;
 
 [AttributeUsage(AttributeTargets.Method)]
@@ -31,5 +33,6 @@ public static class DeletionGate
 
     private static bool Open(HttpContext context) =>
         context.GetEndpoint()?.Metadata is not { } metadata
+        || metadata.GetMetadata<IAllowAnonymous>() is not null
         || metadata.GetMetadata<OpenWhilePendingDeletionAttribute>() is not null;
 }

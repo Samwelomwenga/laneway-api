@@ -91,6 +91,23 @@ public class PendingDeletionTests : ApiTests
             passed.Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public async Task A_pending_users_session_does_not_block_public_routes()
+    {
+        await FromDatabaseAsync(database => database.Users
+            .Where(u => u.Id == ActorId)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.DeletionDate, StoredNow() + Window)));
+
+        using var usedLink = await SendWithTokenAsync(
+            HttpMethod.Post,
+            "/api/v1/auth/delete-request/preview",
+            await StartSessionAsync(ActorId),
+            new { token = "used" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, usedLink.StatusCode);
+        Assert.Equal(ErrorCodes.InvalidToken, Assert.Single(await usedLink.ReadErrors()).Code);
+    }
+
     private Task<HttpResponseMessage> RequestDeletionAsync(TestUser user) =>
         PostAsync("/api/v1/auth/delete-user", new { password = TestUser.Password }, user);
 
