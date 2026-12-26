@@ -22,6 +22,24 @@ public record SignUpDto
     public string? Password { get; init; } = Passwords.Normalize(Password);
 }
 
+public record GoogleSignUpDto
+(
+    string? Username,
+    string? FirstName,
+    string? LastName,
+    string? Language,
+    string? TimeZone,
+    DateOnly? TermsVersion,
+    bool? AgeConfirmed,
+    bool? KeepPhoto = null
+)
+{
+    public string? Username { get; init; } = Usernames.Normalize(Username);
+}
+
+public record GoogleSignUpPrefillDto(
+    string Email, bool EmailTrusted, string? FirstName, string? LastName, Uri? PhotoUrl, string ReturnTo);
+
 public record SignInDto
 (
     string? Email,

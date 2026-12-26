@@ -11,10 +11,11 @@ namespace Laneway.Api.Tests;
 public class CsrfTests : ApiTests
 {
     public static TheoryData<string> CookieRoutes =>
-        ["/api/v1/auth/sign-up", "/api/v1/auth/sign-in", "/api/v1/auth/refresh", "/api/v1/auth/verify-email"];
+        ["/api/v1/auth/sign-up", "/api/v1/auth/sign-in", "/api/v1/auth/refresh", "/api/v1/auth/verify-email",
+            "/api/v1/auth/google/sign-up"];
 
     public static TheoryData<string> BodyRoutes =>
-        ["/api/v1/auth/sign-up", "/api/v1/auth/sign-in", "/api/v1/auth/verify-email"];
+        ["/api/v1/auth/sign-up", "/api/v1/auth/sign-in", "/api/v1/auth/verify-email", "/api/v1/auth/google/sign-up"];
 
     public CsrfTests(TestStack stack) : base(stack)
     {

@@ -28,6 +28,31 @@ public class UndoEmailChangeTests : ApiTests
         Assert.Equal(HttpStatusCode.OK, newPassword.StatusCode);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Undoing_removes_a_google_link_only_if_it_came_after_the_change(bool linkedAfter)
+    {
+        if (!linkedAfter)
+        {
+            await LinkGoogleAsync(ActorId);
+            Time.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        var token = await UndoTokenAsync(NewEmail());
+        if (linkedAfter)
+        {
+            Time.Advance(TimeSpan.FromMinutes(1));
+            await LinkGoogleAsync(ActorId);
+        }
+
+        using var response = await UndoAsync(token, TestUser.Password, NewPassword);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(!linkedAfter, await FromDatabaseAsync(database =>
+            database.ExternalLogins.AnyAsync(l => l.UserId == ActorId)));
+    }
+
     [Fact]
     public async Task A_password_changed_after_the_email_change_still_counts_as_recent()
     {
@@ -315,6 +340,25 @@ public class UndoEmailChangeTests : ApiTests
         Assert.Equal(newEmail, await EmailOfAsync(ActorId));
         using var profile = await GetAsync("/api/v1/profile");
         Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_user_with_no_password_is_refused_without_using_up_a_try()
+    {
+        var token = await UndoTokenAsync(NewEmail());
+        await RemovePasswordAsync(ActorId);
+
+        using var response = await UndoAsync(token, TestUser.Password, NewPassword);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = Assert.Single(await response.ReadErrors());
+        Assert.Equal(("recentPassword", ErrorCodes.NoPassword), (error.Field, error.Code));
+        Assert.Equal((0, 0), await FromDatabaseAsync(async database => (
+            await database.Users.Where(u => u.Id == ActorId).Select(u => u.FailedSignInCount).SingleAsync(),
+            await database.AuthTokens
+                .Where(t => t.UserId == ActorId && t.Kind == AuthTokenKind.Undo)
+                .Select(t => t.WrongPasswordCount)
+                .SingleAsync())));
     }
 
     private async Task<string> UndoTokenAsync(string newEmail, string password = TestUser.Password, int nth = 1)

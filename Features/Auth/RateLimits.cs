@@ -23,6 +23,8 @@ public static class RateLimits
 
     public const string Webhook = "webhook";
 
+    public const string GoogleFlow = "google-flow";
+
     public const string SignedIn = "signed-in";
 
     public const string Anonymous = "anonymous";
@@ -44,7 +46,8 @@ public static class RateLimits
         new(EmailRequest, 10, TimeSpan.FromHours(1), CountsBy.Ip),
         new(PasswordCheck, 5, TimeSpan.FromMinutes(1), CountsBy.Sub),
         new(AddMember, 20, TimeSpan.FromMinutes(1), CountsBy.Sub),
-        new(Webhook, 600, TimeSpan.FromMinutes(1), CountsBy.Ip)
+        new(Webhook, 600, TimeSpan.FromMinutes(1), CountsBy.Ip),
+        new(GoogleFlow, 20, TimeSpan.FromMinutes(1), CountsBy.Ip)
     }.ToDictionary(limit => limit.Policy, StringComparer.Ordinal);
 
     // ASP.NET's rate limiting middleware starts a timer it never stops, and that timer keeps every stopped host
@@ -102,6 +105,19 @@ public static class RateLimits
             .RateLimited(limit.Policy, limit.CountsBy == CountsBy.Sub ? ActorOf(http) : null);
         services.GetRequiredService<AuthMeter>().RateLimited(limit.Policy);
 
+        if (http.GetEndpoint()?.Metadata.GetMetadata<RedirectsWhenRateLimitedAttribute>() is { } redirects)
+        {
+            if (redirects.EndsGoogleFlow)
+            {
+                AuthCookies.ClearGoogleFlow(http.Response);
+                AuthCookies.ClearOldGoogleSignUp(http);
+            }
+
+            http.Response.Redirect(
+                services.GetRequiredService<AppLinks>().ToSignInError(ErrorCodes.TooManyRequests).AbsoluteUri);
+            return;
+        }
+
         http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
         http.Response.Headers.RetryAfter = Math.Ceiling(limit.Segment.TotalSeconds).ToString(CultureInfo.InvariantCulture);
         await http.Response.WriteApiResponseAsync(
@@ -138,6 +154,13 @@ public static class RateLimits
 public sealed class RateLimitedAttribute(string policy) : Attribute
 {
     public string Policy { get; } = policy;
+}
+
+/// <summary>The route is a full page load, so a 429 body would show as raw JSON in the browser.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class RedirectsWhenRateLimitedAttribute : Attribute
+{
+    public bool EndsGoogleFlow { get; init; }
 }
 
 internal enum CountsBy

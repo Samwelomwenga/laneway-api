@@ -43,6 +43,12 @@ public static class ValidationRules
             .WithErrorCode(ErrorCodes.TooLong)
             .WithMessage($"'{{PropertyName}}' must be {Passwords.MaximumLength} characters or fewer.");
 
+    public static IRuleBuilderOptions<T, bool?> Adult<T>(this IRuleBuilder<T, bool?> rule) =>
+        rule.Required()
+            .Must(confirmed => confirmed != false)
+            .WithErrorCode(ErrorCodes.Required)
+            .WithMessage("Laneway is for people 18 or older. Confirm your age to sign up.");
+
     public static IRuleBuilderOptions<T, DateOnly?> CurrentTerms<T>(this IRuleBuilder<T, DateOnly?> rule) =>
         rule.Must(version => version is null || version == LegalVersions.Terms)
             .WithErrorCode(ErrorCodes.StaleTerms)

@@ -48,6 +48,8 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
 
     public BrevoStub Brevo { get; } = new();
 
+    public GoogleStub Google => field ??= new GoogleStub(Time);
+
     public LedgerStub Ledger { get; } = new();
 
     public AttachmentFilesStub AttachmentFiles { get; } = new();
@@ -100,7 +102,9 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
                 ["WebApp:BaseUrl"] = AllowedOrigin,
                 ["Brevo:ApiKey"] = BrevoApiKey,
                 ["Brevo:SenderEmail"] = SenderEmail,
-                ["Brevo:WebhookSigningKey"] = WebhookSigningKey
+                ["Brevo:WebhookSigningKey"] = WebhookSigningKey,
+                ["Google:ClientId"] = GoogleStub.ClientId,
+                ["Google:ClientSecret"] = GoogleStub.ClientSecret
             }));
         builder.ConfigureLogging(logging => logging.AddFakeLogging());
         builder.ConfigureTestServices(services =>
@@ -116,6 +120,9 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddHttpClient<IEmailProvider, BrevoEmail>()
                 .ConfigurePrimaryHttpMessageHandler(() => Brevo)
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+            services.AddHttpClient(GoogleClient.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => Google)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddSingleton<IErasureLedger>(Ledger);
             services.AddSingleton<IAttachmentFiles>(AttachmentFiles);

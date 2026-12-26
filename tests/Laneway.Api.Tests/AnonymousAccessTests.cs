@@ -47,6 +47,9 @@ public partial class AnonymousAccessTests : ApiTests
         Assert.Equal(
             [
                 "GET /",
+                "GET /api/v1/auth/google/callback",
+                "GET /api/v1/auth/google/sign-up",
+                "GET /api/v1/auth/google/start",
                 "GET /api/v1/auth/username-available",
                 "GET /health/live",
                 "GET /health/ready",
@@ -60,6 +63,7 @@ public partial class AnonymousAccessTests : ApiTests
                 "POST /api/v1/auth/delete-request/confirm",
                 "POST /api/v1/auth/delete-request/preview",
                 "POST /api/v1/auth/forgot-password",
+                "POST /api/v1/auth/google/sign-up",
                 "POST /api/v1/auth/refresh",
                 "POST /api/v1/auth/resend-verification",
                 "POST /api/v1/auth/reset-password",

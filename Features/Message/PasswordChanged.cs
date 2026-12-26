@@ -3,7 +3,8 @@ namespace Laneway.Api;
 public enum PasswordChangeHow
 {
     Changed,
-    Reset
+    Reset,
+    AddedByReset
 }
 
 public sealed record PasswordChanged(

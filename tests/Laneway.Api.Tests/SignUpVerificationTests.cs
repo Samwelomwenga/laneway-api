@@ -53,9 +53,17 @@ public class SignUpVerificationTests : ApiTests
         Assert.Equal("UTC", user.TimeZone);
     }
 
-    [Fact]
-    public async Task Sign_up_with_a_verified_users_email_answers_202_and_sends_nothing()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Sign_up_with_a_verified_users_email_answers_202_and_sends_nothing(bool googleOnly)
     {
+        if (googleOnly)
+        {
+            await RemovePasswordAsync(ActorId);
+            await LinkGoogleAsync(ActorId);
+        }
+
         var before = await UserByEmailAsync(ActorUser.User.Email);
 
         using var response = await SignUpAsync(SignUpBody(ActorUser.User.Email));
@@ -63,6 +71,7 @@ public class SignUpVerificationTests : ApiTests
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         var after = await UserByEmailAsync(ActorUser.User.Email);
         Assert.Equal((before.Username, before.PasswordHash), (after.Username, after.PasswordHash));
+        Assert.Equal(googleOnly, await FromDatabaseAsync(database => database.ExternalLogins.AnyAsync()));
         Assert.False(await FromDatabaseAsync(database => database.Deliveries.AnyAsync()));
         Assert.False(await FromDatabaseAsync(database => database.AuthTokens.AnyAsync()));
     }
@@ -127,6 +136,7 @@ public class SignUpVerificationTests : ApiTests
         using var squatter = await SignUpAsync(SignUpBody(email, "copper lantern meadow", "squatter"));
         var first = await VerifyTokenSentToAsync(email);
         var squatterRow = await UserByEmailAsync(email);
+        await LinkGoogleAsync(squatterRow.Id);
 
         using var owner = await SignUpAsync(SignUpBody(email, username: "owner"));
 
@@ -137,6 +147,7 @@ public class SignUpVerificationTests : ApiTests
         Assert.Equal(squatterRow.Id, ownerRow.Id);
         Assert.Equal("owner", ownerRow.Username);
         Assert.False(ownerRow.Verified);
+        Assert.False(await FromDatabaseAsync(database => database.ExternalLogins.AnyAsync()));
         using var stale = await VerifyEmailAsync(first);
         await AssertInvalidTokenAsync(stale);
         using var verified = await VerifyEmailAsync(second);
@@ -200,15 +211,23 @@ public class SignUpVerificationTests : ApiTests
         Assert.Equal(("username", ErrorCodes.Duplicate), (error.Field, error.Code));
     }
 
-    [Fact]
-    public async Task An_unverified_users_username_is_taken_even_with_their_address()
+    [Theory]
+    [InlineData(false, HttpStatusCode.Accepted)]
+    [InlineData(true, HttpStatusCode.Conflict)]
+    public async Task Only_an_unverified_users_username_is_free_to_a_sign_up_with_their_address(
+        bool verified, HttpStatusCode expected)
     {
         var email = NewEmail();
         using var first = await SignUpAsync(SignUpBody(email, username: "wanjiru"));
+        if (verified)
+        {
+            using var verify = await VerifyEmailAsync(await VerifyTokenSentToAsync(email));
+        }
 
         using var again = await SignUpAsync(SignUpBody(email, username: "wanjiru"));
 
-        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal(expected, again.StatusCode);
+        Assert.Equal("wanjiru", (await UserByEmailAsync(email)).Username);
     }
 
     [Fact]

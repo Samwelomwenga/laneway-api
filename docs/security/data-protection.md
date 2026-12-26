@@ -55,7 +55,9 @@ Every transfer rests on s.48(c), necessity. Oracle, the Cloudflare tunnel, Supab
 
 Grafana got telemetry from 2026-10-27, before its DPA was signed. Laneway had no real users then, only test data.
 
-Telegram and the operator's mailbox get alert messages, but the standing rule below keeps personal data out of them. Neither is a processor of user data, so neither has a row. Brevo is its own controller for the click statistics it keeps, under its own privacy notice. An effort that adds a processor, such as Google for social sign-in, adds its row in its own PR.
+Telegram and the operator's mailbox get alert messages, but the standing rule below keeps personal data out of them. Neither is a processor of user data, so neither has a row. Brevo is its own controller for the click statistics it keeps, under its own privacy notice. An effort that adds a processor, such as a new email vendor, adds its row in its own PR.
+
+Google is its own controller for Google sign-in, not a processor, so it has no row. It signs the person in under its own terms and privacy policy, and only if they choose it. Laneway gets their name, email, photo URL, and the id Google gives their Google account (`sub`). Google profile photos load straight from Google, so Google sees the IP of whoever views one.
 
 ## Balancing tests
 

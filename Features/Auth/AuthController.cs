@@ -34,7 +34,7 @@ public class AuthController : ApiControllerBase
         ArgumentNullException.ThrowIfNull(verifyEmailDto);
 
         return Reply(await _authService.VerifyEmailAsync(
-            Writes.Required(verifyEmailDto.Token, "token"), Request.Headers.UserAgent.ToString()));
+            Writes.Required(verifyEmailDto.Token, "token"), Browser.Of(Request)));
     }
 
     [HttpPost("resend-verification")]
@@ -85,7 +85,7 @@ public class AuthController : ApiControllerBase
     [CsrfChecked]
     public async Task<ActionResult<ApiResponse<SignedInDto>>> SignIn([FromBody] SignInDto signInDto)
     {
-        return Reply(await _authService.SignInAsync(SignInWrite.Of(signInDto), Request.Headers.UserAgent.ToString()));
+        return Reply(await _authService.SignInAsync(SignInWrite.Of(signInDto), Browser.Of(Request)));
     }
 
     [HttpPost("refresh")]

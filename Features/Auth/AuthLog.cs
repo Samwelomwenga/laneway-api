@@ -146,6 +146,29 @@ public static partial class AuthLog
         Message = "Deletion cancelled: sub {sub}, sid {sid}")]
     public static partial void DeletionCancelled(this ILogger logger, Guid sub, Guid sid);
 
+    [LoggerMessage(EventId = 23, EventName = "GoogleFlowFailed", Message = "Google flow failed: {reason}, sub {sub}")]
+    private static partial void GoogleFlowFailedWithSub(ILogger logger, LogLevel level, string reason, Guid sub);
+
+    [LoggerMessage(EventId = 23, EventName = "GoogleFlowFailed", Message = "Google flow failed: {reason}")]
+    private static partial void GoogleFlowFailedWithoutSub(ILogger logger, LogLevel level, string reason);
+
+    public static void GoogleFlowFailed(this ILogger logger, GoogleFailure failure, Guid? userId)
+    {
+        var level = failure == GoogleFailure.Cancelled ? LogLevel.Information : LogLevel.Warning;
+        if (userId is { } sub)
+        {
+            GoogleFlowFailedWithSub(logger, level, failure.LogReason(), sub);
+        }
+        else
+        {
+            GoogleFlowFailedWithoutSub(logger, level, failure.LogReason());
+        }
+    }
+
+    [LoggerMessage(EventId = 24, EventName = "GoogleLinked", Level = LogLevel.Information,
+        Message = "Google linked: sub {sub}")]
+    public static partial void GoogleLinked(this ILogger logger, Guid sub);
+
     public static void SignInFailed(this ILogger logger, Guid? userId, bool blocked)
     {
         if (userId is { } sub)

@@ -20,6 +20,8 @@ public sealed class AuthMeter
 
     public const string RateLimitRejectionsName = "laneway.auth.rate_limit.rejections";
 
+    public const string GoogleFailuresName = "laneway.auth.google.failures";
+
     private readonly Counter<long> _signInAttempts;
 
     private readonly Counter<long> _signInBlocks;
@@ -34,6 +36,8 @@ public sealed class AuthMeter
 
     private readonly Counter<long> _rateLimitRejections;
 
+    private readonly Counter<long> _googleFailures;
+
     public AuthMeter(IMeterFactory factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
@@ -46,6 +50,7 @@ public sealed class AuthMeter
         _refresh = Meter.CreateCounter<long>(RefreshName);
         _csrfRejections = Meter.CreateCounter<long>(CsrfRejectionsName);
         _rateLimitRejections = Meter.CreateCounter<long>(RateLimitRejectionsName);
+        _googleFailures = Meter.CreateCounter<long>(GoogleFailuresName);
     }
 
     public Meter Meter { get; }
@@ -100,6 +105,9 @@ public sealed class AuthMeter
 
     public void RateLimited(string policy) =>
         _rateLimitRejections.Add(1, new KeyValuePair<string, object?>("policy", policy));
+
+    public void GoogleFlowFailed(GoogleFailure failure) =>
+        _googleFailures.Add(1, new KeyValuePair<string, object?>("reason", failure.MetricReason()));
 }
 
 public enum SignInResult
