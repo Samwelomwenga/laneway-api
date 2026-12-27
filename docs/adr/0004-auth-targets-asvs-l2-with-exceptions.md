@@ -31,7 +31,7 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
   - Undo needs the undo link from the old address and a recent password. A recent password is any the account had from 7 days before the change was confirmed until now.
   - A wrong recent password counts toward the sign-in block. The 5th wrong one burns that link.
   - The sign-in block never stops an undo, so an attacker can't lock the owner out of it. The `anonymous` limit by IP still covers the route.
-  - Undo no longer restores a superseded address on the link alone, since it asks for a recent password. Every undo link lives its full 7 days, so changing twice can't void the owner's link.
+  - Undo no longer restores a superseded address on the link alone, since it asks for a recent password. Every undo link lives its full 7 days, so changing twice can't void the owner's link. Neither can undoing the second change, because an undo voids only the links of later changes.
   - The leftover risk is someone who reads the old mailbox and knows a recent password. That person could already have reset the password before the change.
   - Confirming an email change ends no sessions. If an attacker changes only the email, the owner can change it back from any device that's still signed in.
   - Two more leftover risks leave the owner with no way back:

@@ -1238,7 +1238,10 @@ public sealed class AuthService(
         await database.ExternalLogins
             .Where(l => l.UserId == userId && l.LinkedAt >= undo.CreatedAt)
             .ExecuteDeleteAsync();
-        await DeleteTokensAsync(userId, AuthTokenKind.Undo, AuthTokenKind.Reset, AuthTokenKind.ChangeEmail);
+        await database.AuthTokens
+            .Where(t => t.UserId == userId && t.Kind == AuthTokenKind.Undo && t.CreatedAt >= undo.CreatedAt)
+            .ExecuteDeleteAsync();
+        await DeleteTokensAsync(userId, AuthTokenKind.Reset, AuthTokenKind.ChangeEmail);
         var ended = await EndAllAsync(userId, keep: null, SessionEndReason.EmailChangeUndone, now);
         messages.Add(new EmailChangeUndone(replacedEmail, now, user.TimeZone));
         await database.SaveChangesAsync();

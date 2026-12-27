@@ -292,6 +292,22 @@ public class UndoEmailChangeTests : ApiTests
     }
 
     [Fact]
+    public async Task An_attacker_undoing_their_own_second_change_cannot_void_the_owners_link()
+    {
+        var owner = ActorUser.User.Email;
+        var ownersLink = await UndoTokenAsync(NewEmail());
+        Time.Advance(TimeSpan.FromMinutes(1));
+        var attackersLink = await UndoTokenAsync(NewEmail());
+        using var attack = await UndoAsync(attackersLink, TestUser.Password, NewPassword);
+        Assert.Equal(HttpStatusCode.NoContent, attack.StatusCode);
+
+        using var response = await UndoAsync(ownersLink, TestUser.Password, "violet canyon whistle");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(owner, await EmailOfAsync(ActorId));
+    }
+
+    [Fact]
     public async Task A_link_lasts_7_days()
     {
         var token = await UndoTokenAsync(NewEmail());
