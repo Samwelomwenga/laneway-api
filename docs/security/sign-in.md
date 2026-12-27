@@ -54,6 +54,22 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 - The API deletes the ticket after a sign-up and after that 409. A taken username or a refused field keeps it.
 - The POST shares the `sign-up` policy with password sign-up, 10 per hour by IP, and must pass `CsrfCheck`.
 
+### Google confirmation
+
+`POST /api/v1/auth/google/confirm` starts a trip to Google that proves a signed-in user with no password is still the one there. It returns Google's URL, and the same callback takes the browser back. It starts a new session, which is why this page lists it.
+
+- Only a user with no password can start one. A user who has a password gives the password, and gets a 409 `hasPassword` here. When Laneway can't reach Google, the answer is a 503 `googleUnavailable`.
+- The request must pass `CsrfCheck`. It counts under `signed-in` only, since it takes no secret to guess.
+- It's open before the user accepts new terms and while they're pending deletion, because the data export is.
+- The flow cookie names the user, the session that asked, and the screen to return to. That screen comes from a fixed list, never from a URL in the request.
+- The callback ends the session that asked and starts a new one, with fresh cookies and a fresh 30 days. It finds the old session from the refresh cookie, so it works after the access cookie has gone. The session must be live and the one in the flow cookie.
+- The Google identity must be the one linked to the user. Any other gets `wrongAccount`.
+- Every failure leaves the session as it was.
+- `GoogleConfirmedAt` marks the new session only. Cookies copied from the old session can't use it.
+- The mark works once, within 5 minutes. A single update checks and clears it, so of two actions at once, one wins.
+
+A confirmation proves that the browser has a live Google session, not that someone just typed a password. [ADR 0004](../adr/0004-auth-targets-asvs-l2-with-exceptions.md#751-and-684-full-re-authentication-l2) says why Laneway accepts that.
+
 ### Verification link
 
 `POST /api/v1/auth/verify-email` takes the token Laneway emailed at sign-up. Using it verifies the user and signs them in.
@@ -82,13 +98,13 @@ Every authenticated request reads the session row, so an ended session stops wor
 | `EmailChangeUndone` | An undone email change | All of the user's |
 | `DeletionRequested` | The user asked to be deleted | All of the user's |
 | `TokenReused` | An old refresh token came back more than 10 seconds after it was replaced | The one the token belongs to |
-| `Replaced` | A sign-in, with a password or Google, or a used verification link in the same browser | The one the browser had |
+| `Replaced` | A sign-in, with a password or Google, a used verification link, or a Google confirmation in the same browser | The one the browser had |
 
 A session that runs out gets no reason. Neither does one whose user the purge erased, though it stops working too.
 
 ### A new sign-in replaces the browser's session
 
-A password sign-in, a Google sign-in, a Google sign-up that signs the user in, or a used verification link ends the session the browser already had, then starts its own. The old session may belong to another user. That user's sessions in other browsers stay.
+A password sign-in, a Google sign-in, a Google sign-up that signs the user in, or a used verification link ends the session the browser already had, then starts its own. The old session may belong to another user. That user's sessions in other browsers stay. A [Google confirmation](#google-confirmation) replaces a session too, but only the user's own.
 
 - The API finds the old session from the refresh cookie, because the access cookie may be gone by then. It doesn't rotate the token. A replaced refresh token still names its session, so it ends the session too.
 - Both happen in one transaction. A wrong password, a block, a failed Google flow, an unverified user, or a dead link ends nothing.

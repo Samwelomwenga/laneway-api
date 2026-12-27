@@ -84,6 +84,7 @@ public class PendingDeletionTests : ApiTests
             [
                 "GET /api/v1/data-export",
                 "GET /api/v1/profile",
+                "POST /api/v1/auth/google/confirm",
                 "POST /api/v1/auth/sign-out",
                 "POST /api/v1/auth/sign-out-everywhere",
                 "POST /api/v1/data-export"

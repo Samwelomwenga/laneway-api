@@ -49,6 +49,22 @@ public class GoogleFlowRuleTests
         }
     }
 
+    [Theory]
+    [InlineData(GoogleReturnPlace.Profile, "/settings/profile")]
+    [InlineData(GoogleReturnPlace.Email, "/settings/email")]
+    [InlineData(GoogleReturnPlace.Password, "/settings/password")]
+    [InlineData(GoogleReturnPlace.Leave, "/settings/leave")]
+    [InlineData(GoogleReturnPlace.PendingDeletion, "/")]
+    [InlineData(GoogleReturnPlace.AcceptTerms, "/")]
+    public void A_confirmation_returns_to_the_screen_that_asked(GoogleReturnPlace place, string route)
+    {
+        var asked = new GoogleFlowSession(Guid.NewGuid(), Guid.NewGuid());
+
+        var flow = _cookies.StartConfirm(asked, place);
+
+        Assert.Equal((GoogleFlowPurpose.Confirm, asked, route), (flow.Purpose, flow.Session, flow.ReturnTo));
+    }
+
     [Fact]
     public void Two_flows_share_no_secret()
     {

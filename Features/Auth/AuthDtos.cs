@@ -40,6 +40,10 @@ public record GoogleSignUpDto
 public record GoogleSignUpPrefillDto(
     string Email, bool EmailTrusted, string? FirstName, string? LastName, Uri? PhotoUrl, string ReturnTo);
 
+public record GoogleConfirmDto(GoogleReturnPlace? ReturnTo);
+
+public record GoogleUrlDto(Uri Url);
+
 public record SignInDto
 (
     string? Email,

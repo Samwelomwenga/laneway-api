@@ -153,8 +153,9 @@ Auth events log under the `Laneway.Auth` category. Each has a fixed event id. Ev
 | 20 | `UsernameChanged` | Information | `sub` |
 | 21 | `SigningKeysLoaded` | Information | `kids`, `signingKid` |
 | 22 | `DeletionCancelled` | Information | `sub`, `sid` |
-| 23 | `GoogleFlowFailed` | Warning, or Information for `cancelled` | `reason`, and `sub` when the Google identity or its email points at a user |
+| 23 | `GoogleFlowFailed` | Warning, or Information for `cancelled` | `reason`, and `sub` when the Google identity or its email points at a user, or when a Google confirmation knows who asked |
 | 24 | `GoogleLinked` | Information | `sub` |
+| 25 | `GoogleConfirmed` | Information | `sub`, and `sid` of the session it started |
 
 `reason` is one of `malformed`, `expired`, `unknownKey`, `invalidSignature`, `invalidAlgorithm`, `invalidType`, `invalidIssuer`, `invalidAudience`, `sessionEnded`, or `invalid`.
 
@@ -190,7 +191,7 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 
 `SigningKeysLoaded` logs once at startup. `kids` lists every id in `Auth:SigningKeys`, in order, and `signingKid` is key 0, the one that signs new tokens. Keys change only through a deploy, so this entry dates each rotation. It logs outside any request and has no `clientIp`.
 
-`GoogleFlowFailed` logs when the Google start or callback sends the browser back with a `googleError`, and when a Google sign-up answers 401 or its 409 for a taken identity or email. A 429 on either logs `RateLimited` instead. `sub` is Laneway's user id. Google's own `sub`, email, and name never reach a log. A user Google signs in logs `SignInSucceeded`, and the counter tags it `succeeded`. `reason` is one of these:
+`GoogleFlowFailed` logs when the Google start or callback sends the browser back with a `googleError`, when a Google confirmation can't start because Google didn't answer, and when a Google sign-up answers 401 or its 409 for a taken identity or email. A 429 on either logs `RateLimited` instead. `sub` is Laneway's user id. Google's own `sub`, email, and name never reach a log. A user Google signs in logs `SignInSucceeded`, and the counter tags it `succeeded`. `reason` is one of these:
 
 - `cancelled`: the user turned down Google's consent page.
 - `missingFlow`: the browser sent no flow cookie, or one Laneway can't decrypt.
@@ -211,8 +212,12 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 - `emailInUse`: a verified user holds the email, and it isn't a trusted Google email. On a Google sign-up it means a verified user took the email after the ticket went out, trusted or not. `sub` is that user.
 - `identityLinked`: another request linked that Google identity first. `sub` is the user this one tried to link. On a Google sign-up, `sub` is the user who has the link.
 - `userLinked`: the user who holds the email already has a different Google identity linked.
+- `wrongAccount`: a Google confirmation came back with an identity other than the one linked to the user. `sub` is the user who asked.
+- `sessionMismatch`: a Google confirmation came back to a browser without the session that asked, or after that session ended. `sub` is the user who asked.
 
 `GoogleLinked` logs when a Google sign-in on a trusted Google email links Google to the verified user who holds that email. A `SignInSucceeded` for the same user follows it.
+
+`GoogleConfirmed` logs when a user with no password confirms with Google. `SessionEnded` with `Replaced` for the old session comes just before it. A confirmation logs no `SignInSucceeded` and adds nothing to `sign_in.attempts`, because the user was already signed in.
 
 `RateLimited` logs a request that got a 429 from a rate limit, or a redirect in its place on the Google start and callback. `policy` is any policy in [Rate limits](rate-limits.md), such as `sign-in`, `email-request`, or `anonymous`. Only `password-check` and `signed-in` count by user, so only they log `sub`. The limits are in [Rate limits](rate-limits.md).
 

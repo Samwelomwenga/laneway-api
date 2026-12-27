@@ -20,6 +20,16 @@ public static class AppRoutes
 
     public const string GoogleSignUp = "/sign-up/google";
 
+    public const string ProfileSettings = "/settings/profile";
+
+    public const string EmailSettings = "/settings/email";
+
+    public const string PasswordSettings = "/settings/password";
+
+    public const string LeaveSettings = "/settings/leave";
+
+    public const string GateScreens = "/";
+
     public const string UnsubscribeInvites = "/unsubscribe-invites";
 
     public const string ConfirmDeletion = "/delete-account/confirm";
@@ -29,7 +39,7 @@ public sealed class AppLinks(IOptions<WebAppOptions> options)
 {
     public Uri To(string route) => new($"{options.Value.BaseUrl}{route}");
 
-    public Uri ToSignInError(string googleError) => To($"{AppRoutes.SignIn}?googleError={googleError}");
+    public Uri ToGoogleError(string page, string googleError) => To($"{page}?googleError={googleError}");
 
     public Uri To(string route, string token) => To(route, "token", token);
 

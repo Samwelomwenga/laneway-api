@@ -52,10 +52,26 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
 
 ### 7.5.1 and 6.8.4, full re-authentication (L2)
 
-- What Laneway doesn't do: ask a verified user to re-authenticate before a Google sign-in on their trusted Google email adds a Google link. Laneway also doesn't check how long ago Google authenticated them, which 6.8.4 asks for.
-- Why: whoever controls that address can already take the user over through forgot password, so a password step adds friction and no safety. Google documents no `max_age` and no `prompt=login`, and it sends `auth_time` only when the client asks for it and a setting allows it.
+A user with a password gives it before every change to how they sign in, so they meet 7.5.1. Two cases don't.
+
+A user with no password, or one undoing an email change they asked for before they had one:
+
+- What Laneway doesn't do: ask for a full re-authentication before this user changes their email, undoes an email change, or adds a password. They give a Google confirmation, which proves only that the browser has a live Google session. Laneway doesn't check how long ago Google authenticated them, which 6.8.4 asks for.
+- Why: Google documents no `max_age` and no `prompt=login`. It sends `auth_time` only when the client asks for it and a setting allows it. Laneway turned down `auth_time` and an extra email link.
 - Mitigating controls:
   - Laneway assumes the weakest case, one factor of unknown age. That is the fallback 6.8.4 asks for.
+  - The confirmation must come from the linked `sub`, and `prompt=select_account` makes the user pick an account.
+  - For a signed-in user, it ends the current session and starts a new one (7.2.4). Only the new session counts as confirmed, so copied cookies from the old one can't use the confirmation. It lasts 5 minutes and covers one change.
+  - Each change sends a security email.
+  - The leftover risk is someone at the user's unlocked browser with Google signed in.
+- What closes it: MFA or passkeys, which give this user a factor Laneway checks itself. A user leaves the exception sooner by adding a password.
+
+A trusted auto-link:
+
+- What Laneway doesn't do: ask a verified user to re-authenticate before a Google sign-in on their trusted Google email adds a Google link. Laneway doesn't check how long ago Google authenticated them here either.
+- Why: whoever controls that address can already take the user over through forgot password, so a password step adds friction and no safety.
+- Mitigating controls:
+  - Laneway assumes the same weakest case, one factor of unknown age.
   - Only a trusted Google email links. Google must send `email_verified` as true, and the address must be Gmail or come with `hd`. Laneway refuses any other address a verified user holds.
   - `prompt=select_account` makes the user pick an account at Google.
   - Laneway emails the address that Google was linked, and says to secure Google and reset the password if it wasn't them.

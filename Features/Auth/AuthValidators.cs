@@ -35,6 +35,14 @@ public sealed class GoogleSignUpDtoValidator : AbstractValidator<GoogleSignUpDto
     }
 }
 
+public sealed class GoogleConfirmDtoValidator : AbstractValidator<GoogleConfirmDto>
+{
+    public GoogleConfirmDtoValidator()
+    {
+        RuleFor(x => x.ReturnTo).Required();
+    }
+}
+
 public sealed class VerifyEmailDtoValidator : AbstractValidator<VerifyEmailDto>
 {
     public VerifyEmailDtoValidator()

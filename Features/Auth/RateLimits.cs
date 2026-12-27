@@ -107,14 +107,17 @@ public static class RateLimits
 
         if (http.GetEndpoint()?.Metadata.GetMetadata<RedirectsWhenRateLimitedAttribute>() is { } redirects)
         {
+            var page = AppRoutes.SignIn;
             if (redirects.EndsGoogleFlow)
             {
+                var flow = services.GetRequiredService<GoogleFlowCookies>().Peek(AuthCookies.ReadGoogleFlow(http.Request));
+                page = flow?.ErrorPage() ?? page;
                 AuthCookies.ClearGoogleFlow(http.Response);
                 AuthCookies.ClearOldGoogleSignUp(http);
             }
 
             http.Response.Redirect(
-                services.GetRequiredService<AppLinks>().ToSignInError(ErrorCodes.TooManyRequests).AbsoluteUri);
+                services.GetRequiredService<AppLinks>().ToGoogleError(page, ErrorCodes.TooManyRequests).AbsoluteUri);
             return;
         }
 

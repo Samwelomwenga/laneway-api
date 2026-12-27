@@ -14,6 +14,8 @@ public interface IAuthService
     Task<AuthReply<SignedInDto>> SignInAsync(SignInWrite write, Browser browser);
     Task<GoogleSignedUp> SignUpWithGoogleAsync(GoogleSignUpWrite write, GoogleSignUpTicket ticket, Browser browser);
     Task<GoogleSignedIn> SignInWithGoogleAsync(GoogleIdentity identity, Browser browser);
+    Task<GoogleSignedIn> ConfirmWithGoogleAsync(GoogleFlowSession asked, GoogleIdentity identity, Browser browser);
+    Task<bool> HasPasswordAsync(Guid userId);
     Task<AuthReply<SignedInDto>> RefreshAsync(string? presented);
     Task<AuthReply<bool>> SignOutAsync(Guid userId, Guid sessionId);
     Task<AuthReply<bool>> SignOutEverywhereAsync(Guid userId);
@@ -740,10 +742,43 @@ public sealed class AuthService(
         }
     }
 
-    private async Task<StartedSession> StartSessionAsync(Guid userId, Browser browser, DateTime now)
+    public Task<bool> HasPasswordAsync(Guid userId) =>
+        database.Users.AnyAsync(u => u.Id == userId && u.PasswordHash != null);
+
+    public async Task<GoogleSignedIn> ConfirmWithGoogleAsync(
+        GoogleFlowSession asked, GoogleIdentity identity, Browser browser)
+    {
+        ArgumentNullException.ThrowIfNull(asked);
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(browser);
+
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(asked.UserId);
+        if (!await GoogleLinksOf(identity.Subject).AnyAsync(l => l.UserId == asked.UserId))
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.WrongAccount, asked.UserId);
+        }
+
+        var started = await StartSessionAsync(asked.UserId, browser, now, googleConfirmedAt: now);
+        if (started.Replaced?.Id != asked.SessionId)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.SessionMismatch, asked.UserId);
+        }
+
+        await transaction.CommitAsync();
+
+        LogReplaced(started);
+        _log.GoogleConfirmed(asked.UserId, started.Session.Id);
+        return new GoogleSignedIn(SignedIn(started.Session, started.Refresh, now, "Confirmed").Cookies);
+    }
+
+    private async Task<StartedSession> StartSessionAsync(
+        Guid userId, Browser browser, DateTime now, DateTime? googleConfirmedAt = null)
     {
         var replaced = await EndReplacedAsync(browser, now);
         var session = database.Sessions.Add(Session.Start(userId, browser.UserAgent, now)).Entity;
+        session.GoogleConfirmedAt = googleConfirmedAt;
         var (refresh, _) = AddRefreshToken(session, now);
         await database.SaveChangesAsync();
         return new StartedSession(session, refresh, replaced);
@@ -751,14 +786,18 @@ public sealed class AuthService(
 
     private AuthReply<SignedInDto> SessionStarted(StartedSession started, DateTime now, string message)
     {
+        LogReplaced(started);
+        _log.SignInSucceeded(started.Session.UserId, started.Session.Id);
+        meter.SignInAttempted(SignInResult.Succeeded);
+        return SignedIn(started.Session, started.Refresh, now, message);
+    }
+
+    private void LogReplaced(StartedSession started)
+    {
         if (started.Replaced is { } replaced)
         {
             _log.SessionEnded(replaced.UserId, replaced.Id, SessionEndReason.Replaced);
         }
-
-        _log.SignInSucceeded(started.Session.UserId, started.Session.Id);
-        meter.SignInAttempted(SignInResult.Succeeded);
-        return SignedIn(started.Session, started.Refresh, now, message);
     }
 
     private sealed record StartedSession(Session Session, string Refresh, Session? Replaced);

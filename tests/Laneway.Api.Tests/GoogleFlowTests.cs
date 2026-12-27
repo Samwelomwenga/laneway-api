@@ -42,6 +42,9 @@ public abstract class GoogleFlowTests : ApiTests
     private protected Task<List<ExternalLogin>> LinksAsync() =>
         FromDatabaseAsync(database => database.ExternalLogins.AsNoTracking().ToListAsync());
 
+    private protected Task<Session> SessionAsync(Guid sid) =>
+        FromDatabaseAsync(database => database.Sessions.AsNoTracking().SingleAsync(s => s.Id == sid));
+
     private protected void AssertRefusedFor(string reason, Guid? userId)
     {
         var logged = Assert.Single(LogsOf(AuthLog.Category, "GoogleFlowFailed"));
@@ -56,8 +59,10 @@ public abstract class GoogleFlowTests : ApiTests
         return GetAsBrowserAsync($"callback?{query}", cookies is null ? flow : $"{flow}; {cookies}");
     }
 
-    private protected static string StateOf(HttpResponseMessage start) =>
-        QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"].ToString();
+    private protected static string StateOf(HttpResponseMessage start) => StateOf(start.Headers.Location!);
+
+    private protected static string StateOf(Uri authorizeUrl) =>
+        QueryHelpers.ParseQuery(authorizeUrl.Query)["state"].ToString();
 
     private protected static string FlowCookie(HttpResponseMessage response) => SetCookie(response, AuthCookies.GoogleFlowCookie);
 

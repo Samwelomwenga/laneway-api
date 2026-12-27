@@ -39,7 +39,7 @@ An invite links to `/sign-up#email=…`, with the invited address in the fragmen
 
 ## The sign-in link in `DeletionScheduled`
 
-Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so the user signs in with their password or with Google. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every signed-in route but `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `GET` and `POST /api/v1/data-export`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
+Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so the user signs in with their password or with Google. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every signed-in route but `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `GET` and `POST /api/v1/data-export`, `POST /api/v1/auth/google/confirm`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
 
 ## Signing in with Google
 
@@ -58,6 +58,36 @@ The sign-in page links to `/api/v1/auth/google/start?returnTo=…` as a plain li
 | `failed` | Anything else. The log has the reason |
 
 The URL never carries an email address.
+
+## Confirming with Google
+
+A user with no password confirms with Google before a change that would ask for the password. The page calls `POST /api/v1/auth/google/confirm {returnTo}` and sends the browser to the `url` in the answer. The redirect loses anything typed, so confirm first and show the form after.
+
+`returnTo` names a screen:
+
+| `returnTo` | Where the browser comes back |
+|---|---|
+| `Profile` | `/settings/profile` |
+| `Email` | `/settings/email` |
+| `Password` | `/settings/password` |
+| `Leave` | `/settings/leave` |
+| `PendingDeletion` | `/`, where the app shows the pending deletion screen |
+| `AcceptTerms` | `/`, where the app shows the accept screen |
+
+The browser comes back with one of these:
+
+| Query | What happened |
+|---|---|
+| `googleConfirmed=1` | Confirmed. The browser has a new session, and the confirmation covers one change within 5 minutes |
+| `googleError=wrongAccount` | The user picked a Google identity other than the one linked to them |
+| `googleError=cancelled` | The user turned back at Google |
+| `googleError=tooManyRequests` | A rate limit refused the callback |
+| `googleError=failed` | Anything else. The log has the reason |
+
+- After any `googleError`, the browser keeps the session it had.
+- When the flow cookie is missing or over 10 minutes old, the API can't tell which screen asked. The browser goes to `/sign-in?googleError=failed`.
+- `/` sends the user on to a workspace, so read the query before that redirect drops it.
+- A 409 `hasPassword` means the user has a password, so ask for that instead. A 503 `googleUnavailable` means Google didn't answer. The user can try again.
 
 ## The Google sign-up page
 

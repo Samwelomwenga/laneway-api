@@ -155,7 +155,7 @@ Personal data that someone without permission accessed or took. The controller d
 _Avoid_: Incident, leak, security event
 
 **Session**:
-One stretch of a user being signed in on one device. It starts when the user signs in, uses their verification link, or signs up with Google on a trusted Google email. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A new sign-in, a used verification link, or such a Google sign-up in the same browser ends it and starts another. A user can have several at once.
+One stretch of a user being signed in on one device. It starts when the user signs in, uses their verification link, or signs up with Google on a trusted Google email. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A new sign-in, a used verification link, a Google confirmation, or such a Google sign-up in the same browser ends it and starts another. A user can have several at once.
 _Avoid_: Login, token family
 
 **Password reset**:
@@ -193,3 +193,7 @@ _Avoid_: Linked Google account, social account, connected account
 **Trusted Google email**:
 An address Google vouches for: a Gmail address, or one in a Google Workspace domain, that Google marks as verified. Signing in with Google on one proves the user owns it. Signing in on any other address proves nothing about the email.
 _Avoid_: Verified Google email
+
+**Google confirmation**:
+Signing in with Google again to prove it's you before a sensitive change, such as an email change, an undo, adding a password, or deleting the user. Laneway accepts one only from a user who has no password and only for the Google identity they're linked to. One confirmation covers one change.
+_Avoid_: Google re-auth, step-up
