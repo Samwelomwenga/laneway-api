@@ -32,6 +32,11 @@ public interface IAuthService
     Task<AuthReply<bool>> ChangeEmailAsync(Guid userId, Guid sessionId, ChangeEmailWrite write);
     Task<AuthReply<bool>> ConfirmEmailChangeAsync(string token, string? userAgent);
     Task<AuthReply<bool>> UndoEmailChangeAsync(string token, string recentPassword, string newPassword);
+
+    /// <summary>Succeeds with the user's id when the link is live, takes Google, and its address is free. It undoes nothing.</summary>
+    Task<AuthReply<Guid>> CheckGoogleUndoAsync(string token);
+
+    Task<GoogleSignedIn> UndoEmailChangeWithGoogleAsync(GoogleFlowUndo asked, GoogleIdentity identity);
     Task<AuthReply<bool>> DeleteUserAsync(Guid userId, Guid sessionId, DeleteUserWrite write);
     Task<AuthReply<bool>> CancelDeletionAsync(Guid userId, Guid sessionId);
     Task<ApiResponse<object?>> AskToDeleteAsync(string email);
@@ -1180,7 +1185,10 @@ public sealed class AuthService(
         var (undo, value) = AuthToken.Issue(userId, AuthTokenKind.Undo, AuthToken.UndoLifetime, now, user.Email);
         undo.HadRecentPassword = change.HadRecentPassword;
         database.AuthTokens.Add(undo);
-        messages.Add(new EmailChanged(user.Email, newEmail, now, userAgent, user.TimeZone) { Token = value });
+        messages.Add(new EmailChanged(user.Email, newEmail, now, userAgent, user.TimeZone, undo.UndoNeedsGoogle)
+        {
+            Token = value
+        });
         await database.SaveChangesAsync();
         await transaction.CommitAsync();
         invites.LogConverted(converted);
@@ -1195,15 +1203,8 @@ public sealed class AuthService(
         ArgumentNullException.ThrowIfNull(recentPassword);
         ArgumentNullException.ThrowIfNull(newPassword);
 
-        var hash = AuthToken.Hash(token);
         var now = time.GetUtcNow().UtcDateTime;
-        var undo = await database.AuthTokens
-            .AsNoTracking()
-            .SingleOrDefaultAsync(t => t.TokenHash == hash && t.Kind == AuthTokenKind.Undo && t.ExpiresAt > now);
-        var user = undo is null
-            ? null
-            : await database.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == undo.UserId);
-        if (undo is null || user is null)
+        if (await LiveUndoAsync(token, now) is not var (undo, user) || undo.UndoNeedsGoogle)
         {
             return InvalidLink();
         }
@@ -1231,22 +1232,90 @@ public sealed class AuthService(
             return refused;
         }
 
-        var newHash = passwords.Hash(newPassword);
+        return await RestoreEmailAsync(undo, user, passwords.Hash(newPassword), now) switch
+        {
+            UndoRefusal.LinkExpired => InvalidLink(),
+            UndoRefusal.EmailTaken => EmailTaken(field: null),
+            _ => NoContent("Email change undone", AuthCookiesChange.None)
+        };
+    }
+
+    public async Task<AuthReply<Guid>> CheckGoogleUndoAsync(string token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+
+        if (await LiveUndoAsync(token, time.GetUtcNow().UtcDateTime) is not var (undo, user) || !undo.UndoNeedsGoogle)
+        {
+            return InvalidLink().WithoutData<Guid>();
+        }
+
+        return await VerifiedOwnerExistsAsync(user.Id, undo.Email!)
+            ? EmailTaken(field: null).WithoutData<Guid>()
+            : AuthReply.Of(ApiResponse<Guid>.SuccessResponse(user.Id));
+    }
+
+    public async Task<GoogleSignedIn> UndoEmailChangeWithGoogleAsync(GoogleFlowUndo asked, GoogleIdentity identity)
+    {
+        ArgumentNullException.ThrowIfNull(asked);
+        ArgumentNullException.ThrowIfNull(identity);
+
+        var now = time.GetUtcNow().UtcDateTime;
+        if (await LiveUndoAsync(asked.Token, now) is not var (undo, user) || !undo.UndoNeedsGoogle)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.UndoLinkExpired, asked.UserId);
+        }
+
+        if (!await GoogleLinksOf(identity.Subject).AnyAsync(l => l.UserId == user.Id))
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.WrongAccount, user.Id);
+        }
+
+        return await RestoreEmailAsync(undo, user, newHash: null, now) switch
+        {
+            UndoRefusal.LinkExpired => GoogleSignedIn.Refused(GoogleFailure.UndoLinkExpired, user.Id),
+            UndoRefusal.EmailTaken => GoogleSignedIn.Refused(GoogleFailure.OldEmailTaken, user.Id),
+            _ => new GoogleSignedIn(AuthCookiesChange.None)
+        };
+    }
+
+    private async Task<(AuthToken Undo, User User)?> LiveUndoAsync(string token, DateTime now)
+    {
+        var hash = AuthToken.Hash(token);
+        var undo = await database.AuthTokens
+            .AsNoTracking()
+            .SingleOrDefaultAsync(t => t.TokenHash == hash && t.Kind == AuthTokenKind.Undo && t.ExpiresAt > now);
+        if (undo is null)
+        {
+            return null;
+        }
+
+        var user = await database.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == undo.UserId);
+        return user is null ? null : (undo, user);
+    }
+
+    private enum UndoRefusal
+    {
+        LinkExpired,
+        EmailTaken
+    }
+
+    private async Task<UndoRefusal?> RestoreEmailAsync(AuthToken undo, User user, string? newHash, DateTime now)
+    {
         var (userId, restored) = (user.Id, undo.Email!);
         await using var transaction = await database.Database.BeginTransactionAsync();
         if (!await database.TryLockUserAsync(userId))
         {
-            return InvalidLink();
+            return UndoRefusal.LinkExpired;
         }
 
         if (await VerifiedOwnerExistsAsync(userId, restored))
         {
-            return EmailTaken(field: null);
+            return UndoRefusal.EmailTaken;
         }
 
-        if (await database.AuthTokens.Where(t => t.TokenHash == hash && t.ExpiresAt > now).ExecuteDeleteAsync() != 1)
+        if (await database.AuthTokens.Where(t => t.Id == undo.Id && t.ExpiresAt > now).ExecuteDeleteAsync() != 1)
         {
-            return InvalidLink();
+            return UndoRefusal.LinkExpired;
         }
 
         var replacedEmail = await database.Users.Where(u => u.Id == userId).Select(u => u.Email).SingleAsync();
@@ -1263,10 +1332,18 @@ public sealed class AuthService(
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
         {
-            return EmailTaken(field: null);
+            return UndoRefusal.EmailTaken;
         }
 
-        await ReplacePasswordAsync(userId, newHash, now);
+        if (newHash is null)
+        {
+            await RemovePasswordAsync(userId);
+        }
+        else
+        {
+            await ReplacePasswordAsync(userId, newHash, now);
+        }
+
         await database.ExternalLogins
             .Where(l => l.UserId == userId && l.LinkedAt >= undo.CreatedAt)
             .ExecuteDeleteAsync();
@@ -1275,8 +1352,8 @@ public sealed class AuthService(
             .ExecuteDeleteAsync();
         await DeleteTokensAsync(userId, AuthTokenKind.Reset, AuthTokenKind.ChangeEmail);
         var ended = await EndAllAsync(userId, keep: null, SessionEndReason.EmailChangeUndone, now);
-        var undoneBy = await GoogleLinkOf(userId).AnyAsync()
-            ? EmailUndoneBy.PasswordWithGoogleLinked
+        var undoneBy = newHash is null ? EmailUndoneBy.Google
+            : await GoogleLinkOf(userId).AnyAsync() ? EmailUndoneBy.PasswordWithGoogleLinked
             : EmailUndoneBy.Password;
         messages.Add(new EmailChangeUndone(replacedEmail, now, user.TimeZone, undoneBy));
         await database.SaveChangesAsync();
@@ -1284,7 +1361,15 @@ public sealed class AuthService(
 
         _log.EmailChangeUndone(userId);
         LogEnded(userId, ended, SessionEndReason.EmailChangeUndone);
-        return NoContent("Email change undone", AuthCookiesChange.None);
+        return null;
+    }
+
+    private async Task RemovePasswordAsync(Guid userId)
+    {
+        await database.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(u => u.SetProperty(e => e.PasswordHash, (string?)null));
+        await database.PasswordHistory.Where(h => h.UserId == userId).ExecuteDeleteAsync();
     }
 
     private async Task<bool> ReserveGuessAsync(Guid undoId, DateTime now) =>

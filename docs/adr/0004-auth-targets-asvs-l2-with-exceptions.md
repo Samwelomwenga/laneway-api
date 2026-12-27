@@ -29,14 +29,16 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
 - Mitigating controls:
   - The `google-flow` rate limit, 20 per minute by IP, covers the Google start and callback.
   - Undo needs the undo link from the old address and a recent password. A recent password is any the account had from 7 days before the change was confirmed until now.
+  - A user who had no password when they asked for the change, or in the 7 days before, undoes it with the undo link and a Google confirmation instead. That sets no password and clears any added since the change. A failed confirmation doesn't count toward the link's 5 tries. Laneway refuses to unlink Google while an undo depends on it.
   - A wrong recent password counts toward the sign-in block. The 5th wrong one burns that link.
   - The sign-in block never stops an undo, so an attacker can't lock the owner out of it. The `anonymous` limit by IP still covers the route.
   - Undo no longer restores a superseded address on the link alone, since it asks for a recent password. Every undo link lives its full 7 days, so changing twice can't void the owner's link. Neither can undoing the second change, because an undo voids only the links of later changes.
   - The leftover risk is someone who reads the old mailbox and knows a recent password. That person could already have reset the password before the change.
   - Confirming an email change ends no sessions. If an attacker changes only the email, the owner can change it back from any device that's still signed in.
-  - Two more leftover risks leave the owner with no way back:
+  - Three more leftover risks leave the owner with no way back:
     - An expired undo link. Sign-in takes an email, not a username, and a password reset goes to the new address. A password change ends every other session, so once the attacker changes the password too, no signed-in device is left either.
     - A link burned by 5 wrong recent passwords, when the owner forgot every recent password. Reissuing a burned link would lift the only per-link cap on guesses.
+    - A password someone else added before they asked for the change. A person at the unlocked browser of a user with no password can confirm with Google, add a password, and then change the email. The undo then asks for that password, which the owner never knew. The owner gets the "password added" email at the old address, and can stop it by resetting the password before the email change is confirmed.
 - What closes it: when MFA adds recovery codes, undo should accept one in place of a recent password. A longer link lifetime, a "send a new undo link" request, and operator restores were turned down. Operator restores need a support path.
 
 ### 6.3.8, enumeration (L3)

@@ -30,6 +30,8 @@ public enum GoogleFailure
     WrongAccount,
     SessionMismatch,
     UnusableEmail,
+    UndoLinkExpired,
+    OldEmailTaken,
     MissingTicket,
     ExpiredTicket
 }

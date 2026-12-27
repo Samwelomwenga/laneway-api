@@ -96,6 +96,19 @@ A confirmation proves that the browser has a live Google session, not that someo
 - A user with no Google link gets a 409 `noGoogleLink`, once the password is right.
 - Unlinking doesn't stop a later Google sign-in on the user's trusted Google email from linking again.
 
+### Undoing an email change with Google
+
+`POST /api/v1/auth/google/undo-email-change` starts a trip to Google that undoes an email change. It takes the undo link's token and returns Google's URL, and the same callback takes the browser back. It signs nobody in.
+
+- It's for a user who had no password when they asked for the change, or in the 7 days before. The change's token stores that when the user asks, and the undo token carries it over. Someone who changes the email and then adds a password can't switch the undo to a password they know.
+- Every other undo takes a recent password at `POST /api/v1/auth/undo-email-change`. Each route answers the wrong kind of link with a 400 `invalidToken`, and counts no try and no wrong password.
+- The request must pass `CsrfCheck`. It needs no session and counts under `anonymous`.
+- It refuses a dead link with a 400 `invalidToken` and a taken old address with a 409 `duplicate`, before anyone leaves for Google. The callback checks both again.
+- The flow cookie holds the undo token and the user's id. The Google identity must be the one linked to the user.
+- A failed trip to Google uses up none of the link's 5 tries.
+- The undo restores the old address and removes the password and the password history, so the user signs in with Google again. It ends every session and any sign-in block. It voids any reset link, any pending email change, and the undo links of later changes. It deletes a Google link made since the change.
+- Unlinking Google in settings is refused while such an undo is possible.
+
 ### Verification link
 
 `POST /api/v1/auth/verify-email` takes the token Laneway emailed at sign-up. Using it verifies the user and signs them in.

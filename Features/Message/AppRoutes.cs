@@ -39,7 +39,15 @@ public sealed class AppLinks(IOptions<WebAppOptions> options)
 {
     public Uri To(string route) => new($"{options.Value.BaseUrl}{route}");
 
-    public Uri ToGoogleError(string page, string googleError) => To($"{page}?googleError={googleError}");
+    /// <summary>
+    /// The page the flow came from, or the sign-in page for no flow. An undo that can try again gets its link's token
+    /// back in the fragment, because the page kept no copy.
+    /// </summary>
+    public Uri ToGoogleError(GoogleFlow? flow, string googleError, bool canRetry = true)
+    {
+        var fragment = canRetry && flow?.Undo is { } undo ? UndoWithGoogleFragment(undo.Token) : string.Empty;
+        return To($"{flow?.ErrorPage() ?? AppRoutes.SignIn}?googleError={googleError}{fragment}");
+    }
 
     public Uri ToUndoWithGoogle(string token) => To(AppRoutes.UndoEmailChange + UndoWithGoogleFragment(token));
 

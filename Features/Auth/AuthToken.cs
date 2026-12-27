@@ -45,6 +45,8 @@ public class AuthToken
     /// </summary>
     public bool? HadRecentPassword { get; set; }
 
+    public bool UndoNeedsGoogle => HadRecentPassword == false;
+
     public static (AuthToken Row, string Value) Issue(
         Guid userId, AuthTokenKind kind, TimeSpan lifetime, DateTime now, string? email = null)
     {

@@ -42,6 +42,8 @@ public record GoogleSignUpPrefillDto(
 
 public record GoogleConfirmDto(GoogleReturnPlace? ReturnTo);
 
+public record GoogleUndoDto(string? Token);
+
 public record GoogleUrlDto(Uri Url);
 
 public record UndoNeedsGoogleDto(DateTime UnlinkableAt);

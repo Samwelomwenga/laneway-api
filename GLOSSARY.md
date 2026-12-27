@@ -167,11 +167,11 @@ Moving a user's sign-in address to a new one. The user asks with their password,
 _Avoid_: Email update, email swap
 
 **Undo email change**:
-Taking back an email change through the link sent to the old address. It needs a password the user had from 7 days before the change until now, and it sets a new one. It restores the old address, ends every session and any sign-in block, and voids the undo link of every later change, any reset link, and any pending email change. The undo link of an earlier change keeps working. It also removes a Google link made since the change. Five wrong recent passwords burn the link.
+Taking back an email change through the link sent to the old address. It needs a password the user had from 7 days before the change until now, and it sets a new one. A user who had no password in the 7 days before they asked for the change gives a Google confirmation instead. That sets no password and removes any added since the change. Either way it restores the old address, ends every session and any sign-in block, and voids the undo link of every later change, any reset link, and any pending email change. The undo link of an earlier change keeps working. It also removes a Google link made since the change. Five wrong recent passwords burn the link.
 _Avoid_: Revert email, email rollback
 
 **Password history**:
-The hashes a user's password had before each change, reset, or undo, with when each was replaced. Laneway never shows it. It exists so undoing an email change can ask for a password the user had recently. Laneway deletes each row 14 days after it was replaced.
+The hashes a user's password had before each change, reset, or undo, with when each was replaced. Laneway never shows it. It exists so undoing an email change can ask for a password the user had recently. Laneway deletes each row 14 days after it was replaced, or all of them when the user undoes an email change with Google.
 _Avoid_: Old passwords, previous passwords
 
 **Profile**:
@@ -195,5 +195,5 @@ An address Google vouches for: a Gmail address, or one in a Google Workspace dom
 _Avoid_: Verified Google email
 
 **Google confirmation**:
-Signing in with Google again to prove it's you before a sensitive step, such as an email change, an undo, adding a password, deleting the user, or a data export. Laneway accepts one only from a user who has no password and only for the Google identity they're linked to. One confirmation covers one step.
+Signing in with Google again to prove it's you before a sensitive step, such as an email change, an undo, adding a password, deleting the user, or a data export. Laneway accepts one only from a user who has no password, or who had none before the email change they are undoing, and only for the Google identity they're linked to. One confirmation covers one step.
 _Avoid_: Google re-auth, step-up

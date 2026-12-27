@@ -43,7 +43,7 @@ public sealed class GoogleSignIn(
         }
         catch (GoogleFlowException exception)
         {
-            return new GoogleStart(Failed(AppRoutes.SignIn, exception.Failure), FlowCookie: null);
+            return new GoogleStart(Failed(flow, exception.Failure), FlowCookie: null);
         }
     }
 
@@ -53,7 +53,7 @@ public sealed class GoogleSignIn(
 
         return await auth.HasPasswordAsync(session.UserId)
             ? NoStart(StatusCodes.Status409Conflict, ErrorCodes.HasPassword, UsePassword)
-            : await StartForAsync(session, flows.StartConfirm(session, returnTo));
+            : await StartForAsync(flows.StartConfirm(session, returnTo));
     }
 
     public async Task<GoogleUrlStart> StartLinkAsync(GoogleFlowSession session, string password)
@@ -62,11 +62,19 @@ public sealed class GoogleSignIn(
 
         var allowed = await auth.CheckGoogleLinkAsync(session.UserId, session.SessionId, password);
         return allowed.Response.Success
-            ? await StartForAsync(session, flows.StartLink(session))
+            ? await StartForAsync(flows.StartLink(session))
             : new GoogleUrlStart(allowed.WithoutData<GoogleUrlDto>(), FlowCookie: null);
     }
 
-    private async Task<GoogleUrlStart> StartForAsync(GoogleFlowSession session, GoogleFlow flow)
+    public async Task<GoogleUrlStart> StartUndoAsync(string token)
+    {
+        var allowed = await auth.CheckGoogleUndoAsync(token);
+        return allowed.Response is { Success: true, Data: var userId }
+            ? await StartForAsync(flows.StartUndo(new GoogleFlowUndo(userId, token)))
+            : new GoogleUrlStart(allowed.WithoutData<GoogleUrlDto>(), FlowCookie: null);
+    }
+
+    private async Task<GoogleUrlStart> StartForAsync(GoogleFlow flow)
     {
         try
         {
@@ -76,7 +84,7 @@ public sealed class GoogleSignIn(
         }
         catch (GoogleFlowException exception)
         {
-            Record(exception.Failure, session.UserId);
+            Record(exception.Failure, flow.AskedBy());
             return NoStart(StatusCodes.Status503ServiceUnavailable, ErrorCodes.GoogleUnavailable, GoogleDown);
         }
     }
@@ -100,14 +108,16 @@ public sealed class GoogleSignIn(
                     Return(flow, await auth.ConfirmWithGoogleAsync(asked, identity, browser), "googleConfirmed"),
                 { Purpose: GoogleFlowPurpose.Link, Session: { } asked } =>
                     Return(flow, await auth.LinkWithGoogleAsync(asked, identity, browser), "googleLinked"),
-                _ => throw new InvalidOperationException($"A {flow.Purpose} flow has no session to finish for.")
+                { Purpose: GoogleFlowPurpose.Undo, Undo: { } asked } =>
+                    Return(flow, await auth.UndoEmailChangeWithGoogleAsync(asked, identity), "googleUndone"),
+                _ => throw new InvalidOperationException($"A {flow.Purpose} flow doesn't say who asked.")
             };
         }
         catch (GoogleFlowException exception)
         {
             var failed = flows.Peek(flowCookie);
             return new GoogleFinish(
-                Failed(failed?.ErrorPage() ?? AppRoutes.SignIn, exception.Failure, failed?.Session?.UserId),
+                Failed(failed, exception.Failure, failed?.AskedBy()),
                 AuthCookiesChange.None);
         }
     }
@@ -124,13 +134,13 @@ public sealed class GoogleSignIn(
         }
 
         return signedIn.Failure is { } failure
-            ? new GoogleFinish(Failed(AppRoutes.SignIn, failure, signedIn.UserId), AuthCookiesChange.None)
+            ? new GoogleFinish(Failed(flow, failure, signedIn.UserId), AuthCookiesChange.None)
             : new GoogleFinish(links.To(flow.ReturnTo), signedIn.Cookies);
     }
 
     private GoogleFinish Return(GoogleFlow flow, GoogleSignedIn outcome, string done) =>
         outcome.Failure is { } failure
-            ? new GoogleFinish(Failed(flow.ErrorPage(), failure, outcome.UserId), AuthCookiesChange.None)
+            ? new GoogleFinish(Failed(flow, failure, outcome.UserId), AuthCookiesChange.None)
             : new GoogleFinish(links.To($"{flow.ReturnTo}?{done}=1"), outcome.Cookies);
 
     private static string CodeFrom(GoogleReturn returned) => returned switch
@@ -140,18 +150,21 @@ public sealed class GoogleSignIn(
         _ => throw new GoogleFlowException(GoogleFailure.GoogleError)
     };
 
-    private Uri Failed(string page, GoogleFailure failure, Guid? userId = null)
+    private Uri Failed(GoogleFlow? flow, GoogleFailure failure, Guid? userId = null)
     {
         Record(failure, userId);
-        return links.ToGoogleError(page, failure switch
+        var canRetry = failure is not (GoogleFailure.UndoLinkExpired or GoogleFailure.OldEmailTaken);
+        return links.ToGoogleError(flow, failure switch
         {
             GoogleFailure.Cancelled => "cancelled",
             GoogleFailure.EmailNotVerified => ErrorCodes.EmailNotVerified,
             GoogleFailure.EmailInUse => "emailInUse",
             GoogleFailure.WrongAccount => "wrongAccount",
             GoogleFailure.LinkedElsewhere => "linkedElsewhere",
+            GoogleFailure.UndoLinkExpired => "linkExpired",
+            GoogleFailure.OldEmailTaken => "emailTaken",
             _ => "failed"
-        });
+        }, canRetry);
     }
 
     private void Record(GoogleFailure failure, Guid? userId)

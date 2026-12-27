@@ -9,7 +9,8 @@ public enum GoogleFlowPurpose
 {
     SignIn,
     Confirm,
-    Link
+    Link,
+    Undo
 }
 
 public enum GoogleReturnPlace
@@ -24,6 +25,8 @@ public enum GoogleReturnPlace
 
 public sealed record GoogleFlowSession(Guid UserId, Guid SessionId);
 
+public sealed record GoogleFlowUndo(Guid UserId, string Token);
+
 public sealed record GoogleFlow(
     GoogleFlowPurpose Purpose,
     string State,
@@ -31,7 +34,8 @@ public sealed record GoogleFlow(
     string Verifier,
     string ReturnTo,
     DateTime ExpiresAt,
-    GoogleFlowSession? Session = null)
+    GoogleFlowSession? Session = null,
+    GoogleFlowUndo? Undo = null)
 {
     /// <summary>
     /// Counted in the bytes the JSON takes. A browser drops a cookie over 4,096 bytes, and the encrypted flow has to
@@ -44,6 +48,8 @@ public sealed record GoogleFlow(
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     public string ErrorPage() => Purpose == GoogleFlowPurpose.SignIn ? AppRoutes.SignIn : ReturnTo;
+
+    public Guid? AskedBy() => Session?.UserId ?? Undo?.UserId;
 
     public string Challenge() => WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(Verifier)));
 }
@@ -60,6 +66,9 @@ public sealed class GoogleFlowCookies(IDataProtectionProvider protection, TimePr
 
     public GoogleFlow StartLink(GoogleFlowSession session) =>
         Start(GoogleFlowPurpose.Link, AppRoutes.PasswordSettings) with { Session = session };
+
+    public GoogleFlow StartUndo(GoogleFlowUndo undo) =>
+        Start(GoogleFlowPurpose.Undo, AppRoutes.UndoEmailChange) with { Undo = undo };
 
     /// <summary>
     /// Null when the cookie is missing, forged or expired. It checks no state, so use it only to say what a failed

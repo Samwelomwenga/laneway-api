@@ -38,6 +38,7 @@ public sealed class OpenApiRequestBodyTests : ApiTests
         ["ForgotPasswordDto"] = ["email"],
         ["GoogleConfirmDto"] = ["returnTo"],
         ["GoogleSignUpDto"] = ["ageConfirmed", "firstName", "language", "lastName", "termsVersion", "timeZone", "username"],
+        ["GoogleUndoDto"] = ["token"],
         ["MoveBoardDto"] = ["workspaceId"],
         ["MoveCardDto"] = ["listId"],
         ["MoveCheckItemDto"] = ["checklistId"],
