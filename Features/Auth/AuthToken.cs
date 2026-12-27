@@ -39,6 +39,12 @@ public class AuthToken
 
     public int WrongPasswordCount { get; set; }
 
+    /// <summary>
+    /// Only on change-email and undo tokens: whether the user had a password in the 7 days before they asked for the
+    /// change. When false, only a Google confirmation undoes it.
+    /// </summary>
+    public bool? HadRecentPassword { get; set; }
+
     public static (AuthToken Row, string Value) Issue(
         Guid userId, AuthTokenKind kind, TimeSpan lifetime, DateTime now, string? email = null)
     {

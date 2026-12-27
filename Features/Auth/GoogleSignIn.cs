@@ -61,14 +61,9 @@ public sealed class GoogleSignIn(
         ArgumentNullException.ThrowIfNull(session);
 
         var allowed = await auth.CheckGoogleLinkAsync(session.UserId, session.SessionId, password);
-        return allowed.Response is { Success: false } refused
-            ? new GoogleUrlStart(
-                new AuthReply<GoogleUrlDto>(
-                    ApiResponse<GoogleUrlDto>.ErrorResponse(refused.Message, refused.StatusCode, refused.Errors),
-                    allowed.Cookies,
-                    allowed.RetryAfter),
-                FlowCookie: null)
-            : await StartForAsync(session, flows.StartLink(session));
+        return allowed.Response.Success
+            ? await StartForAsync(session, flows.StartLink(session))
+            : new GoogleUrlStart(allowed.WithoutData<GoogleUrlDto>(), FlowCookie: null);
     }
 
     private async Task<GoogleUrlStart> StartForAsync(GoogleFlowSession session, GoogleFlow flow)

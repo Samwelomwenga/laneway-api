@@ -21,7 +21,7 @@ public interface IAuthService
     Task<AuthReply<bool>> CheckGoogleLinkAsync(Guid userId, Guid sessionId, string password);
 
     Task<GoogleSignedIn> LinkWithGoogleAsync(GoogleFlowSession asked, GoogleIdentity identity, Browser browser);
-    Task<AuthReply<bool>> UnlinkGoogleAsync(Guid userId, Guid sessionId, string password);
+    Task<AuthReply<UndoNeedsGoogleDto>> UnlinkGoogleAsync(Guid userId, Guid sessionId, string password);
     Task<AuthReply<SignedInDto>> RefreshAsync(string? presented);
     Task<AuthReply<bool>> SignOutAsync(Guid userId, Guid sessionId);
     Task<AuthReply<bool>> SignOutEverywhereAsync(Guid userId);
@@ -90,6 +90,9 @@ public sealed class AuthService(
     private const string NotLinkedGoogle = "You have no Google account linked.";
 
     private const string GoogleIsOnlyWayIn = "Google is your only way to sign in. Add a password first.";
+
+    private const string UndoNeedsGoogle =
+        "You changed your email recently, and Google is how you'd undo it. You can't unlink it yet.";
 
     private const string TooManyWrongPasswords = "Too many wrong passwords. Try again after the Retry-After delay.";
 
@@ -823,14 +826,25 @@ public sealed class AuthService(
         return new GoogleSignedIn(AuthCookiesChange.None);
     }
 
-    public async Task<AuthReply<bool>> UnlinkGoogleAsync(Guid userId, Guid sessionId, string password)
+    public async Task<AuthReply<UndoNeedsGoogleDto>> UnlinkGoogleAsync(Guid userId, Guid sessionId, string password)
     {
         if (!await HasPasswordAsync(userId))
         {
-            return Conflict(ErrorCodes.NoPassword, GoogleIsOnlyWayIn);
+            return Conflict(ErrorCodes.NoPassword, GoogleIsOnlyWayIn).WithoutData<UndoNeedsGoogleDto>();
         }
 
-        return await WithPasswordAsync(userId, sessionId, password, PasswordCheckedEndpoint.UnlinkGoogle, async (user, now) =>
+        if (await UndoNeedsGoogleUntilAsync(userId) is { } unlinkableAt)
+        {
+            return AuthReply.Of(new ApiResponse<UndoNeedsGoogleDto>
+            {
+                Message = UndoNeedsGoogle,
+                StatusCode = StatusCodes.Status409Conflict,
+                Data = new UndoNeedsGoogleDto(unlinkableAt),
+                Errors = [new ApiError(null, ErrorCodes.UndoNeedsGoogle, UndoNeedsGoogle)]
+            });
+        }
+
+        var reply = await WithPasswordAsync(userId, sessionId, password, PasswordCheckedEndpoint.UnlinkGoogle, async (user, now) =>
         {
             if (await GoogleLinkOf(userId).ExecuteDeleteAsync() == 0)
             {
@@ -845,6 +859,15 @@ public sealed class AuthService(
             LogEnded(userId, ended, SessionEndReason.GoogleUnlinked);
             return NoContent("Google unlinked", AuthCookiesChange.None);
         });
+        return reply.WithoutData<UndoNeedsGoogleDto>();
+    }
+
+    private Task<DateTime?> UndoNeedsGoogleUntilAsync(Guid userId)
+    {
+        var now = time.GetUtcNow().UtcDateTime;
+        return database.AuthTokens
+            .Where(t => t.UserId == userId && t.HadRecentPassword == false && t.ExpiresAt > now)
+            .MaxAsync(t => (DateTime?)t.ExpiresAt);
     }
 
     public Task<bool> HasPasswordAsync(Guid userId) =>
@@ -1082,11 +1105,19 @@ public sealed class AuthService(
             await DeleteTokensAsync(userId, AuthTokenKind.ChangeEmail);
             var (row, value) = AuthToken.Issue(
                 userId, AuthTokenKind.ChangeEmail, AuthToken.ChangeEmailLifetime, now, newEmail);
+            row.HadRecentPassword = await HadRecentPasswordAsync(userId, now);
             database.AuthTokens.Add(row);
             messages.Add(new ConfirmEmailChange(user.Username, newEmail) { Token = value });
             await database.SaveChangesAsync();
             return CheckNewEmail();
         });
+    }
+
+    private async Task<bool> HadRecentPasswordAsync(Guid userId, DateTime now)
+    {
+        var since = now - PasswordHistoryEntry.RecentWindow;
+        return await HasPasswordAsync(userId)
+            || await database.PasswordHistory.AnyAsync(h => h.UserId == userId && h.ReplacedAt >= since);
     }
 
     private async Task<string?> ConfirmEmailSkipAsync(string newEmail, DateTime now)
@@ -1107,7 +1138,7 @@ public sealed class AuthService(
         var now = time.GetUtcNow().UtcDateTime;
         var change = await database.AuthTokens
             .Where(t => t.TokenHash == hash && t.Kind == AuthTokenKind.ChangeEmail && t.ExpiresAt > now)
-            .Select(t => new { t.UserId, NewEmail = t.Email! })
+            .Select(t => new { t.UserId, NewEmail = t.Email!, t.HadRecentPassword })
             .SingleOrDefaultAsync();
         if (change is null)
         {
@@ -1147,6 +1178,7 @@ public sealed class AuthService(
         await DeleteTokensAsync(userId, AuthTokenKind.Reset);
         var converted = await invites.ConvertAsync(userId);
         var (undo, value) = AuthToken.Issue(userId, AuthTokenKind.Undo, AuthToken.UndoLifetime, now, user.Email);
+        undo.HadRecentPassword = change.HadRecentPassword;
         database.AuthTokens.Add(undo);
         messages.Add(new EmailChanged(user.Email, newEmail, now, userAgent, user.TimeZone) { Token = value });
         await database.SaveChangesAsync();

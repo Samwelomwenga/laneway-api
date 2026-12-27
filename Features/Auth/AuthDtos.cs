@@ -44,6 +44,8 @@ public record GoogleConfirmDto(GoogleReturnPlace? ReturnTo);
 
 public record GoogleUrlDto(Uri Url);
 
+public record UndoNeedsGoogleDto(DateTime UnlinkableAt);
+
 public record SignInDto
 (
     string? Email,

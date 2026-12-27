@@ -48,6 +48,7 @@ public static class ErrorCodes
     public const string HasPassword = "hasPassword";
     public const string HasGoogleLink = "hasGoogleLink";
     public const string NoGoogleLink = "noGoogleLink";
+    public const string UndoNeedsGoogle = "undoNeedsGoogle";
     public const string RequiresGoogleConfirmation = "requiresGoogleConfirmation";
     public const string SameAsCurrent = "sameAsCurrent";
     public const string TooManyRequests = "tooManyRequests";

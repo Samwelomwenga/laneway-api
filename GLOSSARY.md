@@ -187,7 +187,7 @@ A user who has proved they own their email, either by using the link Laneway sen
 _Avoid_: Confirmed user, activated account, pending user
 
 **Google link**:
-The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes. The user can unlink it in settings, but not while they have no password.
+The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes. The user can unlink it in settings, but not while they have no password, or while undoing an email change depends on it.
 _Avoid_: Linked Google account, social account, connected account
 
 **Trusted Google email**:
