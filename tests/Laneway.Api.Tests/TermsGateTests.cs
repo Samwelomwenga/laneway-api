@@ -79,7 +79,7 @@ public class TermsGateTests : ApiTests
         Assert.Equal(HttpStatusCode.NoContent, accept.StatusCode);
         var latest = (await AcceptancesAsync())[^1];
         Assert.Equal(
-            (new DateOnly(2026, 12, 23), new DateOnly(2026, 12, 23), now),
+            (new DateOnly(2026, 12, 23), new DateOnly(2026, 12, 29), now),
             (latest.TermsVersion, latest.PrivacyPolicyVersion, latest.AcceptedAt));
         using var after = await GetAsync("/api/v1/workspaces");
         Assert.Equal(HttpStatusCode.OK, after.StatusCode);
