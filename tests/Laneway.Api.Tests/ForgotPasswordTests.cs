@@ -29,6 +29,25 @@ public class ForgotPasswordTests : ApiTests
         Assert.Equal(["ResetPassword"], send.Tags);
     }
 
+    [Theory]
+    [InlineData(true, "a reset doesn't unlink it")]
+    [InlineData(false, "This link adds a password, and Google stays linked")]
+    public async Task Forgot_password_tells_a_user_with_a_google_link_that_it_stays(bool hasPassword, string note)
+    {
+        await LinkGoogleAsync(ActorId);
+        if (!hasPassword)
+        {
+            await RemovePasswordAsync(ActorId);
+        }
+
+        using var response = await ForgotPasswordAsync(ActorUser.User.Email);
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var send = await AwaitEmailAsync(ActorUser.User.Email);
+        Assert.Contains(note, send.Text, StringComparison.Ordinal);
+        Assert.Equal(hasPassword, send.Text.Contains("Your password hasn't changed.", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Forgot_password_for_an_unknown_address_answers_the_same_and_logs_why()
     {

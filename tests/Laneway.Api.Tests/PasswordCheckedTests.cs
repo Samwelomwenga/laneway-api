@@ -229,6 +229,23 @@ public class PasswordCheckedTests : ApiTests
         Assert.Equal("False", failed.GetStructuredStateValue("blocked"));
     }
 
+    [Fact]
+    public async Task Every_check_refuses_a_user_with_no_password_and_counts_nothing()
+    {
+        await RemovePasswordAsync(ActorId);
+
+        foreach (var endpoint in Endpoints.Select(row => row.Data))
+        {
+            using var response = await CheckAsync(endpoint, TestUser.Password);
+
+            await AssertInvalidAsync(response, PasswordField(endpoint), ErrorCodes.NoPassword);
+        }
+
+        var user = await ActorRowAsync();
+        Assert.Equal((0, null, null), (user.FailedSignInCount, user.PasswordHash, user.DeletionDate));
+        Assert.DoesNotContain(Logs(), log => log.Id.Name == "PasswordCheckFailed");
+    }
+
     [Theory]
     [MemberData(nameof(Endpoints))]
     public async Task A_right_password_resets_the_count(string endpoint)
@@ -319,7 +336,7 @@ public class PasswordCheckedTests : ApiTests
         Assert.Equal(
             PasswordVerificationResult.Success,
             new PasswordHasher<User>(Options.Create(new PasswordHasherOptions { IterationCount = Passwords.Iterations }))
-                .VerifyHashedPassword(user, user.PasswordHash, TestUser.Password));
+                .VerifyHashedPassword(user, user.PasswordHash!, TestUser.Password));
     }
 
     private Task<HttpResponseMessage> CheckAsync(string endpoint, string password) => endpoint switch

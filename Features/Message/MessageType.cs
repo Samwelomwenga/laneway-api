@@ -11,7 +11,8 @@ public enum MessageType
     InviteSent,
     DeletionScheduled,
     ConfirmDeletion,
-    DataDownloaded
+    DataDownloaded,
+    GoogleLinked
 }
 
 public enum MessageChannel

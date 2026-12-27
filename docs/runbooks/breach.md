@@ -57,10 +57,11 @@ curl --fail --silent --show-error https://api.brevo.com/v3/smtp/email \
 
 ## When access data is exposed
 
-When a data breach exposes passwords, password hashes, refresh tokens, or session cookies, every affected user must set a new password, and every session they have ends. Laneway has no "must reset" flag, so the controller does both in Postgres:
+When a data breach exposes passwords, password hashes, refresh tokens, or session cookies, every affected user who has a password must set a new one, and every session they have ends. Laneway has no "must reset" flag, so the controller does both in Postgres:
 
 - Ending a session in the `Sessions` table ends access at once. Every request checks its session row, so a 15-minute access token stops working too.
 - Setting `PasswordHash` to `AA==` makes every password fail. ASP.NET Core's password hasher reads it as a malformed hash and returns a failed match. The user then signs in only through "Forgot password". A reset ends every session again and clears any sign-in block. "Forgot password" sends nothing to an unverified user. That user signs up again with the same email, which replaces the hash.
+- A null `PasswordHash` means the user has no password. The update skips those rows, because `AA==` would make Laneway treat them as having one.
 
 Tailscale SSH to the VM and open psql:
 
@@ -76,7 +77,7 @@ CREATE TEMP TABLE affected AS SELECT "Id" FROM "Users" WHERE "Id" IN ('<id>', '<
 UPDATE "Sessions" SET "EndedAt" = now(), "EndReason" = 'PasswordReset'
   WHERE "EndedAt" IS NULL AND "UserId" IN (SELECT "Id" FROM affected);
 UPDATE "Users" SET "PasswordHash" = 'AA==', "UpdatedAt" = now()
-  WHERE "Id" IN (SELECT "Id" FROM affected);
+  WHERE "PasswordHash" IS NOT NULL AND "Id" IN (SELECT "Id" FROM affected);
 COMMIT;
 ```
 

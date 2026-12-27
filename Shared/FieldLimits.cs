@@ -28,6 +28,7 @@ public static class FieldLimits
     public const int LabelsPerBoard = 1000;
     public const int LabelsPerCard = 100;
     public const int SessionUserAgent = 256;
+    public const int ExternalLoginSubject = 255;
     public const int UserFirstName = 50;
     public const int UserLastName = 50;
     public const int Username = 50;

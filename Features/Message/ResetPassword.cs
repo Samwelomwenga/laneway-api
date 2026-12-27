@@ -2,7 +2,14 @@ using System.Text.Json.Serialization;
 
 namespace Laneway.Api;
 
-public sealed record ResetPassword(Guid UserId, string Username) : IMessage
+public enum ResetPasswordNote
+{
+    None,
+    GoogleStaysLinked,
+    AddsPassword
+}
+
+public sealed record ResetPassword(Guid UserId, string Username, ResetPasswordNote Note) : IMessage
 {
     [JsonIgnore]
     public string Token { get; init; } = string.Empty;

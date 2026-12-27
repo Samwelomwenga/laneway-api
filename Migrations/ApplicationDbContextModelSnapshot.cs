@@ -716,6 +716,37 @@ namespace Laneway.Api.Migrations
                     b.ToTable("ExportRecords");
                 });
 
+            modelBuilder.Entity("Laneway.Api.ExternalLogin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("LinkedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Provider", "Subject")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Provider")
+                        .IsUnique();
+
+                    b.ToTable("ExternalLogins");
+                });
+
             modelBuilder.Entity("Laneway.Api.FormerReader", b =>
                 {
                     b.Property<Guid>("PlaceId")
@@ -1102,7 +1133,6 @@ namespace Laneway.Api.Migrations
                         .HasColumnType("varchar(300)");
 
                     b.Property<string>("PasswordHash")
-                        .IsRequired()
                         .HasColumnType("varchar(500)");
 
                     b.Property<string>("PhoneNumber")
@@ -1455,6 +1485,15 @@ namespace Laneway.Api.Migrations
                 });
 
             modelBuilder.Entity("Laneway.Api.ExportRecord", b =>
+                {
+                    b.HasOne("Laneway.Api.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Laneway.Api.ExternalLogin", b =>
                 {
                     b.HasOne("Laneway.Api.User", null)
                         .WithMany()

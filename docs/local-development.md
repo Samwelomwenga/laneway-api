@@ -14,9 +14,10 @@ Doppler's `dev` config holds every variable the app reads at startup:
 - `CONNECTIONSTRINGS__DEFAULTCONNECTION`
 - `SUPABASE__URL` and `SUPABASE__SERVICEROLEKEY`
 - `BREVO__APIKEY`, `BREVO__SENDEREMAIL`, and `BREVO__WEBHOOKSIGNINGKEY`
+- `GOOGLE__CLIENTID` and `GOOGLE__CLIENTSECRET`
 - `AUTH__SIGNINGKEYS__0__ID` and `AUTH__SIGNINGKEYS__0__KEY`
 
-Without Doppler access, export the same names in your shell. [The Brevo runbook](runbooks/brevo.md) covers the email keys, and [the signing keys runbook](runbooks/signing-keys.md) covers the token keys.
+Without Doppler access, export the same names in your shell. [The Brevo runbook](runbooks/brevo.md) covers the email keys, [the Google runbook](runbooks/google.md) covers the Google keys, and [the signing keys runbook](runbooks/signing-keys.md) covers the token keys.
 
 ```sh
 doppler setup --project laneway-api --config dev
@@ -24,6 +25,8 @@ supabase start
 doppler run -- dotnet ef database update --project Laneway.Api.csproj
 doppler run -- dotnet run
 ```
+
+Google sends the browser back to `http://localhost:3000`, so signing in with Google only works with laneway-ui running on port 3000 in front of the API.
 
 The API listens on http://localhost:5062. The API reference is at http://localhost:5062/scalar/v1.
 

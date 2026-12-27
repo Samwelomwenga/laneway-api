@@ -49,6 +49,11 @@ public class EmailSampleTests
             "Africa/Nairobi")
         { Token = SampleToken }),
         ["EmailChangeUndone"] = Render(new EmailChangeUndone("jane.doe@gmail.com", At, "Africa/Nairobi")),
+        ["GoogleLinked"] = Render(new GoogleLinked(
+            Guid.Empty,
+            At,
+            "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
+            "Africa/Nairobi")),
         ["InviteSent"] = Render(new InviteSent(
             "jane.doe@gmail.com",
             Guid.Empty,
@@ -65,7 +70,15 @@ public class EmailSampleTests
             "Africa/Nairobi")),
         ["PasswordChanged-Reset"] = Render(new PasswordChanged(
             Guid.Empty, PasswordChangeHow.Reset, At, UserAgent: null, "Africa/Nairobi")),
-        ["ResetPassword"] = Render(new ResetPassword(Guid.Empty, "ana-waweru") { Token = SampleToken }),
+        ["PasswordChanged-AddedByReset"] = Render(new PasswordChanged(
+            Guid.Empty, PasswordChangeHow.AddedByReset, At, UserAgent: null, "Africa/Nairobi")),
+        ["ResetPassword"] = Render(new ResetPassword(Guid.Empty, "ana-waweru", ResetPasswordNote.None) { Token = SampleToken }),
+        ["ResetPassword-GoogleStaysLinked"] = Render(new ResetPassword(
+            Guid.Empty, "ana-waweru", ResetPasswordNote.GoogleStaysLinked)
+        { Token = SampleToken }),
+        ["ResetPassword-AddsPassword"] = Render(new ResetPassword(
+            Guid.Empty, "ana-waweru", ResetPasswordNote.AddsPassword)
+        { Token = SampleToken }),
         ["VerifyEmail"] = Render(new VerifyEmail(Guid.Empty) { Token = SampleToken })
     };
 

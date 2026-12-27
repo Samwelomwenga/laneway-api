@@ -10,16 +10,18 @@ public static class PasswordChangedEmail
         var when = MessageFacts.When(message.At, message.TimeZone);
         if (message.How == PasswordChangeHow.Reset)
         {
-            return new EmailBody(
+            return ByEmailedLink(
                 "Your Laneway password was reset",
-                [
-                    new Paragraph(
-                        $"Your password was reset on {when} using a link sent to this email. We signed you out everywhere."),
-                    new Paragraph(
-                        "If this wasn't you, someone can read your email. Secure it, then reset your password:"),
-                    new ButtonLink("Reset your password", links.To(AppRoutes.ForgotPassword)),
-                    new Footnote(EmailLayout.AccountFooter)
-                ]);
+                $"Your password was reset on {when} using a link sent to this email. We signed you out everywhere.",
+                links);
+        }
+
+        if (message.How == PasswordChangeHow.AddedByReset)
+        {
+            return ByEmailedLink(
+                "A password was added to your Laneway account",
+                $"A password was added on {when} using a link sent to this email. We signed you out everywhere. You can still sign in with Google.",
+                links);
         }
 
         var (browser, system) = MessageFacts.Browser(message.UserAgent ?? string.Empty);
@@ -33,4 +35,14 @@ public static class PasswordChangedEmail
                 new Footnote(EmailLayout.AccountFooter)
             ]);
     }
+
+    private static EmailBody ByEmailedLink(string subject, string opening, AppLinks links) =>
+        new(
+            subject,
+            [
+                new Paragraph(opening),
+                new Paragraph("If this wasn't you, someone can read your email. Secure it, then reset your password:"),
+                new ButtonLink("Reset your password", links.To(AppRoutes.ForgotPassword)),
+                new Footnote(EmailLayout.AccountFooter)
+            ]);
 }

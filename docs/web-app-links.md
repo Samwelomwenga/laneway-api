@@ -7,7 +7,7 @@ Every link Laneway puts in an email points at a page in the web app. This file l
 | Route | Fragment | The page calls | Sent in |
 |---|---|---|---|
 | `/verify-email` | `token` | `POST /api/v1/auth/verify-email {token}` | `VerifyEmail` |
-| `/forgot-password` | none | `POST /api/v1/auth/forgot-password {email}` | `PasswordChanged` |
+| `/forgot-password` | none | `POST /api/v1/auth/forgot-password {email}` | `PasswordChanged`, `GoogleLinked` |
 | `/reset-password` | `token` | `POST /api/v1/auth/reset-password {token, newPassword}` | `ResetPassword` |
 | `/confirm-email-change` | `token` | `POST /api/v1/auth/confirm-email-change {token}` | `ConfirmEmailChange` |
 | `/undo-email-change` | `token` | `POST /api/v1/auth/undo-email-change {token, recentPassword, newPassword}` | `EmailChanged` |
@@ -22,12 +22,12 @@ Every link Laneway puts in an email points at a page in the web app. This file l
 - The page reads the token, then clears the fragment with `history.replaceState` before doing anything else.
 - The page calls the API only after the user clicks a button. Mail scanners open links to check them, and a call on page load would spend the token.
 - The page sets `Referrer-Policy: same-origin`. That sends no Referer to other origins, and the token rides in the fragment, which never enters one. `same-origin` keeps a real `Origin` on the page's writes, which `CsrfCheck` reads.
-- The verify call answers like sign-in. It sets the access and refresh cookies, so the page signs the user in. A 400 `invalidToken` means the link was used, replaced by a newer one, or more than 24 hours old.
-- The reset call answers 204 and signs nobody in, so the page sends the user to sign in with the new password. A 400 `invalidToken` means the link was used, replaced by a newer one, voided by an email change or an undo, or more than 1 hour old. Any other 400 is the password policy refusing `newPassword`. The link still works, so the page lets the user pick another.
+- The verify call answers like sign-in. It sets the access and refresh cookies, so the page signs the user in. If the browser already had a session, that one ends, even when it belongs to another user. A 400 `invalidToken` means the link was used, replaced by a newer one, or more than 24 hours old, and the browser's session stays.
+- The reset call answers 204 and signs nobody in, so the page sends the user to sign in with the new password. It works the same for a user who had no password. A 400 `invalidToken` means the link was used, replaced by a newer one, voided by an email change or an undo, or more than 1 hour old. Any other 400 is the password policy refusing `newPassword`. The link still works, so the page lets the user pick another.
 - The confirm call answers 204 and signs nobody in. Sessions that were signed in stay signed in, so the page tells the user to use the new address next time. A 400 `invalidToken` means the link was used, replaced by a newer request, cancelled by a password reset or an undo, or more than 24 hours old. A 409 `duplicate` means another user proved that address after the request, and nothing changed.
 - The unsubscribe call answers 204, signs nobody in, and needs no sign-in. From then on Laneway sends no invite email to that address. Every other email still goes out. A repeat click answers 204 too. A 400 `invalidToken` means the link was altered or the API's Data Protection keys changed since it went out. The link doesn't expire.
 - The delete confirm page calls preview when the user clicks to open the request, not on load. Preview answers 200 with `email`, `deletionDate`, `soleMemberWorkspaces`, `soleAdminWorkspaces`, and `soleAdminBoards`, and leaves the link usable. Each place is `{id, name}`. The confirm call answers 204, signs nobody in, ends every session, and starts Pending deletion. A 409 `lastAdmin` names the places that block it, and the link still works, so the user can hand off and come back within the hour. A 400 `invalidToken` means the link was used, replaced by a newer one, more than 1 hour old, or the user is already pending deletion.
-- The undo page asks for a password the user had on Laneway in the last week and a new one. The call answers 204, signs nobody in, and ends every session, so the page sends the user to sign in at the old address with the new password. A 400 `wrongPassword` on `recentPassword` means that password isn't recent. The 5th wrong one burns the link. A 400 on `newPassword` is the password policy, and the link still works. A 400 `invalidToken` means the link was used, burned by wrong passwords, voided by another undo, or more than 7 days old. A 409 `duplicate` means another user proved the old address since, and nothing changed.
+- The undo page asks for a password the user had on Laneway in the last week and a new one. The call answers 204, signs nobody in, and ends every session, so the page sends the user to sign in at the old address with the new password. It also removes a Google link made since the change. A 400 `wrongPassword` on `recentPassword` means that password isn't recent. The 5th wrong one burns the link. A 400 `noPassword` on `recentPassword` means the user has no password, and it uses up no try. A 400 on `newPassword` is the password policy, and the link still works. A 400 `invalidToken` means the link was used, burned by wrong passwords, voided by another undo, or more than 7 days old. A 409 `duplicate` means another user proved the old address since, and nothing changed.
 
 ## The forgot password page
 
@@ -39,7 +39,37 @@ An invite links to `/sign-up#email=…`, with the invited address in the fragmen
 
 ## The sign-in link in `DeletionScheduled`
 
-Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so only the password signs the user in. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every signed-in route but `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `GET` and `POST /api/v1/data-export`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
+Asking to be deleted sends `DeletionScheduled` with the deletion date and a plain link to `/sign-in`. It carries no token, so the user signs in with their password or with Google. Sign-in works as usual during the 14 days. The session it starts gets `403 pendingDeletion`, with `data.deletionDate`, on every signed-in route but `GET /api/v1/profile`, `POST /api/v1/auth/cancel-deletion`, `GET` and `POST /api/v1/data-export`, sign-out, and sign-out everywhere. The profile carries `deletionDate` too, so the app shows "Your account will be deleted on <date>" from it. `POST /api/v1/auth/cancel-deletion` takes no body, answers 204, and clears the date. A password reset signs nobody in, so after one the user signs in here the same way.
+
+## Signing in with Google
+
+The sign-in page links to `/api/v1/auth/google/start?returnTo=…` as a plain link, not a `fetch`. `returnTo` is the path to open afterwards, up to 1,024 bytes. A longer one becomes `/`. The browser goes to Google and back, and the API ends the trip with a redirect:
+
+- Signed in: `returnTo`, with the session cookies set. If the browser already had a session, that one ends, even when it belongs to another user.
+- Not a user yet: `/sign-up/google`. See [the Google sign-up page](#the-google-sign-up-page).
+- Anything else: `/sign-in?googleError=…`, and the browser keeps the session it had.
+
+| `googleError` | What happened |
+|---|---|
+| `cancelled` | The user turned back at Google |
+| `emailNotVerified` | The user hasn't used their verification link yet. Offer the resend |
+| `emailInUse` | A user already has this email, and Google doesn't prove the person owns it. Tell them to sign in with their password |
+| `tooManyRequests` | A rate limit refused the start or the callback |
+| `failed` | Anything else. The log has the reason |
+
+The URL never carries an email address.
+
+## The Google sign-up page
+
+`/sign-up/google` finishes a sign-up that started at Google.
+
+- On load it calls `GET /api/v1/auth/google/sign-up`, which answers 200 with `email`, `emailTrusted`, `firstName`, `lastName`, `photoUrl`, and `returnTo`. The names and `photoUrl` can be null. The email isn't a field, because the API takes it from the ticket.
+- It then calls `POST /api/v1/auth/google/sign-up {username, firstName, lastName, language, timeZone, termsVersion, ageConfirmed, keepPhoto}`. Send `keepPhoto: false` when the user removed the photo. Without it, the API keeps the photo.
+- A 200 means the user is signed in, so the page opens `returnTo`. A 202 has no `data` and sets no session. Laneway emailed a verification link, so the page goes to `/check-your-email`. `emailTrusted` tells the page which to expect.
+- A 401 `noGoogleSignUp` from either call means the ticket is missing or over 30 minutes old. Refreshing the session doesn't help. The user starts again with Google.
+- A 409 `duplicate` with no field means someone took the Google identity or the email meanwhile. The user starts again with Google, and the notice can't say it timed out.
+- The username checker answers `false` for a name held by the unverified user this sign-up replaces, but the POST accepts it. Show the checker's answer as a hint and don't block the button on it.
+- A 409 `duplicate` on `username`, or any 400, keeps the ticket, so the user can fix the field and send it again.
 
 ## The public delete page
 

@@ -6,11 +6,19 @@ public static class AuthCookies
 
     public const string Refresh = "__Host-Http-lnw_refresh";
 
+    public const string GoogleFlowCookie = "__Host-Http-lnw_google_flow";
+
+    public const string GoogleSignUpCookie = "__Host-Http-lnw_google_sign_up";
+
     public static readonly TimeSpan AccessMaxAge = AccessTokens.Lifetime - TimeSpan.FromSeconds(60);
 
     public static string? ReadAccess(HttpRequest request) => Read(request, Access);
 
     public static string? ReadRefresh(HttpRequest request) => Read(request, Refresh);
+
+    public static string? ReadGoogleFlow(HttpRequest request) => Read(request, GoogleFlowCookie);
+
+    public static string? ReadGoogleSignUp(HttpRequest request) => Read(request, GoogleSignUpCookie);
 
     public static bool AnyOn(HttpRequest request)
     {
@@ -32,6 +40,44 @@ public static class AuthCookies
         if (change.Refresh is { } refresh)
         {
             response.Cookies.Append(Refresh, refresh, Options(change.RefreshMaxAge));
+        }
+    }
+
+    public static void WriteGoogleFlow(HttpResponse response, string value)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        response.Cookies.Append(GoogleFlowCookie, value, Options(GoogleFlow.Lifetime));
+    }
+
+    public static void ClearGoogleFlow(HttpResponse response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        response.Cookies.Append(GoogleFlowCookie, string.Empty, Options(TimeSpan.Zero));
+    }
+
+    public static void WriteGoogleSignUp(HttpResponse response, string value)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        response.Cookies.Append(GoogleSignUpCookie, value, Options(GoogleSignUpTicket.Lifetime));
+    }
+
+    public static void ClearGoogleSignUp(HttpResponse response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        response.Cookies.Append(GoogleSignUpCookie, string.Empty, Options(TimeSpan.Zero));
+    }
+
+    public static void ClearOldGoogleSignUp(HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+
+        if (ReadGoogleSignUp(http.Request) is not null)
+        {
+            ClearGoogleSignUp(http.Response);
         }
     }
 

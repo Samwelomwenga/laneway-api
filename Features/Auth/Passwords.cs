@@ -35,11 +35,17 @@ public sealed class Passwords
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        return _hasher.VerifyHashedPassword(user, user.PasswordHash, password) switch
+        if (user.PasswordHash is not { } hash)
         {
-            PasswordVerificationResult.Failed => new PasswordCheck(false, user.PasswordHash),
+            VerifyDummy(password);
+            return new PasswordCheck(false, null);
+        }
+
+        return _hasher.VerifyHashedPassword(user, hash, password) switch
+        {
+            PasswordVerificationResult.Failed => new PasswordCheck(false, hash),
             PasswordVerificationResult.SuccessRehashNeeded => new PasswordCheck(true, Hash(password)),
-            _ => new PasswordCheck(true, user.PasswordHash)
+            _ => new PasswordCheck(true, hash)
         };
     }
 
@@ -49,4 +55,4 @@ public sealed class Passwords
     public void VerifyDummy(string password) => _hasher.VerifyHashedPassword(null!, _dummyHash, password);
 }
 
-public readonly record struct PasswordCheck(bool Matched, string HashToStore);
+public readonly record struct PasswordCheck(bool Matched, string? HashToStore);

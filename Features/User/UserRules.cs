@@ -44,7 +44,7 @@ public static class UserRules
         user.ProfilePictureUrl = profile.ProfilePictureUrl;
     }
 
-    public static void Replace(this User user, NewUser fields, string passwordHash, DateTime now)
+    public static void Replace(this User user, NewUser fields, string? passwordHash, DateTime now)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(fields);
@@ -63,7 +63,7 @@ public static class UserRules
         user.UpdatedBy = user.Id;
     }
 
-    public static User Create(NewUser fields, string passwordHash, DateTime now)
+    public static User Create(NewUser fields, string? passwordHash, DateTime now)
     {
         ArgumentNullException.ThrowIfNull(fields);
 

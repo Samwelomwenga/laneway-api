@@ -18,6 +18,8 @@ public static class AppRoutes
 
     public const string SignUp = "/sign-up";
 
+    public const string GoogleSignUp = "/sign-up/google";
+
     public const string UnsubscribeInvites = "/unsubscribe-invites";
 
     public const string ConfirmDeletion = "/delete-account/confirm";
@@ -26,6 +28,8 @@ public static class AppRoutes
 public sealed class AppLinks(IOptions<WebAppOptions> options)
 {
     public Uri To(string route) => new($"{options.Value.BaseUrl}{route}");
+
+    public Uri ToSignInError(string googleError) => To($"{AppRoutes.SignIn}?googleError={googleError}");
 
     public Uri To(string route, string token) => To(route, "token", token);
 

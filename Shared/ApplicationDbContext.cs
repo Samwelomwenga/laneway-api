@@ -36,6 +36,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<AuthToken> AuthTokens { get; set; }
     public DbSet<PasswordHistoryEntry> PasswordHistory { get; set; }
+    public DbSet<ExternalLogin> ExternalLogins { get; set; }
     public DbSet<TermsAcceptance> TermsAcceptances { get; set; }
     public DbSet<ExportRecord> ExportRecords { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
@@ -95,8 +96,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 .IsUnique()
                 .HasFilter("\"DeletedAt\" IS NULL");
             entity.Property(u => u.PasswordHash)
-                .HasColumnType("varchar(500)")
-                .IsRequired();
+                .HasColumnType("varchar(500)");
             entity.Property(u => u.PhoneNumber)
                 .HasColumnType($"varchar({FieldLimits.UserPhoneNumber})")
                 .HasDefaultValue(string.Empty);
@@ -183,6 +183,18 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
                 .HasForeignKey(h => h.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(h => new { h.UserId, h.ReplacedAt });
+        });
+
+        modelBuilder.Entity<ExternalLogin>(entity =>
+        {
+            entity.Property(l => l.Provider).HasColumnType("varchar(32)");
+            entity.Property(l => l.Subject).HasColumnType($"varchar({FieldLimits.ExternalLoginSubject})");
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(l => l.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(l => new { l.Provider, l.Subject }).IsUnique().HasDatabaseName(ExternalLogin.SubjectIndex);
+            entity.HasIndex(l => new { l.UserId, l.Provider }).IsUnique();
         });
 
         modelBuilder.Entity<TermsAcceptance>(entity =>

@@ -1,6 +1,6 @@
 # Invites convert on a verified address, with no token
 
-Adding someone by an email that no verified user has makes an invite instead of a member. The invite email carries no token. It links to sign-up with the address filled in. The invite becomes a membership when a user proves they own that exact address, either by using the sign-up verification link or by confirming a change to it. Every pending invite for the address converts in the same transaction. Signing up with another address attaches nothing, so the person asks the inviter to invite that address instead.
+Adding someone by an email that no verified user has makes an invite instead of a member. The invite email carries no token. It links to sign-up with the address filled in. The invite becomes a membership when a user proves they own that exact address, by using the sign-up verification link, by signing up with Google on a trusted Google email, or by confirming a change to it. Every pending invite for the address converts in the same transaction. Signing up with another address attaches nothing, so the person asks the inviter to invite that address instead.
 
 Adding by email still tells the inviter whether the address has an account. A verified user comes back `active`, and anyone else `invited`. Laneway accepts that. Only someone who may add members can ask, and the `add-member` limit plus a cap of 50 invite emails per inviter per 24 hours bound it. ASVS 6.3.8 is L3, and Laneway targets L2.
 

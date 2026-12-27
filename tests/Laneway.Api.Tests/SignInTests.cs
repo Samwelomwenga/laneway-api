@@ -104,6 +104,23 @@ public class SignInTests : ApiTests
     }
 
     [Fact]
+    public async Task A_user_with_no_password_gets_the_wrong_password_401_and_no_counted_failure()
+    {
+        await RemovePasswordAsync(ActorId);
+
+        using var none = await SignInAsync(ActorUser.User.Email, TestUser.Password);
+        using var unknown = await SignInAsync("nobody@example.com", TestUser.Password);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, none.StatusCode);
+        Assert.Equal(await unknown.Content.ReadAsStringAsync(), await none.Content.ReadAsStringAsync());
+        Assert.Equal((0, null), await FromDatabaseAsync(async database =>
+        {
+            var user = await database.Users.AsNoTracking().SingleAsync(u => u.Id == ActorId);
+            return (user.FailedSignInCount, user.LastFailedSignInAt);
+        }));
+    }
+
+    [Fact]
     public async Task A_failed_sign_in_logs_the_user_or_that_no_account_matched_and_never_the_email()
     {
         using var unknown = await SignInAsync("nobody@example.com", TestUser.Password);
@@ -294,7 +311,7 @@ public class SignInTests : ApiTests
     private Task<int> StoredIterationCountAsync(Guid userId) =>
         FromDatabaseAsync(async database =>
         {
-            var hash = await database.Users.Where(user => user.Id == userId).Select(user => user.PasswordHash).SingleAsync();
+            var hash = await database.Users.Where(user => user.Id == userId).Select(user => user.PasswordHash!).SingleAsync();
             return (int)BinaryPrimitives.ReadUInt32BigEndian(Convert.FromBase64String(hash).AsSpan(5, 4));
         });
 }

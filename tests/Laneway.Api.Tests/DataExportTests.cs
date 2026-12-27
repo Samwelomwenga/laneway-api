@@ -69,7 +69,7 @@ public class DataExportTests : ApiTests
         var everything = string.Concat(zip.Where(pair => pair.Key.EndsWith(".json", StringComparison.Ordinal))
             .Select(pair => Encoding.UTF8.GetString(pair.Value)));
         var hash = await FromDatabaseAsync(database =>
-            database.Users.Where(u => u.Id == ActorId).Select(u => u.PasswordHash).SingleAsync());
+            database.Users.Where(u => u.Id == ActorId).Select(u => u.PasswordHash!).SingleAsync());
         Assert.DoesNotContain(hash, everything, StringComparison.Ordinal);
         Assert.DoesNotContain(ActorId.ToString(), everything, StringComparison.Ordinal);
         Assert.DoesNotContain(other.Id.ToString(), everything, StringComparison.Ordinal);
@@ -124,6 +124,30 @@ public class DataExportTests : ApiTests
                 .Where(d => d.Type == MessageType.DataDownloaded)
                 .Select(d => d.UserId)
                 .ToListAsync()));
+    }
+
+    [Fact]
+    public async Task The_export_says_when_the_user_has_no_password()
+    {
+        await RemovePasswordAsync(ActorId);
+
+        var contents = await FromDatabaseAsync(database =>
+            new ExportReader(database).ReadAsync(ActorId, Random.Shared, CancellationToken.None));
+
+        Assert.False(contents.Profile.PasswordSet);
+    }
+
+    [Fact]
+    public async Task The_export_lists_the_users_google_link()
+    {
+        await LinkGoogleAsync(ActorId, "actor-sub");
+        await LinkGoogleAsync((await CreateUserAsync()).Id, "other-sub");
+
+        var contents = await FromDatabaseAsync(database =>
+            new ExportReader(database).ReadAsync(ActorId, Random.Shared, CancellationToken.None));
+
+        Assert.Equal(
+            ("actor-sub", StoredNow()), (contents.Profile.GoogleAccountId, contents.Profile.GoogleLinkedAt));
     }
 
     [Fact]

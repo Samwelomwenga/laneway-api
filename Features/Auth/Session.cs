@@ -19,15 +19,6 @@ public class Session
 
     public static Session Start(Guid userId, string? userAgent, DateTime now)
     {
-        var agent = userAgent ?? string.Empty;
-        if (agent.Length > FieldLimits.SessionUserAgent)
-        {
-            var end = char.IsHighSurrogate(agent[FieldLimits.SessionUserAgent - 1])
-                ? FieldLimits.SessionUserAgent - 1
-                : FieldLimits.SessionUserAgent;
-            agent = agent[..end];
-        }
-
         return new Session
         {
             Id = Guid.NewGuid(),
@@ -35,7 +26,7 @@ public class Session
             CreatedAt = now,
             LastUsedAt = now,
             ExpiresAt = now + AbsoluteLifetime,
-            UserAgent = agent
+            UserAgent = (userAgent ?? string.Empty).CutTo(FieldLimits.SessionUserAgent)
         };
     }
 
@@ -62,5 +53,6 @@ public enum SessionEndReason
     TokenReused,
     PasswordReset,
     EmailChangeUndone,
-    DeletionRequested
+    DeletionRequested,
+    Replaced
 }

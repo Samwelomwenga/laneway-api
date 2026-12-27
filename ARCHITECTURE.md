@@ -6,7 +6,7 @@ This page is a map of the code. It names the folders, the path a request takes, 
 
 Laneway is one ASP.NET Core app on .NET 10 with one PostgreSQL database. It has no message broker and no second service. Background work runs in hosted services inside the same process, and the database is the queue.
 
-A request goes through a controller, a service, and EF Core. The controller binds the body to a DTO and maps it to a write record. The service checks who may do it, checks the rules, and saves everything in one transaction. The response always comes back in the same envelope.
+A request goes through a controller, a service, and EF Core. The controller binds the body to a DTO and maps it to a write record. The service checks who may do it, checks the rules, and saves everything in one transaction. The response comes back in the same envelope, with two exceptions listed under One envelope below.
 
 ```mermaid
 flowchart LR
@@ -81,11 +81,12 @@ These hold everywhere in the code today.
 - **A change and its activity entry commit together.** A service opens a transaction, writes the change, adds the activity entry through `ActivityWriter`, and commits once.
 - **A position is only an order.** `Placements` turns `top`, `bottom`, or a `before` or `after` neighbor into a number with gaps of 65536 between items. Placing locks the board and list rows first, so two moves at once can't land on the same spot.
 - **Archived items are read-only.** Writes to an archived item, or creates under one, fail with an error from `ArchiveErrors`.
-- **One envelope.** Every response, success or error, is an `ApiResponse<T>` with `success`, `message`, `data`, `statusCode`, and `errors`. The one exception is the data export's zip. Its refusals still come in the envelope, before the first byte.
+- **One envelope.** Every response, success or error, is an `ApiResponse<T>` with `success`, `message`, `data`, `statusCode`, and `errors`. There are two exceptions. The data export answers with a zip, and its refusals still come in the envelope, before the first byte. The Google start and callback are full page loads, so they answer with a redirect, for a failure or a rate limit refusal too. Only an unexpected error still gets the 500 envelope.
 
 ## Cross-cutting concerns
 
 - **Background work.** `CopyJobWorker` runs list and board copies, [ADR 0003](docs/adr/0003-list-and-board-copies-run-as-background-jobs.md). `DeliveryWorker` sends queued email through Brevo. `SessionSweeper`, `AuthSweeper`, and `InviteSweeper` delete expired rows. `DeletedPlaceSweeper` deletes a deleted workspace's or board's activity and former readers 90 days after the deletion. `ExportRecordSweeper` deletes export records a year after the export. `AccountPurger` erases each user past their deletion date, one transaction per user. `ErasureWorker` then asks Brevo to delete that address's email logs, and retries for up to 30 days. It also writes each deletion request and cancel to the erasure ledger in Supabase, which the purger replays on its first run after a start, [ADR 0018](docs/adr/0018-the-erasure-ledger-lives-outside-postgres.md). `PendingObjectDrainer` deletes storage objects queued for deletion and retries a failed batch on its next run. [docs/security/retention.md](docs/security/retention.md) says how long each store keeps personal data and which of these removes it.
 - **Data protection.** [docs/security/data-protection.md](docs/security/data-protection.md) holds the controller's records under the Kenya Data Protection Act: the transfer record, the balancing tests, and the rights procedure.
+- **Sign-in and sessions.** [docs/security/sign-in.md](docs/security/sign-in.md) lists the ways to sign in, their controls, and what ends a session.
 - **Rate limits.** `Features/Auth/RateLimits.cs`. [docs/security/rate-limits.md](docs/security/rate-limits.md) lists each limit.
 - **Telemetry.** Serilog in front of the OpenTelemetry SDK, [ADR 0011](docs/adr/0011-serilog-in-front-of-the-otel-sdk.md). [docs/security/logging-inventory.md](docs/security/logging-inventory.md) lists what gets logged and what never does.
