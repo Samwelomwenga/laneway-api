@@ -26,7 +26,12 @@ public enum GoogleFailure
     EmailInUse,
     IdentityLinked,
     UserLinked,
+    LinkedElsewhere,
+    WrongAccount,
+    SessionMismatch,
     UnusableEmail,
+    UndoLinkExpired,
+    OldEmailTaken,
     MissingTicket,
     ExpiredTicket
 }

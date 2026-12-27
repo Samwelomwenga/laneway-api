@@ -286,7 +286,4 @@ public class GoogleSignInTests : GoogleFlowTests
             ["google-flow", "google-flow", "google-flow"],
             LogsOf(AuthLog.Category, "RateLimited").Select(log => log.GetStructuredStateValue("policy")));
     }
-
-    private Task<Session> SessionAsync(Guid sid) =>
-        FromDatabaseAsync(database => database.Sessions.AsNoTracking().SingleAsync(s => s.Id == sid));
 }

@@ -1,0 +1,9 @@
+Laneway
+
+Google was linked to your Laneway account on 20 October 2026 at 14:05 East Africa Time from Firefox on Linux. The Google account is j•••@g•••.com.
+
+If this wasn't you, someone knows your password. Reset it now, then sign in and unlink Google in settings. A reset alone doesn't unlink it.
+
+https://app.laneway.example/forgot-password
+
+You got this email because it belongs to a Laneway account.

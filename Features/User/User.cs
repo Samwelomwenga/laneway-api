@@ -24,6 +24,13 @@ public class User : BaseEntity
     public required string Username { get; set; }
     public required string Email { get; set; }
     public required string? PasswordHash { get; set; }
+
+    /// <summary>
+    /// When the user added a password from a signed-in session. Null when they signed up with one, or set theirs
+    /// through a link sent to their email, since that proves they hold the address.
+    /// </summary>
+    public DateTime? PasswordAddedAt { get; set; }
+
     public string? PhoneNumber { get; set; }
     public Uri? ProfilePictureUrl { get; set; }
     public string? Bio { get; set; }

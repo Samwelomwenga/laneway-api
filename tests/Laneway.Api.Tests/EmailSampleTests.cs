@@ -39,8 +39,11 @@ public class EmailSampleTests
     {
         ["ConfirmDeletion"] = Render(new ConfirmDeletion(Guid.Empty) { Token = SampleToken }),
         ["ConfirmEmailChange"] = Render(new ConfirmEmailChange("ana-waweru", "jane.doe@gmail.com") { Token = SampleToken }),
-        ["DataDownloaded"] = Render(new DataDownloaded(Guid.Empty, At, "Africa/Nairobi")),
-        ["DeletionScheduled"] = Render(new DeletionScheduled(Guid.Empty, At, "Africa/Nairobi")),
+        ["DataDownloaded"] = Render(new DataDownloaded(Guid.Empty, At, "Africa/Nairobi", NoPassword: false)),
+        ["DataDownloaded-NoPassword"] = Render(new DataDownloaded(Guid.Empty, At, "Africa/Nairobi", NoPassword: true)),
+        ["DeletionScheduled"] = Render(new DeletionScheduled(Guid.Empty, At, "Africa/Nairobi", NoPassword: false)),
+        ["DeletionScheduled-NoPassword"] = Render(new DeletionScheduled(
+            Guid.Empty, At, "Africa/Nairobi", NoPassword: true)),
         ["EmailChanged"] = Render(new EmailChanged(
             "ana@example.com",
             "jane.doe@gmail.com",
@@ -48,8 +51,31 @@ public class EmailSampleTests
             "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
             "Africa/Nairobi")
         { Token = SampleToken }),
+        ["EmailChanged-UndoWithGoogle"] = Render(new EmailChanged(
+            "ana@example.com",
+            "jane.doe@gmail.com",
+            At,
+            "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
+            "Africa/Nairobi",
+            UndoWithGoogle: true)
+        { Token = SampleToken }),
         ["EmailChangeUndone"] = Render(new EmailChangeUndone("jane.doe@gmail.com", At, "Africa/Nairobi")),
+        ["EmailChangeUndone-GoogleStaysLinked"] = Render(new EmailChangeUndone(
+            "jane.doe@gmail.com", At, "Africa/Nairobi", EmailUndoneBy.PasswordWithGoogleLinked)),
+        ["EmailChangeUndone-ByGoogle"] = Render(new EmailChangeUndone(
+            "jane.doe@gmail.com", At, "Africa/Nairobi", EmailUndoneBy.Google)),
         ["GoogleLinked"] = Render(new GoogleLinked(
+            Guid.Empty,
+            At,
+            "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
+            "Africa/Nairobi")),
+        ["GoogleLinked-FromSettings"] = Render(new GoogleLinked(
+            Guid.Empty,
+            At,
+            "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
+            "Africa/Nairobi",
+            MaskedAddress: "j•••@g•••.com")),
+        ["GoogleUnlinked"] = Render(new GoogleUnlinked(
             Guid.Empty,
             At,
             "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
@@ -72,6 +98,12 @@ public class EmailSampleTests
             Guid.Empty, PasswordChangeHow.Reset, At, UserAgent: null, "Africa/Nairobi")),
         ["PasswordChanged-AddedByReset"] = Render(new PasswordChanged(
             Guid.Empty, PasswordChangeHow.AddedByReset, At, UserAgent: null, "Africa/Nairobi")),
+        ["PasswordChanged-Added"] = Render(new PasswordChanged(
+            Guid.Empty,
+            PasswordChangeHow.Added,
+            At,
+            "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
+            "Africa/Nairobi")),
         ["ResetPassword"] = Render(new ResetPassword(Guid.Empty, "ana-waweru", ResetPasswordNote.None) { Token = SampleToken }),
         ["ResetPassword-GoogleStaysLinked"] = Render(new ResetPassword(
             Guid.Empty, "ana-waweru", ResetPasswordNote.GoogleStaysLinked)

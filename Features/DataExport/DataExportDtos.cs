@@ -19,6 +19,7 @@ public sealed record ExportProfile(
     DateTime? DeletionDate,
     bool PasswordSet,
     DateTime? PasswordLastChangedAt,
+    DateTime? PasswordAddedAt,
     string? GoogleAccountId,
     DateTime? GoogleLinkedAt,
     int FailedSignInCount,

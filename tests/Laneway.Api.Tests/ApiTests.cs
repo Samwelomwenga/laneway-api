@@ -314,6 +314,11 @@ public abstract class ApiTests : IAsyncLifetime
             return database.SaveChangesAsync();
         });
 
+    protected Task ConfirmWithGoogleAsync(Guid sessionId) =>
+        FromDatabaseAsync(database => database.Sessions
+            .Where(session => session.Id == sessionId)
+            .ExecuteUpdateAsync(set => set.SetProperty(session => session.GoogleConfirmedAt, StoredNow())));
+
     protected Task SuppressAsync(string email) =>
         FromDatabaseAsync(database =>
         {
@@ -418,6 +423,23 @@ public abstract class ApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         return new TestUser((await response.ReadEnvelope<UserDto>()).Data!, session.Id, token);
+    }
+
+    protected async IAsyncEnumerable<(SignedInRoute Route, Guid UserId)> WithinPasswordCheckLimitAsync(
+        IEnumerable<SignedInRoute> routes, Func<Guid, Task> prepareUser)
+    {
+        ArgumentNullException.ThrowIfNull(prepareUser);
+
+        const int passwordChecksPerMinute = 5;
+        foreach (var chunk in routes.Chunk(passwordChecksPerMinute))
+        {
+            var user = await CreateUserAsync();
+            await prepareUser(user.Id);
+            foreach (var route in chunk)
+            {
+                yield return (route, user.Id);
+            }
+        }
     }
 
     protected DateTime StoredNow()

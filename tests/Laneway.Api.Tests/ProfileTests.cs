@@ -24,6 +24,14 @@ public class ProfileTests : ApiTests
         Assert.Equal(other.User.Email, profile.Email);
         Assert.Equal(other.Id, Assert.Single(profile.Accounts).UserId);
         Assert.Equal((null, null), (profile.PendingEmail, profile.PendingEmailExpiresAt));
+        Assert.Equal((true, null), (profile.HasPassword, profile.GoogleLinkedAt));
+
+        await LinkGoogleAsync(other.Id);
+        await RemovePasswordAsync(other.Id);
+        using var googleOnly = await GetAsync("/api/v1/profile", other);
+
+        var changed = (await googleOnly.ReadEnvelope<UserDto>()).Data!;
+        Assert.Equal((false, StoredNow()), (changed.HasPassword, changed.GoogleLinkedAt));
     }
 
     [Fact]

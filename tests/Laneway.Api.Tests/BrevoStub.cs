@@ -245,7 +245,7 @@ internal sealed record BrevoSend(
             var at = line.IndexOf(prefix, StringComparison.Ordinal);
             if (at >= 0)
             {
-                return Uri.UnescapeDataString(line[(at + prefix.Length)..].Trim());
+                return Uri.UnescapeDataString(line[(at + prefix.Length)..].Split('&')[0].Trim());
             }
         }
 

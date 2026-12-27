@@ -38,50 +38,64 @@ public sealed class DataExportService(
     {
         ArgumentNullException.ThrowIfNull(write);
 
-        var check = await auth.CheckPasswordAsync(userId, sessionId, write.Password, PasswordCheckedEndpoint.DataExport);
-        if (!check.Response.Success)
+        var held = new List<IDisposable>();
+        try
         {
-            var refused = check.Response;
-            return new DataExportStart(
-                ApiResponse<object?>.ErrorResponse(refused.Message, refused.StatusCode, refused.Errors),
-                check.RetryAfter,
-                null);
-        }
+            var reply = await auth.WithProofAsync(
+                userId,
+                sessionId,
+                write.Password,
+                PasswordCheckedEndpoint.DataExport,
+                (_, _) => ReserveAsync(userId, held, token));
+            if (!reply.Response.Success)
+            {
+                Release(held);
+                var refused = reply.Response;
+                return new DataExportStart(
+                    ApiResponse<object?>.ErrorResponse(refused.Message, refused.StatusCode, refused.Errors),
+                    reply.RetryAfter,
+                    null);
+            }
 
+            var contents = await new ExportReader(context).ReadAsync(userId, Random.Shared, token);
+            return new DataExportStart(null, null, new DataExportRun(context, messages, files, time, userId, contents, held));
+        }
+        catch
+        {
+            Release(held);
+            throw;
+        }
+    }
+
+    private async Task<AuthReply<bool>> ReserveAsync(Guid userId, List<IDisposable> held, CancellationToken token)
+    {
         if (slots.TryHold(userId) is not { } hold)
         {
             return Refuse(Running, StatusCodes.Status409Conflict, ErrorCodes.ExportRunning, retryAfter: null);
         }
 
-        IDisposable? slot = null;
-        try
+        held.Add(hold);
+        if (await DailyRetryAfterAsync(userId, token) is { } wait)
         {
-            if (await DailyRetryAfterAsync(userId, token) is { } wait)
-            {
-                hold.Dispose();
-                return Refuse(TooMany, StatusCodes.Status429TooManyRequests, ErrorCodes.TooManyExports, wait);
-            }
-
-            slot = slots.TryTake();
-            if (slot is null)
-            {
-                hold.Dispose();
-                return Refuse(Busy, StatusCodes.Status503ServiceUnavailable, ErrorCodes.ExportsBusy, BusyRetryAfter);
-            }
-
-            var contents = await new ExportReader(context).ReadAsync(userId, Random.Shared, token);
-            return new DataExportStart(null, null, new DataExportRun(context, messages, files, time, userId, contents, [hold, slot]));
+            return Refuse(TooMany, StatusCodes.Status429TooManyRequests, ErrorCodes.TooManyExports, wait);
         }
-        catch
+
+        if (slots.TryTake() is not { } slot)
         {
-            slot?.Dispose();
-            hold.Dispose();
-            throw;
+            return Refuse(Busy, StatusCodes.Status503ServiceUnavailable, ErrorCodes.ExportsBusy, BusyRetryAfter);
         }
+
+        held.Add(slot);
+        return AuthReply.Of(ApiResponse<bool>.SuccessResponse(true, "Download reserved"));
     }
 
-    private static DataExportStart Refuse(string message, int status, string code, TimeSpan? retryAfter) =>
-        new(ApiResponse<object?>.ErrorResponse(message, status, [new ApiError(null, code, message)]), retryAfter, null);
+    private static void Release(List<IDisposable> held) => held.ForEach(release => release.Dispose());
+
+    private static AuthReply<bool> Refuse(string message, int status, string code, TimeSpan? retryAfter) =>
+        new(
+            ApiResponse<bool>.ErrorResponse(message, status, [new ApiError(null, code, message)]),
+            AuthCookiesChange.None,
+            retryAfter);
 
     public async Task<ApiResponse<DataExportStatusDto>> StatusAsync(Guid userId, CancellationToken token)
     {
@@ -137,7 +151,7 @@ public sealed class DataExportRun(
             Id = Guid.NewGuid(), UserId = userId, StartedAt = startedAt, FormatVersion = ExportLayout.FormatVersion
         };
         context.ExportRecords.Add(record);
-        messages.Add(new DataDownloaded(userId, startedAt, contents.Profile.TimeZone));
+        messages.Add(new DataDownloaded(userId, startedAt, contents.Profile.TimeZone, NoPassword: !contents.Profile.PasswordSet));
         await context.SaveChangesAsync(token);
 
         var entries = 0;

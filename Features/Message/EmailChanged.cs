@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Laneway.Api;
 
 public sealed record EmailChanged(
-    string OldEmail, string NewEmail, DateTime At, string? UserAgent, string TimeZone) : IMessage
+    string OldEmail, string NewEmail, DateTime At, string? UserAgent, string TimeZone, bool UndoWithGoogle = false) : IMessage
 {
     [JsonIgnore]
     public string Token { get; init; } = string.Empty;

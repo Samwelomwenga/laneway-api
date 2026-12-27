@@ -153,8 +153,10 @@ Auth events log under the `Laneway.Auth` category. Each has a fixed event id. Ev
 | 20 | `UsernameChanged` | Information | `sub` |
 | 21 | `SigningKeysLoaded` | Information | `kids`, `signingKid` |
 | 22 | `DeletionCancelled` | Information | `sub`, `sid` |
-| 23 | `GoogleFlowFailed` | Warning, or Information for `cancelled` | `reason`, and `sub` when the Google identity or its email points at a user |
-| 24 | `GoogleLinked` | Information | `sub` |
+| 23 | `GoogleFlowFailed` | Warning, or Information for `cancelled` | `reason`, and `sub` when the Google identity or its email points at a user, when a signed-in user asked for the confirmation or the link, or when the flow was for an undo |
+| 24 | `GoogleLinked` | Information | `sub`, and `sid` when the user linked it in settings |
+| 25 | `GoogleConfirmed` | Information | `sub`, and `sid` of the session it started |
+| 26 | `GoogleUnlinked` | Information | `sub`, `sid` |
 
 `reason` is one of `malformed`, `expired`, `unknownKey`, `invalidSignature`, `invalidAlgorithm`, `invalidType`, `invalidIssuer`, `invalidAudience`, `sessionEnded`, or `invalid`.
 
@@ -162,7 +164,7 @@ Auth events log under the `Laneway.Auth` category. Each has a fixed event id. Ev
 
 `RefreshSuperseded` is a refresh that lost a race inside the 10-second grace window. It ends nothing. `RefreshTokenReused` is a retired token back after that window, and a `SessionEnded` with `endReason` `TokenReused` follows it.
 
-`SessionEnded` logs when an action ends a session. A session that runs out logs nothing, because nothing happens at that moment. `endReason` is `SignedOut`, `SignedOutEverywhere`, `EndedFromSessionList`, `PasswordChanged`, `DeletionRequested`, `TokenReused`, `PasswordReset`, `EmailChangeUndone`, or `Replaced`. Sign-out everywhere, change password, password reset, undo email change, and asking to be deleted log one entry per session they end. `Replaced` is a sign-in or a used verification link that ended the session the browser already had. Its `sub` is the old session's user, who may not be the one signing in. Ending a session that already ended logs nothing.
+`SessionEnded` logs when an action ends a session. A session that runs out logs nothing, because nothing happens at that moment. `endReason` is `SignedOut`, `SignedOutEverywhere`, `EndedFromSessionList`, `PasswordChanged`, `DeletionRequested`, `TokenReused`, `PasswordReset`, `EmailChangeUndone`, `GoogleUnlinked`, or `Replaced`. Sign-out everywhere, change password, adding a password, unlinking Google, password reset, undo email change, and asking to be deleted log one entry per session they end. `Replaced` is a sign-in or a used verification link that ended the session the browser already had. Its `sub` is the old session's user, who may not be the one signing in. Ending a session that already ended logs nothing.
 
 `SignUp` logs when a sign-up, with a password or Google, creates a user or takes over an unverified one. A password sign-up whose address belongs to a verified user logs `MessageSkipped` instead. `AuthSweeper` runs hourly and logs nothing per row. It deletes expired token rows, deletes password history rows replaced more than 14 days ago, and hard-deletes users still unverified 7 days after their latest sign-up, in batches of 1,000. A failed sweep logs `SweepFailed`, listed under [Background jobs and cleanup](#background-jobs-and-cleanup). No session exists yet, so there is no `sid`. A Google sign-up on a trusted Google email signs the user in at once, so `SignInSucceeded` follows its `SignUp`. Using the verification link logs `SignInSucceeded` with the new session, and the counter tags it `succeeded`.
 
@@ -174,7 +176,7 @@ Auth events log under the `Laneway.Auth` category. Each has a fixed event id. Ev
 - `suppressed`: the address hard-bounced, marked mail as spam, or was blocked. Sign-up still creates or takes over the user.
 - `addressCapped`: the user already got 5 token emails in the last 24 hours. For change email, the new address already got 5 confirm emails in the last 24 hours, from any account. The request changed nothing. It logs at Warning, since that many to one address looks like mail-bombing.
 
-`CsrfRejected` is a request that failed a CSRF check. That covers sign-up, verification, sign-in, and refresh, plus any POST, PUT, or DELETE that carries an auth cookie and no `Authorization` header. `check` names the first one that failed: `header` when `X-Laneway-Csrf: 1` is missing, `origin` when `Origin` is neither the request's own origin nor in `Cors:AllowedOrigins`, or `fetch-site` when `Sec-Fetch-Site` is `cross-site`. The 403 body is the same for all three.
+`CsrfRejected` is a request that failed a CSRF check. That covers sign-up, verification, sign-in, refresh, starting a Google confirmation, a Google link, or an undo with Google, unlinking Google, adding a password, and the data export, plus any POST, PUT, or DELETE that carries an auth cookie and no `Authorization` header. `check` names the first one that failed: `header` when `X-Laneway-Csrf: 1` is missing, `origin` when `Origin` is neither the request's own origin nor in `Cors:AllowedOrigins`, or `fetch-site` when `Sec-Fetch-Site` is `cross-site`. The 403 body is the same for all three.
 
 An unverified user who sends the right password gets a 403 and logs `SignInFailed` with `blocked: false`. The counter tags that attempt `unverified`.
 
@@ -182,15 +184,15 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 
 `SignInFailed` has `blocked: true` when the user was in a sign-in block, whatever password they sent. An unknown email always has `blocked: false`. `SignInBlockStarted` logs when a block starts, on every 5th wrong password since the count last reset. `failureCount` is the count that started the block, and `blockedUntil` is when it ends. Attempts during a block don't add to the count. A successful sign-in resets the count, and so do 12 hours with no wrong password.
 
-`PasswordCheckFailed` is a wrong password, or any password during a sign-in block, sent to change password, change email, delete user, or the data export. `sid` is the session that sent it. A wrong password there counts toward the sign-in block, so it can also log `SignInBlockStarted`. `blocked: true` means the request got a 429 because a block was running. A wrong recent password sent to undo email change logs it with no `sid`, since no session sent it. It counts toward the sign-in block too. A running block never stops an undo, so there `blocked: true` only says a block was running. Change password, change email, delete user, the data export, and undo email change all answer a user with no password with a 400 `noPassword`. That logs nothing and counts nothing.
+`PasswordCheckFailed` is a wrong password, or any password during a sign-in block, sent to change password, change email, delete user, link or unlink Google, or the data export. `sid` is the session that sent it. A wrong password there counts toward the sign-in block, so it can also log `SignInBlockStarted`. `blocked: true` means the request got a 429 because a block was running. A wrong recent password sent to undo email change logs it with no `sid`, since no session sent it. It counts toward the sign-in block too. A running block never stops an undo, so there `blocked: true` only says a block was running. A user with no password who sends one gets a 400 `noPassword` from all of these but unlinking Google, which answers with a 409 `noPassword`. That logs nothing and counts nothing. If they send none and have no live Google confirmation, change email, delete user, and the data export answer with a 400 `requiresGoogleConfirmation`. So does adding a password with no live confirmation. That logs and counts nothing either.
 
-`PasswordChanged`, `DeletionRequested`, and `DeletionCancelled` log the action itself, with the `sid` when a session made it. `DeletionRequested` means the user is now pending deletion. Nothing is erased yet. `DeletionCancelled` logs only when a deletion date was cleared, so a cancel from a user who isn't pending logs nothing. A password reset logs `PasswordChanged` with no `sid`, since a link made the change and no session did. Confirming a delete link logs `DeletionRequested` with no `sid` for the same reason. `EmailChanged` logs when someone uses the confirm link, so it has no `sid` either. Asking for a change logs nothing, because nothing on the account changes yet. `EmailChanged` never logs either email. `EmailChangeUndone` logs when someone uses an undo link, with no `sid` and no email. It also covers the new password the undo sets and any Google link it removes, so no other event logs for those. It logs at Warning, since an undo means someone the owner didn't trust changed the address.
+`PasswordChanged`, `DeletionRequested`, and `DeletionCancelled` log the action itself, with the `sid` when a session made it. `DeletionRequested` means the user is now pending deletion. Nothing is erased yet. `DeletionCancelled` logs only when a deletion date was cleared, so a cancel from a user who isn't pending logs nothing. Adding a first password in settings logs `PasswordChanged` with its `sid`, the same as a change. A password reset logs `PasswordChanged` with no `sid`, since a link made the change and no session did. Confirming a delete link logs `DeletionRequested` with no `sid` for the same reason. `EmailChanged` logs when someone uses the confirm link, so it has no `sid` either. Asking for a change logs nothing, because nothing on the account changes yet. `EmailChanged` never logs either email. `EmailChangeUndone` logs when someone uses an undo link, with no `sid` and no email. An undo with a recent password and one with Google both log it. It also covers the password the undo sets or removes and any Google link it removes, so no other event logs for those. It logs at Warning, since an undo means someone the owner didn't trust changed the address.
 
 `UsernameChanged` logs a profile edit that changes the username. It never logs the old name or the new one. A put that keeps the name logs nothing. A sign-up that takes over an unverified user logs `SignUp`, not `UsernameChanged`, even when it brings a new username.
 
 `SigningKeysLoaded` logs once at startup. `kids` lists every id in `Auth:SigningKeys`, in order, and `signingKid` is key 0, the one that signs new tokens. Keys change only through a deploy, so this entry dates each rotation. It logs outside any request and has no `clientIp`.
 
-`GoogleFlowFailed` logs when the Google start or callback sends the browser back with a `googleError`, and when a Google sign-up answers 401 or its 409 for a taken identity or email. A 429 on either logs `RateLimited` instead. `sub` is Laneway's user id. Google's own `sub`, email, and name never reach a log. A user Google signs in logs `SignInSucceeded`, and the counter tags it `succeeded`. `reason` is one of these:
+`GoogleFlowFailed` logs when the Google start or callback sends the browser back with a `googleError`, when a Google confirmation, a link from settings, or an undo with Google can't start because Google didn't answer, and when a Google sign-up answers 401 or its 409 for a taken identity or email. A 429 on either logs `RateLimited` instead. `sub` is Laneway's user id. Google's own `sub`, email, and name never reach a log. A user Google signs in logs `SignInSucceeded`, and the counter tags it `succeeded`. `reason` is one of these:
 
 - `cancelled`: the user turned down Google's consent page.
 - `missingFlow`: the browser sent no flow cookie, or one Laneway can't decrypt.
@@ -204,15 +206,24 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 - `unknownKey`: a key Laneway hasn't fetched signed the ID token. Laneway then fetches Google's keys again, so the next try works if Google just changed them.
 - `malformedIdToken`, `invalidIssuer`, `invalidAudience`, `invalidAlgorithm`, `invalidSignature`, `expiredIdToken`, or `nonceMismatch`: the ID token failed that check. `malformedIdToken` covers a token reply Laneway can't read.
 - `unlinked`: the user with that Google link, or the verified user who held the email, was gone by the time Laneway locked them.
-- `unusableEmail`: Google sent no email, or one longer than Laneway stores, for an identity no user has linked.
+- `unusableEmail`: Google sent no email, or one longer than Laneway stores, for an identity no user has linked. A link from settings refuses only a missing email.
 - `missingTicket`: a Google sign-up request sent no ticket, or one Laneway can't decrypt.
 - `expiredTicket`: the sign-up ticket is over 30 minutes old.
 - `emailNotVerified`: the linked user hasn't verified their email.
 - `emailInUse`: a verified user holds the email, and it isn't a trusted Google email. On a Google sign-up it means a verified user took the email after the ticket went out, trusted or not. `sub` is that user.
 - `identityLinked`: another request linked that Google identity first. `sub` is the user this one tried to link. On a Google sign-up, `sub` is the user who has the link.
-- `userLinked`: the user who holds the email already has a different Google identity linked.
+- `linkedElsewhere`: a link from settings came back with a Google identity another user has linked. `sub` is the user who asked.
+- `userLinked`: the user who holds the email already has a different Google identity linked. From settings, it means the user got a Google link after they asked for this one.
+- `wrongAccount`: a Google confirmation or an undo came back with an identity other than the one linked to the user. `sub` is the user who asked, or the one the undo link belongs to.
+- `undoLinkExpired`: the undo link was used, voided, or ran out while the user was at Google. `sub` is the user the link belongs to.
+- `oldEmailTaken`: another user proved the old address while the user was at Google, so the undo can't restore it. `sub` is the user the link belongs to.
+- `sessionMismatch`: a Google confirmation or a link from settings came back to a browser without the session that asked, or after that session ended. `sub` is the user who asked.
 
-`GoogleLinked` logs when a Google sign-in on a trusted Google email links Google to the verified user who holds that email. A `SignInSucceeded` for the same user follows it.
+`GoogleLinked` logs when a Google sign-in on a trusted Google email links Google to the verified user who holds that email. A `SignInSucceeded` for the same user follows it. It also logs when a user links Google in settings, with the `sid` that asked. No sign-in follows that one.
+
+`GoogleUnlinked` logs when a user unlinks Google in settings. A `SessionEnded` with `endReason` `GoogleUnlinked` follows it for each other session the user had. An undone email change that removes a link logs only `EmailChangeUndone`.
+
+`GoogleConfirmed` logs when a user with no password confirms with Google. `SessionEnded` with `Replaced` for the old session comes just before it. A confirmation logs no `SignInSucceeded` and adds nothing to `sign_in.attempts`, because the user was already signed in.
 
 `RateLimited` logs a request that got a 429 from a rate limit, or a redirect in its place on the Google start and callback. `policy` is any policy in [Rate limits](rate-limits.md), such as `sign-in`, `email-request`, or `anonymous`. Only `password-check` and `signed-in` count by user, so only they log `sub`. The limits are in [Rate limits](rate-limits.md).
 
@@ -374,7 +385,7 @@ A `System.Diagnostics.Metrics` meter named `Laneway.Auth`. Counter tags hold onl
 |---|---|
 | `laneway.auth.sign_in.attempts` | `result`: `succeeded`, `wrong_password`, `unknown_account`, `blocked`, or `unverified` |
 | `laneway.auth.sign_in.blocks` | none |
-| `laneway.auth.password_check.failures` | `endpoint`: `change_password`, `change_email`, `delete_user`, `undo_email_change`, or `data_export`. `blocked`: `true` or `false` |
+| `laneway.auth.password_check.failures` | `endpoint`: `change_password`, `change_email`, `delete_user`, `undo_email_change`, `data_export`, `link_google`, or `unlink_google`. `blocked`: `true` or `false` |
 | `laneway.auth.breached_check.unavailable` | none |
 | `laneway.auth.refresh` | `result`: `rotated`, `superseded`, `reused`, or `rejected` |
 | `laneway.auth.csrf.rejections` | `check`: `header`, `origin`, or `fetch_site` |

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,7 +5,7 @@ namespace Laneway.Api;
 
 [ApiController]
 [Route("api/v1/auth")]
-public class AuthController : ApiControllerBase
+public class AuthController : AuthControllerBase
 {
     private readonly IAuthService _authService;
     private readonly Actor _actor;
@@ -138,6 +137,18 @@ public class AuthController : ApiControllerBase
             _actor.Id, _actor.SessionId, ChangePasswordWrite.Of(changePasswordDto)));
     }
 
+    [HttpPost("add-password")]
+    [RateLimited(RateLimits.PasswordCheck)]
+    [Authorize]
+    [CsrfChecked]
+    public async Task<ActionResult> AddPassword([FromBody] AddPasswordDto addPasswordDto)
+    {
+        ArgumentNullException.ThrowIfNull(addPasswordDto);
+
+        return Reply(await _authService.AddPasswordAsync(
+            _actor.Id, _actor.SessionId, Writes.Required(addPasswordDto.NewPassword, "newPassword")));
+    }
+
     [HttpPost("change-email")]
     [RateLimited(RateLimits.PasswordCheck)]
     [Authorize]
@@ -221,16 +232,5 @@ public class AuthController : ApiControllerBase
         ArgumentNullException.ThrowIfNull(tokenDto);
 
         return Reply(await _authService.ConfirmDeleteRequestAsync(Writes.Required(tokenDto.Token, "token")));
-    }
-
-    private ActionResult Reply<T>(AuthReply<T> reply)
-    {
-        AuthCookies.Write(Response, reply.Cookies);
-        if (reply.RetryAfter is { } retryAfter)
-        {
-            Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-        }
-
-        return ToActionResult(reply.Response);
     }
 }

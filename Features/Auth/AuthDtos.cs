@@ -40,6 +40,14 @@ public record GoogleSignUpDto
 public record GoogleSignUpPrefillDto(
     string Email, bool EmailTrusted, string? FirstName, string? LastName, Uri? PhotoUrl, string ReturnTo);
 
+public record GoogleConfirmDto(GoogleReturnPlace? ReturnTo);
+
+public record GoogleUndoDto(string? Token);
+
+public record GoogleUrlDto(Uri Url);
+
+public record UndoNeedsGoogleDto(DateTime UnlinkableAt);
+
 public record SignInDto
 (
     string? Email,
@@ -60,10 +68,20 @@ public record ChangePasswordDto
     public string? NewPassword { get; init; } = Passwords.Normalize(NewPassword);
 }
 
+public record AddPasswordDto(string? NewPassword)
+{
+    public string? NewPassword { get; init; } = Passwords.Normalize(NewPassword);
+}
+
+public record CurrentPasswordDto(string? Password)
+{
+    public string? Password { get; init; } = Passwords.Normalize(Password);
+}
+
 public record ChangeEmailDto
 (
-    string? Password,
-    string? NewEmail
+    string? NewEmail,
+    string? Password = null
 )
 {
     public string? Password { get; init; } = Passwords.Normalize(Password);
@@ -72,7 +90,7 @@ public record ChangeEmailDto
 
 public record DeleteUserDto
 (
-    string? Password
+    string? Password = null
 )
 {
     public string? Password { get; init; } = Passwords.Normalize(Password);

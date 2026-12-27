@@ -9,9 +9,9 @@ Every way to sign in to Laneway with the controls on it, and how a session lives
 `POST /api/v1/auth/sign-in` takes an email and a password.
 
 - The `sign-in` policy allows 10 tries per minute by IP. [Rate limits](rate-limits.md) has the details.
-- Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. It stops passwords only, so a blocked user can still sign in with Google. Wrong passwords given to change the password or email, undo an email change, delete the user, or export data count too. The count goes back to zero when the user signs in with their password or after 12 hours without a wrong password. A block doesn't end the user's sessions.
+- Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. It stops passwords only, so a blocked user can still sign in with Google. Wrong passwords given to change the password or email, undo an email change, delete the user, link or unlink Google, or export data count too. The count goes back to zero when the user signs in with their password or after 12 hours without a wrong password. A block doesn't end the user's sessions.
 - An unknown email, a wrong password, a user with no password, and a blocked user all get the same 401 `invalidCredentials`.
-- A sign-in try on a user with no password costs the same hash as a wrong password, and it never counts toward the block. Once verified, that user can set a first password through the reset link.
+- A sign-in try on a user with no password costs the same hash as a wrong password, and it never counts toward the block. Once verified, that user can set a first password through the reset link, or add one in settings after a [Google confirmation](#google-confirmation).
 - An unverified user with the right password gets 403 `emailNotVerified` and no session.
 - The request must pass `CsrfCheck`.
 
@@ -54,6 +54,61 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 - The API deletes the ticket after a sign-up and after that 409. A taken username or a refused field keeps it.
 - The POST shares the `sign-up` policy with password sign-up, 10 per hour by IP, and must pass `CsrfCheck`.
 
+### Google confirmation
+
+`POST /api/v1/auth/google/confirm` starts a trip to Google that proves a signed-in user with no password is still the one there. It returns Google's URL, and the same callback takes the browser back. It starts a new session, which is why this page lists it.
+
+- Only a user with no password can start one. A user who has a password gives the password, and gets a 409 `hasPassword` here. When Laneway can't reach Google, the answer is a 503 `googleUnavailable`.
+- The request must pass `CsrfCheck`. It counts under `signed-in` only, since it takes no secret to guess.
+- It's open before the user accepts new terms and while they're pending deletion, because the data export is.
+- The flow cookie names the user, the session that asked, and the screen to return to. That screen comes from a fixed list, never from a URL in the request.
+- The callback ends the session that asked and starts a new one, with fresh cookies and a fresh 30 days. It finds the old session from the refresh cookie, so it works after the access cookie has gone. The session must be live and the one in the flow cookie.
+- The Google identity must be the one linked to the user. Any other gets `wrongAccount`.
+- Every failure leaves the session as it was.
+- `GoogleConfirmedAt` marks the new session only. Cookies copied from the old session can't use it.
+- The mark works once, within 5 minutes. A single update checks and clears it, so of two actions at once, one wins.
+- Change email, delete user, and the data export take the confirmation in place of a password. They keep the `password-check` policy.
+- `POST /api/v1/auth/add-password` takes only a confirmation, since it's for a user with no password. It has the `password-check` policy too and must pass `CsrfCheck`. Sign-up's password rules apply. It ends every other session, writes no password history, and keeps the Google link. A user who has a password gets a 409 `hasPassword`.
+- A user who has a password can't use a confirmation. Leaving the password out gets a 400 `required`.
+- A missing, used, or old confirmation gets a 400 `requiresGoogleConfirmation`.
+- An action that Laneway refuses leaves the confirmation for the next try. That covers a taken email, a new password that breaks the rules, a place with no other admin, and every limit on the export.
+
+A confirmation proves that the browser has a live Google session, not that someone just typed a password. [ADR 0004](../adr/0004-auth-targets-asvs-l2-with-exceptions.md#751-and-684-full-re-authentication-l2) says why Laneway accepts that.
+
+### Linking and unlinking Google in settings
+
+`POST /api/v1/auth/google/link` starts a trip to Google that adds a Google link to a signed-in user. It returns Google's URL, and the same callback takes the browser back.
+
+- It takes the current password. A wrong one counts toward the sign-in block, and the `password-check` policy covers the route. The request must pass `CsrfCheck`.
+- A user with no password gets a 400 `noPassword`.
+- A user who already has a Google link gets a 409 `hasGoogleLink`, once the password is right. To switch Google accounts, they unlink first.
+- The flow cookie names the user and the session that asked. The callback links only when the browser still has that session and it's live. It finds the session from the refresh cookie, without rotating it.
+- Any Google email will do, trusted or not, whether or not it matches the user's. The link goes by Google's `sub`. Linking verifies no email and converts no invites.
+- A Google identity another user has linked gets `linkedElsewhere`, and nothing changes. That includes one linked while this user was at Google.
+- Linking ends no session and starts none.
+- Laneway emails the user that Google was linked. The email shows the Google address masked. The API masks it before it stores the message.
+
+`POST /api/v1/auth/google/unlink` removes the link. It takes the current password under the same policy, block, and `CsrfCheck`.
+
+- It deletes the row, ends every other session, and emails the user.
+- A user with no password gets a 409 `noPassword`, because Google is their only way in. They add a password first. The request still needs a `password` field, and an empty body gets a 400 `required`.
+- A user gets a 409 `undoNeedsGoogle` for 7 days after they add a password in settings. They also get it while an email change that [only Google can undo](#undoing-an-email-change-with-google) is pending or can still be undone. The answer comes once the password is right, and gives the date they can unlink. The profile gives the same date. Without this rule, someone at the user's unlocked browser could add a password, unlink Google, and change the email, and the undo would have nothing to check.
+- A user with no Google link gets a 409 `noGoogleLink`, once the password is right.
+- Unlinking doesn't stop a later Google sign-in on the user's trusted Google email from linking again.
+
+### Undoing an email change with Google
+
+`POST /api/v1/auth/google/undo-email-change` starts a trip to Google that undoes an email change. It takes the undo link's token and returns Google's URL, and the same callback takes the browser back. It signs nobody in.
+
+- It's for a user who had no password when they asked for the change, or in the 7 days before. A password added in settings less than 7 days before they asked doesn't count. The change's token stores the answer when the user asks, and the undo token carries it over. So someone who adds a password before or after they change the email can't switch the undo to a password they know.
+- A password reset ends the 7-day wait, since it proves the user holds the address. An undone email change ends it too.
+- Every other undo takes a recent password at `POST /api/v1/auth/undo-email-change`. Each route answers the wrong kind of link with a 400 `invalidToken`, and counts no try and no wrong password.
+- The request must pass `CsrfCheck`. It needs no session and counts under `anonymous`.
+- It refuses a dead link with a 400 `invalidToken` and a taken old address with a 409 `duplicate`, before anyone leaves for Google. The callback checks both again.
+- The flow cookie holds the undo token and the user's id. The Google identity must be the one linked to the user.
+- A failed trip to Google uses up none of the link's 5 tries.
+- The undo restores the old address and removes the password and the password history, so the user signs in with Google again. It ends every session and any sign-in block. It voids any reset link, any delete link, any pending email change, and the undo links of later changes. It deletes a Google link made since the change.
+
 ### Verification link
 
 `POST /api/v1/auth/verify-email` takes the token Laneway emailed at sign-up. Using it verifies the user and signs them in.
@@ -77,18 +132,19 @@ Every authenticated request reads the session row, so an ended session stops wor
 | `SignedOut` | Sign-out | This one |
 | `SignedOutEverywhere` | Sign-out everywhere | All of the user's |
 | `EndedFromSessionList` | The user ended it from their list of sessions | The one they picked |
-| `PasswordChanged` | A password change | All of the user's but the one that made the change |
+| `PasswordChanged` | A password change, or adding a first password in settings | All of the user's but the one that made the change |
 | `PasswordReset` | A password reset | All of the user's |
 | `EmailChangeUndone` | An undone email change | All of the user's |
 | `DeletionRequested` | The user asked to be deleted | All of the user's |
 | `TokenReused` | An old refresh token came back more than 10 seconds after it was replaced | The one the token belongs to |
-| `Replaced` | A sign-in, with a password or Google, or a used verification link in the same browser | The one the browser had |
+| `GoogleUnlinked` | Unlinking Google in settings | All of the user's but the one that unlinked it |
+| `Replaced` | A sign-in, with a password or Google, a used verification link, or a Google confirmation in the same browser | The one the browser had |
 
 A session that runs out gets no reason. Neither does one whose user the purge erased, though it stops working too.
 
 ### A new sign-in replaces the browser's session
 
-A password sign-in, a Google sign-in, a Google sign-up that signs the user in, or a used verification link ends the session the browser already had, then starts its own. The old session may belong to another user. That user's sessions in other browsers stay.
+A password sign-in, a Google sign-in, a Google sign-up that signs the user in, or a used verification link ends the session the browser already had, then starts its own. The old session may belong to another user. That user's sessions in other browsers stay. A [Google confirmation](#google-confirmation) replaces a session too, but only the user's own.
 
 - The API finds the old session from the refresh cookie, because the access cookie may be gone by then. It doesn't rotate the token. A replaced refresh token still names its session, so it ends the session too.
 - Both happen in one transaction. A wrong password, a block, a failed Google flow, an unverified user, or a dead link ends nothing.

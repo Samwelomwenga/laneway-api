@@ -23,7 +23,7 @@ public class SignUpTermsTests : ApiTests
         Assert.Equal(now, user.AgeConfirmedAt);
         var acceptance = Assert.Single(await AcceptancesOfAsync(user.Id));
         Assert.Equal(
-            (new DateOnly(2026, 12, 23), new DateOnly(2026, 12, 23), now),
+            (new DateOnly(2026, 12, 23), new DateOnly(2026, 12, 29), now),
             (acceptance.TermsVersion, acceptance.PrivacyPolicyVersion, acceptance.AcceptedAt));
     }
 

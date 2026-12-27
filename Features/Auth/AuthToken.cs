@@ -39,6 +39,15 @@ public class AuthToken
 
     public int WrongPasswordCount { get; set; }
 
+    /// <summary>
+    /// Only on change-email and undo tokens: whether the user had a password in the 7 days before they asked for the
+    /// change. When false, only a Google confirmation undoes it. Null on a link sent before Laneway stored this, which
+    /// takes a recent password.
+    /// </summary>
+    public bool? HadRecentPassword { get; set; }
+
+    public bool UndoNeedsGoogle => HadRecentPassword == false;
+
     public static (AuthToken Row, string Value) Issue(
         Guid userId, AuthTokenKind kind, TimeSpan lifetime, DateTime now, string? email = null)
     {

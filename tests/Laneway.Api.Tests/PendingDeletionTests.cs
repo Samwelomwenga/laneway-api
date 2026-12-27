@@ -59,15 +59,17 @@ public class PendingDeletionTests : ApiTests
     public async Task Only_the_allow_list_takes_a_request_from_a_pending_user()
     {
         var deletionDate = StoredNow() + Window;
-        await FromDatabaseAsync(database => database.Users
-            .Where(u => u.Id == ActorId)
-            .ExecuteUpdateAsync(set => set.SetProperty(u => u.DeletionDate, deletionDate)));
         var routes = SignedInRoute.All(Services);
         var passed = new List<string>();
-        foreach (var route in routes.Where(route => route.Template != "/api/v1/auth/cancel-deletion"))
+        await foreach (var (route, userId) in WithinPasswordCheckLimitAsync(
+            routes.Where(route => route.Template != "/api/v1/auth/cancel-deletion"),
+            userId => FromDatabaseAsync(database => database.Users
+                .Where(u => u.Id == userId)
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.DeletionDate, deletionDate)))))
         {
             using var response = await SendWithTokenAsync(
-                route.HttpMethod, route.Filled(), await StartSessionAsync(ActorId), headers: BrowserHeaders());
+                route.HttpMethod, route.Filled(), await StartSessionAsync(userId), headers: BrowserHeaders());
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode);
             if (response.StatusCode != HttpStatusCode.Forbidden)
             {
                 passed.Add(route.ToString());
@@ -84,6 +86,7 @@ public class PendingDeletionTests : ApiTests
             [
                 "GET /api/v1/data-export",
                 "GET /api/v1/profile",
+                "POST /api/v1/auth/google/confirm",
                 "POST /api/v1/auth/sign-out",
                 "POST /api/v1/auth/sign-out-everywhere",
                 "POST /api/v1/data-export"

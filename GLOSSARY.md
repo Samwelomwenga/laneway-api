@@ -155,7 +155,7 @@ Personal data that someone without permission accessed or took. The controller d
 _Avoid_: Incident, leak, security event
 
 **Session**:
-One stretch of a user being signed in on one device. It starts when the user signs in, uses their verification link, or signs up with Google on a trusted Google email. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A new sign-in, a used verification link, or such a Google sign-up in the same browser ends it and starts another. A user can have several at once.
+One stretch of a user being signed in on one device. It starts when the user signs in, uses their verification link, or signs up with Google on a trusted Google email. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change or add their password or unlink Google from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A new sign-in, a used verification link, a Google confirmation, or such a Google sign-up in the same browser ends it and starts another. A user can have several at once.
 _Avoid_: Login, token family
 
 **Password reset**:
@@ -163,15 +163,15 @@ Setting a new password through a link Laneway emails to a verified user who forg
 _Avoid_: Password recovery
 
 **Email change**:
-Moving a user's sign-in address to a new one. The user asks with their password, and Laneway emails the new address a link that works for 24 hours. The address moves only when someone uses that link. Laneway then emails the old address with a link to undo the change for 7 days. A password reset cancels a pending email change, and a confirmed change voids any live reset link.
+Moving a user's sign-in address to a new one. The user asks with their password, or with a Google confirmation if they have no password. Laneway emails the new address a link that works for 24 hours. The address moves only when someone uses that link. Laneway then emails the old address with a link to undo the change for 7 days. A password reset cancels a pending email change, and a confirmed change voids any live reset link.
 _Avoid_: Email update, email swap
 
 **Undo email change**:
-Taking back an email change through the link sent to the old address. It needs a password the user had from 7 days before the change until now, and it sets a new one. It restores the old address, ends every session and any sign-in block, and voids every other undo link, any reset link, and any pending email change. It also removes a Google link made since the change. Five wrong recent passwords burn the link.
+Taking back an email change through the link sent to the old address. It needs a password the user had from 7 days before the change until now, and it sets a new one. A user who had no password in the 7 days before they asked for the change gives a Google confirmation instead. So does one who added a password in settings in those 7 days. That sets no password and removes any the user has. Either way it restores the old address, ends every session and any sign-in block, and voids the undo link of every later change, any reset link, any link to delete the user, and any pending email change. The undo link of an earlier change keeps working. It also removes a Google link made since the change. Five wrong recent passwords burn the link.
 _Avoid_: Revert email, email rollback
 
 **Password history**:
-The hashes a user's password had before each change, reset, or undo, with when each was replaced. Laneway never shows it. It exists so undoing an email change can ask for a password the user had recently. Laneway deletes each row 14 days after it was replaced.
+The hashes a user's password had before each change, reset, or undo, with when each was replaced. Laneway never shows it. It exists so undoing an email change can ask for a password the user had recently. Laneway deletes each row 14 days after it was replaced, or all of them when the user undoes an email change with Google.
 _Avoid_: Old passwords, previous passwords
 
 **Profile**:
@@ -179,7 +179,7 @@ The signed-in user's own data, which only they can see or change. Other users se
 _Avoid_: Me, account
 
 **Sign-in block**:
-A stretch of time when a user can't sign in with their password, because someone typed the wrong password for them too many times. Wrong passwords count the same whether they come from signing in, changing the password or email, or deleting the user, and a block stops all four. It ends on its own, and it gets longer the more wrong passwords keep coming. The user's existing sessions keep working, and the user can still sign in with Google.
+A stretch of time when a user can't sign in with their password, because someone typed the wrong password for them too many times. Wrong passwords count the same whether they come from signing in, changing the password or email, deleting the user, linking or unlinking Google, or exporting their data, and a block stops all of them. It ends on its own, and it gets longer the more wrong passwords keep coming. The user's existing sessions keep working, and the user can still sign in with Google.
 _Avoid_: Lockout, locked account, suspended user
 
 **Verified user**:
@@ -187,9 +187,13 @@ A user who has proved they own their email, either by using the link Laneway sen
 _Avoid_: Confirmed user, activated account, pending user
 
 **Google link**:
-The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes.
+The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes. The user can unlink it in settings, but not while they have no password, in the 7 days after they add one there, or while undoing an email change depends on it.
 _Avoid_: Linked Google account, social account, connected account
 
 **Trusted Google email**:
 An address Google vouches for: a Gmail address, or one in a Google Workspace domain, that Google marks as verified. Signing in with Google on one proves the user owns it. Signing in on any other address proves nothing about the email.
 _Avoid_: Verified Google email
+
+**Google confirmation**:
+Signing in with Google again to prove it's you before a sensitive step, such as an email change, an undo, adding a password, deleting the user, or a data export. Laneway accepts one only from a user who has no password, or who had none before the email change they are undoing, and only for the Google identity they're linked to. One confirmation covers one step.
+_Avoid_: Google re-auth, step-up

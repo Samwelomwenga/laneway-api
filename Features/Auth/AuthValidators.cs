@@ -35,6 +35,22 @@ public sealed class GoogleSignUpDtoValidator : AbstractValidator<GoogleSignUpDto
     }
 }
 
+public sealed class GoogleConfirmDtoValidator : AbstractValidator<GoogleConfirmDto>
+{
+    public GoogleConfirmDtoValidator()
+    {
+        RuleFor(x => x.ReturnTo).Required();
+    }
+}
+
+public sealed class GoogleUndoDtoValidator : AbstractValidator<GoogleUndoDto>
+{
+    public GoogleUndoDtoValidator()
+    {
+        RuleFor(x => x.Token).Required();
+    }
+}
+
 public sealed class VerifyEmailDtoValidator : AbstractValidator<VerifyEmailDto>
 {
     public VerifyEmailDtoValidator()
@@ -120,11 +136,27 @@ public sealed class ChangePasswordDtoValidator : AbstractValidator<ChangePasswor
     }
 }
 
+public sealed class AddPasswordDtoValidator : AbstractValidator<AddPasswordDto>
+{
+    public AddPasswordDtoValidator()
+    {
+        RuleFor(x => x.NewPassword).NewPassword();
+    }
+}
+
+public sealed class CurrentPasswordDtoValidator : AbstractValidator<CurrentPasswordDto>
+{
+    public CurrentPasswordDtoValidator()
+    {
+        RuleFor(x => x.Password).Required().PasswordWithinMaximum();
+    }
+}
+
 public sealed class ChangeEmailDtoValidator : AbstractValidator<ChangeEmailDto>
 {
     public ChangeEmailDtoValidator()
     {
-        RuleFor(x => x.Password).Required().PasswordWithinMaximum();
+        RuleFor(x => x.Password).PasswordWithinMaximum();
         RuleFor(x => x.NewEmail).Required().MaxLength(FieldLimits.UserEmail);
     }
 }
@@ -133,6 +165,6 @@ public sealed class DeleteUserDtoValidator : AbstractValidator<DeleteUserDto>
 {
     public DeleteUserDtoValidator()
     {
-        RuleFor(x => x.Password).Required().PasswordWithinMaximum();
+        RuleFor(x => x.Password).PasswordWithinMaximum();
     }
 }

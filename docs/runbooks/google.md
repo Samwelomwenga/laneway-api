@@ -42,7 +42,7 @@ Change it only when it leaks, or when someone who could read it leaves. Both sec
 
 ## When sign-in fails
 
-The user sees `/sign-in?googleError=failed`. The `GoogleFlowFailed` log line has the reason, and [the logging inventory](../security/logging-inventory.md#events) explains each one. Two of them point at this setup:
+The user sees `/sign-in?googleError=failed`. A failed Google confirmation, link, or undo puts the same `googleError` on the screen that asked. The `GoogleFlowFailed` log line has the reason, and [the logging inventory](../security/logging-inventory.md#events) explains each one. Two of them point at this setup:
 
 - `clientRefused`: the client id or secret in Doppler is wrong, disabled, or deleted. Everyone who tries Google fails until it's fixed.
 - `invalidAudience`: the ID token was issued to another client.

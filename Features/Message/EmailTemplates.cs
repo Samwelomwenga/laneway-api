@@ -27,7 +27,9 @@ public static class EmailTemplates
         [MessageType.DataDownloaded] = (stored, _, _) =>
             DataDownloadedEmail.Render(MessageBodies.In<DataDownloaded>(stored)),
         [MessageType.GoogleLinked] = (stored, _, links) =>
-            GoogleLinkedEmail.Render(MessageBodies.In<GoogleLinked>(stored), links)
+            GoogleLinkedEmail.Render(MessageBodies.In<GoogleLinked>(stored), links),
+        [MessageType.GoogleUnlinked] = (stored, _, links) =>
+            GoogleUnlinkedEmail.Render(MessageBodies.In<GoogleUnlinked>(stored), links)
     };
 
     public static bool Has(MessageType type) => Templates.ContainsKey(type);

@@ -21,7 +21,7 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
 ### 6.3.4, every way to sign in or set a password is documented (L2)
 
 - The ways to sign in: a password, Google through a Google link or a trusted Google email, or the verification link once at sign-up. `docs/security/sign-in.md` lists each with its controls (6.1.3).
-- The ways to set a password: change password with the current one, reset through a link sent to a verified address, and undo of an email change. A user with no password can set a first one through the reset link.
+- The ways to set a password: change password with the current one, reset through a link sent to a verified address, and undo of an email change. A user with no password can add one in settings after a Google confirmation, or set a first one through the reset link.
 - What Laneway doesn't do:
   - Follow the OWASP Forgot Password cheat sheet in two places. Notices carry no contact details, and Laneway has no support path.
   - Hold both ways to sign in to the same controls. The sign-in block stops passwords only, so a blocked user can still sign in with Google.
@@ -29,14 +29,16 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
 - Mitigating controls:
   - The `google-flow` rate limit, 20 per minute by IP, covers the Google start and callback.
   - Undo needs the undo link from the old address and a recent password. A recent password is any the account had from 7 days before the change was confirmed until now.
+  - A user who had no password when they asked for the change, or in the 7 days before, undoes it with the undo link and a Google confirmation instead. A password added in settings doesn't count until it's 7 days old, so a stranger can't add one, change the email, and be the only person who can undo it. A password reset ends that wait. The undo with Google sets no password and clears any the user has. A failed confirmation doesn't count toward the link's 5 tries. Laneway refuses to unlink Google while an undo depends on it, and for 7 days after a password is added in settings.
   - A wrong recent password counts toward the sign-in block. The 5th wrong one burns that link.
   - The sign-in block never stops an undo, so an attacker can't lock the owner out of it. The `anonymous` limit by IP still covers the route.
-  - Undo no longer restores a superseded address on the link alone, since it asks for a recent password. Every undo link lives its full 7 days, so changing twice can't void the owner's link.
+  - Undo no longer restores a superseded address on the link alone, since it asks for a recent password. Every undo link lives its full 7 days, so changing twice can't void the owner's link. Neither can undoing the second change, because an undo voids only the links of later changes.
   - The leftover risk is someone who reads the old mailbox and knows a recent password. That person could already have reset the password before the change.
   - Confirming an email change ends no sessions. If an attacker changes only the email, the owner can change it back from any device that's still signed in.
-  - Two more leftover risks leave the owner with no way back:
+  - Three more leftover risks leave the owner with no way back:
     - An expired undo link. Sign-in takes an email, not a username, and a password reset goes to the new address. A password change ends every other session, so once the attacker changes the password too, no signed-in device is left either.
     - A link burned by 5 wrong recent passwords, when the owner forgot every recent password. Reissuing a burned link would lift the only per-link cap on guesses.
+    - A password someone else added more than 7 days before they asked for the change. The undo then asks for that password, which the owner never knew. The person needs the unlocked browser of a user with no password, and still has to be signed in a week later. The owner has had the "password added" email all that week, and a password reset shuts the person out.
 - What closes it: when MFA adds recovery codes, undo should accept one in place of a recent password. A longer link lifetime, a "send a new undo link" request, and operator restores were turned down. Operator restores need a support path.
 
 ### 6.3.8, enumeration (L3)
@@ -44,21 +46,38 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
 6.3.8 is an L3 item, so it isn't strictly owed at L2. It stays listed because some answers still show whether an account exists.
 
 - Closed: sign-up by email. Past the username check, sign-up always answers 202 with no session. A new address, an unverified user's address, and a verified user's address all get the same reply, and the taken path still runs the password policy and the hash.
-- What Laneway doesn't do: hide whether a username is taken, or whether another user has an email in two places. Sign-up and the username checker answer 409 or `false` for a taken username. An unverified user's username is free to a sign-up with that user's own address, so a 202 on a username the checker calls taken shows which unverified address holds it. Change email, and its confirm link, answer 409 when a verified user has the new email. The undo link answers 409 when a verified user took the old one since. An unverified user's address doesn't count as taken. Adding a member by email answers 201 `active` when a verified user has the address and 201 `invited` when none does. A Google sign-in answers `emailInUse` when a verified user holds the email and Google doesn't vouch for it. The Google sign-up answers 409 when a verified user took the email, or a user linked the Google identity, after the flow began.
-- Why: usernames are public handles, so a taken one isn't a secret. Someone who never used their link can sign up again with the same username, and the new sign-up replaces that user anyway. A verified user's username stays taken whatever the address. Change email keeps its 409 because only a signed-in user who knows their password can ask. Adding by email is an accepted exception, per [ADR 0010](0010-invites-convert-on-a-verified-address.md). Only someone who may add members to a place can ask. `emailInUse` and the Google sign-up's 409 show only to someone who just signed in to that Google account, so nobody can test a list of addresses. The realistic case is a former owner of the address. A vague reply would strand the real user.
-- Mitigating controls: the `sign-up` limit of 10 per hour per IP and the `username-check` limit of 30 per minute per IP cap username harvesting. The checker looks up usernames only, never emails. Change email needs an access token and the current password, and the `password-check` limit of 5 per minute by `sub` caps it. Adding a member needs an access token and the right to add members to a place, and the `add-member` limit of 20 per minute by `sub` caps it. Each user sends at most 50 invite emails in 24 hours, and a 51st answers 429. The `google-flow` limit of 20 per minute per IP caps the Google start and callback, the Google sign-up shares the `sign-up` limit, and the redirect URL never carries the address. Forgot password runs under the `email-request` limit of 10 per hour per IP. Sign-in resists enumeration with one 401 for an unknown user or a wrong password. An unknown email runs a dummy hash, and so does a user with no password. That covers the hash cost only. A real user with a wrong password costs one more write, the failed sign-in count, so that reply comes a little later. The `sign-in` limit of 10 per minute per IP caps how many timing samples one client gets. The user accepted that gap over doing a real write on every unknown-email sign-in, as with forgot password. The 403 for an unverified user only comes with the right password.
+- What Laneway doesn't do: hide whether a username is taken, or whether another user has an email in two places. Sign-up and the username checker answer 409 or `false` for a taken username. An unverified user's username is free to a sign-up with that user's own address, so a 202 on a username the checker calls taken shows which unverified address holds it. Change email, and its confirm link, answer 409 when a verified user has the new email. The undo link answers 409 when a verified user took the old one since. An unverified user's address doesn't count as taken. Adding a member by email answers 201 `active` when a verified user has the address and 201 `invited` when none does. A Google sign-in answers `emailInUse` when a verified user holds the email and Google doesn't vouch for it. The Google sign-up answers 409 when a verified user took the email, or a user linked the Google identity, after the flow began. Linking Google in settings answers `linkedElsewhere` when another user has that Google identity linked.
+- Why: usernames are public handles, so a taken one isn't a secret. Someone who never used their link can sign up again with the same username, and the new sign-up replaces that user anyway. A verified user's username stays taken whatever the address. Change email keeps its 409 because only a signed-in user who gives their password or a Google confirmation can ask. Adding by email is an accepted exception, per [ADR 0010](0010-invites-convert-on-a-verified-address.md). Only someone who may add members to a place can ask. `emailInUse`, `linkedElsewhere`, and the Google sign-up's 409 show only to someone who just signed in to that Google account, so nobody can test a list of addresses. The realistic case is a former owner of the address. A vague reply would strand the real user.
+- Mitigating controls: the `sign-up` limit of 10 per hour per IP and the `username-check` limit of 30 per minute per IP cap username harvesting. The checker looks up usernames only, never emails. Change email needs an access token and the current password or a Google confirmation, and the `password-check` limit of 5 per minute by `sub` caps it. Adding a member needs an access token and the right to add members to a place, and the `add-member` limit of 20 per minute by `sub` caps it. Each user sends at most 50 invite emails in 24 hours, and a 51st answers 429. The `google-flow` limit of 20 per minute per IP caps the Google start and callback, the Google sign-up shares the `sign-up` limit, and the redirect URL never carries the address. Forgot password runs under the `email-request` limit of 10 per hour per IP. Sign-in resists enumeration with one 401 for an unknown user or a wrong password. An unknown email runs a dummy hash, and so does a user with no password. That covers the hash cost only. A real user with a wrong password costs one more write, the failed sign-in count, so that reply comes a little later. The `sign-in` limit of 10 per minute per IP caps how many timing samples one client gets. The user accepted that gap over doing a real write on every unknown-email sign-in, as with forgot password. The 403 for an unverified user only comes with the right password.
 - Closed: forgot password. It always answers 202 with the same body, for an unknown address, an unverified user, a suppressed address, a capped user, and a verified owner. The leftover gap is timing: a verified owner costs one token insert and one delivery insert. The user accepted that gap over padding every reply to match.
 - What closes it: nothing planned. The username, change-email, add-by-email, and Google answers stay as accepted risk under the limits above.
 
 ### 7.5.1 and 6.8.4, full re-authentication (L2)
 
-- What Laneway doesn't do: ask a verified user to re-authenticate before a Google sign-in on their trusted Google email adds a Google link. Laneway also doesn't check how long ago Google authenticated them, which 6.8.4 asks for.
-- Why: whoever controls that address can already take the user over through forgot password, so a password step adds friction and no safety. Google documents no `max_age` and no `prompt=login`, and it sends `auth_time` only when the client asks for it and a setting allows it.
+A user with a password gives it before every change to how they sign in, so they meet 7.5.1. Two cases don't.
+
+A user with no password, or one undoing an email change they asked for before they had one:
+
+- What Laneway doesn't do: ask for a full re-authentication before this user changes their email, undoes an email change, or adds a password. They give a Google confirmation, which proves only that the browser has a live Google session. Laneway doesn't check how long ago Google authenticated them, which 6.8.4 asks for. Asking to be deleted and the data export take the same confirmation.
+- Why: Google documents no `max_age` and no `prompt=login`. It sends `auth_time` only when the client asks for it and a setting allows it. Laneway turned down `auth_time` and an extra email link.
 - Mitigating controls:
   - Laneway assumes the weakest case, one factor of unknown age. That is the fallback 6.8.4 asks for.
-  - Only a trusted Google email links. Google must send `email_verified` as true, and the address must be Gmail or come with `hd`. Laneway refuses any other address a verified user holds.
+  - The confirmation must come from the linked `sub`, and `prompt=select_account` makes the user pick an account.
+  - For a signed-in user, it ends the current session and starts a new one (7.2.4). Only the new session counts as confirmed, so copied cookies from the old one can't use the confirmation. It lasts 5 minutes and covers one change.
+  - Each change sends a security email.
+  - The leftover risk is someone at the user's unlocked browser with Google signed in.
+- What closes it: MFA or passkeys, which give this user a factor Laneway checks itself. A user leaves the exception sooner by adding a password.
+
+A trusted auto-link:
+
+- What Laneway doesn't do: ask a verified user to re-authenticate before a Google sign-in on their trusted Google email adds a Google link. Unlinking Google in settings doesn't stop a later sign-in from linking it again. Laneway doesn't check how long ago Google authenticated them here either.
+- Why: whoever controls that address can already take the user over through forgot password, so a password step adds friction and no safety.
+- Mitigating controls:
+  - Laneway assumes the same weakest case, one factor of unknown age.
+  - Only a trusted Google email links. Google must send `email_verified` as true, and the address must be Gmail or come with `hd`. Laneway refuses any other address a verified user holds. That user can link Google in settings, which takes the password.
   - `prompt=select_account` makes the user pick an account at Google.
   - Laneway emails the address that Google was linked, and says to secure Google and reset the password if it wasn't them.
+  - Unlinking takes the current password and ends every other session.
   - Undoing an email change deletes any Google link made since the change. Someone who moves a user to their own Gmail address and signs in with Google there loses that way in.
   - The leftover risk is that an auto-link is quieter than a reset. A reset ends every session, and an auto-link ends only the one the browser already had.
 - What closes it: the MFA effort. Once a user has a second factor, an auto-link must ask for it.
@@ -70,7 +89,7 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
 - Mitigating controls:
   - The list shows only times and the browser's user agent. It shows no IP address and no token.
   - Ending a session only takes access away. The worst someone with a stolen session can do here is sign the user out, and the user can sign back in.
-  - A thief who ends the user's other sessions still can't change the password or email without the current password.
+  - A thief who ends the user's other sessions still can't change the password without the current one, or the email without the current password or a Google confirmation.
 - What closes it: nothing planned.
 
 ### 13.2.1, short-lived service credentials (L2)

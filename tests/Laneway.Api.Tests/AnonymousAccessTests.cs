@@ -64,6 +64,7 @@ public partial class AnonymousAccessTests : ApiTests
                 "POST /api/v1/auth/delete-request/preview",
                 "POST /api/v1/auth/forgot-password",
                 "POST /api/v1/auth/google/sign-up",
+                "POST /api/v1/auth/google/undo-email-change",
                 "POST /api/v1/auth/refresh",
                 "POST /api/v1/auth/resend-verification",
                 "POST /api/v1/auth/reset-password",

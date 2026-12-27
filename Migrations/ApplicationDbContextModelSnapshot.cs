@@ -236,6 +236,9 @@ namespace Laneway.Api.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool?>("HadRecentPassword")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("varchar(32)");
@@ -739,7 +742,8 @@ namespace Laneway.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Provider", "Subject")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_ExternalLogins_Provider_Subject");
 
                     b.HasIndex("UserId", "Provider")
                         .IsUnique();
@@ -1015,6 +1019,9 @@ namespace Laneway.Api.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("GoogleConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("LastUsedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1131,6 +1138,9 @@ namespace Laneway.Api.Migrations
 
                     b.Property<string>("Location")
                         .HasColumnType("varchar(300)");
+
+                    b.Property<DateTime?>("PasswordAddedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .HasColumnType("varchar(500)");

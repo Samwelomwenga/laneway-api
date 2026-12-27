@@ -112,7 +112,7 @@ public class DataExportTests : ApiTests
 
         using var manifest = Json(zip, "manifest.json");
         Assert.Equal(1, manifest.RootElement.GetProperty("formatVersion").GetInt32());
-        Assert.Equal("2026-12-23", manifest.RootElement.GetProperty("privacyPolicyVersion").GetString());
+        Assert.Equal("2026-12-29", manifest.RootElement.GetProperty("privacyPolicyVersion").GetString());
 
         var record = await FromDatabaseAsync(database => database.ExportRecords.AsNoTracking().SingleAsync());
         Assert.Equal(

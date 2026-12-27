@@ -39,7 +39,8 @@ public class UndoEmailChangeTests : ApiTests
             Time.Advance(TimeSpan.FromMinutes(1));
         }
 
-        var token = await UndoTokenAsync(NewEmail());
+        var newEmail = NewEmail();
+        var token = await UndoTokenAsync(newEmail);
         if (linkedAfter)
         {
             Time.Advance(TimeSpan.FromMinutes(1));
@@ -51,6 +52,8 @@ public class UndoEmailChangeTests : ApiTests
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(!linkedAfter, await FromDatabaseAsync(database =>
             database.ExternalLogins.AnyAsync(l => l.UserId == ActorId)));
+        var notice = await Brevo.AwaitEmailAsync(newEmail, "EmailChangeUndone");
+        Assert.Equal(!linkedAfter, notice.Text.Contains("unlink it in settings", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -289,6 +292,39 @@ public class UndoEmailChangeTests : ApiTests
         using var other = await UndoAsync(attackersLink, NewPassword, "violet canyon whistle");
         await AssertInvalidTokenAsync(other);
         Assert.NotEqual(middle, await EmailOfAsync(ActorId));
+    }
+
+    [Fact]
+    public async Task An_attacker_undoing_their_own_second_change_cannot_void_the_owners_link()
+    {
+        var owner = ActorUser.User.Email;
+        var ownersLink = await UndoTokenAsync(NewEmail());
+        Time.Advance(TimeSpan.FromMinutes(1));
+        var attackersLink = await UndoTokenAsync(NewEmail());
+        using var attack = await UndoAsync(attackersLink, TestUser.Password, NewPassword);
+        Assert.Equal(HttpStatusCode.NoContent, attack.StatusCode);
+
+        using var response = await UndoAsync(ownersLink, TestUser.Password, "violet canyon whistle");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(owner, await EmailOfAsync(ActorId));
+    }
+
+    [Fact]
+    public async Task Undoing_voids_a_delete_link_sent_to_the_new_address()
+    {
+        var newEmail = NewEmail();
+        var token = await UndoTokenAsync(newEmail);
+        using var asked = await SendAnonymousAsync(
+            HttpMethod.Post, "/api/v1/auth/delete-request", new { email = newEmail });
+        var deleteToken = (await Brevo.AwaitEmailAsync(newEmail, "ConfirmDeletion")).TokenFrom(AppRoutes.ConfirmDeletion);
+        using var undone = await UndoAsync(token, TestUser.Password, NewPassword);
+        Assert.Equal(HttpStatusCode.NoContent, undone.StatusCode);
+
+        using var response = await SendAnonymousAsync(
+            HttpMethod.Post, "/api/v1/auth/delete-request/confirm", new { token = deleteToken });
+
+        await AssertInvalidTokenAsync(response);
     }
 
     [Fact]

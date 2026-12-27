@@ -45,6 +45,11 @@ public static class ErrorCodes
     public const string CsrfRejected = "csrfRejected";
     public const string WrongPassword = "wrongPassword";
     public const string NoPassword = "noPassword";
+    public const string HasPassword = "hasPassword";
+    public const string HasGoogleLink = "hasGoogleLink";
+    public const string NoGoogleLink = "noGoogleLink";
+    public const string UndoNeedsGoogle = "undoNeedsGoogle";
+    public const string RequiresGoogleConfirmation = "requiresGoogleConfirmation";
     public const string SameAsCurrent = "sameAsCurrent";
     public const string TooManyRequests = "tooManyRequests";
     public const string RequiresBoardMember = "requiresBoardMember";
@@ -58,6 +63,7 @@ public static class ErrorCodes
     public const string LastMember = "lastMember";
     public const string InvalidToken = "invalidToken";
     public const string EmailNotVerified = "emailNotVerified";
+    public const string GoogleUnavailable = "googleUnavailable";
     public const string NoGoogleSignUp = "noGoogleSignUp";
     public const string StaleTerms = "staleTerms";
     public const string TermsNotAccepted = "termsNotAccepted";
