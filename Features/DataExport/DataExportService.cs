@@ -137,7 +137,7 @@ public sealed class DataExportRun(
             Id = Guid.NewGuid(), UserId = userId, StartedAt = startedAt, FormatVersion = ExportLayout.FormatVersion
         };
         context.ExportRecords.Add(record);
-        messages.Add(new DataDownloaded(userId, startedAt, contents.Profile.TimeZone));
+        messages.Add(new DataDownloaded(userId, startedAt, contents.Profile.TimeZone, NoPassword: !contents.Profile.PasswordSet));
         await context.SaveChangesAsync(token);
 
         var entries = 0;

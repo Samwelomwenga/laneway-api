@@ -1,6 +1,6 @@
 namespace Laneway.Api;
 
-public sealed record DeletionScheduled(Guid UserId, DateTime DeletionDate, string TimeZone) : IMessage
+public sealed record DeletionScheduled(Guid UserId, DateTime DeletionDate, string TimeZone, bool NoPassword) : IMessage
 {
     MessageType IMessage.Type => MessageType.DeletionScheduled;
 

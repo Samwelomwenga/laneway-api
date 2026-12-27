@@ -1,6 +1,6 @@
 namespace Laneway.Api;
 
-public sealed record DataDownloaded(Guid UserId, DateTime At, string TimeZone) : IMessage
+public sealed record DataDownloaded(Guid UserId, DateTime At, string TimeZone, bool NoPassword) : IMessage
 {
     MessageType IMessage.Type => MessageType.DataDownloaded;
 

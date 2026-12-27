@@ -15,7 +15,9 @@ public static class DeletionScheduledEmail
                     $"You asked us to delete your Laneway account. We will delete it on {when}. We signed you out everywhere."),
                 new Paragraph("Changed your mind? Sign in before then and cancel the deletion:"),
                 new ButtonLink("Sign in to cancel", links.To(AppRoutes.SignIn)),
-                new Paragraph("If you didn't ask for this, sign in, cancel the deletion, and change your password."),
+                new Paragraph(message.NoPassword
+                    ? "If you didn't ask for this, secure your Google account, then sign in and cancel the deletion."
+                    : "If you didn't ask for this, sign in, cancel the deletion, and change your password."),
                 new Footnote(EmailLayout.AccountFooter)
             ]);
     }

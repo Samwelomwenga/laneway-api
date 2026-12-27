@@ -39,8 +39,11 @@ public class EmailSampleTests
     {
         ["ConfirmDeletion"] = Render(new ConfirmDeletion(Guid.Empty) { Token = SampleToken }),
         ["ConfirmEmailChange"] = Render(new ConfirmEmailChange("ana-waweru", "jane.doe@gmail.com") { Token = SampleToken }),
-        ["DataDownloaded"] = Render(new DataDownloaded(Guid.Empty, At, "Africa/Nairobi")),
-        ["DeletionScheduled"] = Render(new DeletionScheduled(Guid.Empty, At, "Africa/Nairobi")),
+        ["DataDownloaded"] = Render(new DataDownloaded(Guid.Empty, At, "Africa/Nairobi", NoPassword: false)),
+        ["DataDownloaded-NoPassword"] = Render(new DataDownloaded(Guid.Empty, At, "Africa/Nairobi", NoPassword: true)),
+        ["DeletionScheduled"] = Render(new DeletionScheduled(Guid.Empty, At, "Africa/Nairobi", NoPassword: false)),
+        ["DeletionScheduled-NoPassword"] = Render(new DeletionScheduled(
+            Guid.Empty, At, "Africa/Nairobi", NoPassword: true)),
         ["EmailChanged"] = Render(new EmailChanged(
             "ana@example.com",
             "jane.doe@gmail.com",

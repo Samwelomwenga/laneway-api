@@ -1182,7 +1182,7 @@ public sealed class AuthService(
             .SetProperty(e => e.UpdatedAt, now)
             .SetProperty(e => e.UpdatedBy, user.Id));
         var ended = await EndAllAsync(user.Id, keep: null, SessionEndReason.DeletionRequested, now);
-        messages.Add(new DeletionScheduled(user.Id, deletionDate, user.TimeZone));
+        messages.Add(new DeletionScheduled(user.Id, deletionDate, user.TimeZone, NoPassword: user.PasswordHash is null));
         database.LedgerWrites.Add(LedgerWriteFor(user.Id, LedgerEventKind.Requested, deletionDate, now));
         await database.SaveChangesAsync();
 
@@ -1201,7 +1201,8 @@ public sealed class AuthService(
             {
                 if (user.DeletionDate is { } deletionDate)
                 {
-                    messages.Add(new DeletionScheduled(user.Id, deletionDate, user.TimeZone));
+                    messages.Add(new DeletionScheduled(
+                        user.Id, deletionDate, user.TimeZone, NoPassword: user.PasswordHash is null));
                     return;
                 }
 
