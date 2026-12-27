@@ -15,6 +15,7 @@ public class GoogleConfirmedActionTests : ApiTests
 
     [Theory]
     [MemberData(nameof(Actions))]
+    [InlineData("add-password")]
     public async Task A_user_with_no_password_needs_a_live_confirmation_for_each_action(string action)
     {
         await RemovePasswordAsync(ActorId);
@@ -148,7 +149,12 @@ public class GoogleConfirmedActionTests : ApiTests
             HttpMethod.Post,
             action == "data-export" ? "/api/v1/data-export" : $"/api/v1/auth/{action}",
             await IssueTokenAsync(ActorUser),
-            action == "change-email" ? new { newEmail = newEmail ?? NewEmail() } : new { },
+            action switch
+            {
+                "change-email" => new { newEmail = newEmail ?? NewEmail() },
+                "add-password" => new { newPassword = "quiet harbor lantern" },
+                _ => new { }
+            },
             BrowserHeaders());
 
     private Task<bool> HasUnusedConfirmationAsync() =>

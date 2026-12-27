@@ -22,6 +22,7 @@ public interface IAuthService
     Task<ApiResponse<List<SessionDto>>> ListSessionsAsync(Guid userId, Guid currentSessionId);
     Task<AuthReply<bool>> EndSessionAsync(Guid userId, Guid currentSessionId, Guid sessionId);
     Task<AuthReply<bool>> ChangePasswordAsync(Guid userId, Guid sessionId, ChangePasswordWrite write);
+    Task<AuthReply<bool>> AddPasswordAsync(Guid userId, Guid sessionId, string newPassword);
     Task<AuthReply<bool>> ChangeEmailAsync(Guid userId, Guid sessionId, ChangeEmailWrite write);
     Task<AuthReply<bool>> ConfirmEmailChangeAsync(string token, string? userAgent);
     Task<AuthReply<bool>> UndoEmailChangeAsync(string token, string recentPassword, string newPassword);
@@ -75,6 +76,8 @@ public sealed class AuthService(
 
     private static readonly string ConfirmFirst =
         $"Confirm with Google, then try again within {GoogleConfirmation.Lifetime.TotalMinutes:0} minutes.";
+
+    private const string AlreadyHasPassword = "You already have a password. Change it with your current one instead.";
 
     private const string TooManyWrongPasswords = "Too many wrong passwords. Try again after the Retry-After delay.";
 
@@ -900,14 +903,8 @@ public sealed class AuthService(
 
         return WithPasswordAsync(userId, sessionId, write.CurrentPassword, PasswordCheckedEndpoint.ChangePassword, async (user, now) =>
         {
-            await ReplacePasswordAsync(userId, passwords.Hash(write.NewPassword), now);
-            var ended = await EndAllAsync(userId, keep: sessionId, SessionEndReason.PasswordChanged, now);
-            var userAgent = await database.Sessions.Where(s => s.Id == sessionId).Select(s => s.UserAgent).SingleAsync();
-            messages.Add(new PasswordChanged(userId, PasswordChangeHow.Changed, now, userAgent, user.TimeZone));
-            await database.SaveChangesAsync();
-
-            _log.PasswordChanged(userId, sessionId);
-            LogEnded(userId, ended, SessionEndReason.PasswordChanged);
+            await SetPasswordInSessionAsync(
+                user, sessionId, passwords.Hash(write.NewPassword), PasswordChangeHow.Changed, now);
             return NoContent("Password changed", AuthCookiesChange.None);
         },
         refuseFirst: async user =>
@@ -922,6 +919,50 @@ public sealed class AuthService(
                 ? Invalid(refused)
                 : null;
         });
+    }
+
+    public async Task<AuthReply<bool>> AddPasswordAsync(Guid userId, Guid sessionId, string newPassword)
+    {
+        ArgumentNullException.ThrowIfNull(newPassword);
+
+        var user = await database.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId);
+        if (user is null)
+        {
+            return AuthReply.Of(NotAuthenticated.Response<bool>());
+        }
+
+        if (user.PasswordHash is not null)
+        {
+            return AuthReply.Of(ApiResponse<bool>.ErrorResponse(
+                AlreadyHasPassword,
+                StatusCodes.Status409Conflict,
+                [new ApiError(null, ErrorCodes.HasPassword, AlreadyHasPassword)]));
+        }
+
+        if (await NewPasswordRefusedAsync(newPassword, user.Username, user.Email) is { } refused)
+        {
+            return refused;
+        }
+
+        var newHash = passwords.Hash(newPassword);
+        return await WithGoogleConfirmationAsync(user, sessionId, async (_, now) =>
+        {
+            await SetPasswordInSessionAsync(user, sessionId, newHash, PasswordChangeHow.Added, now);
+            return NoContent("Password added", AuthCookiesChange.None);
+        });
+    }
+
+    private async Task SetPasswordInSessionAsync(
+        User user, Guid sessionId, string newHash, PasswordChangeHow how, DateTime now)
+    {
+        await ReplacePasswordAsync(user.Id, newHash, now);
+        var ended = await EndAllAsync(user.Id, keep: sessionId, SessionEndReason.PasswordChanged, now);
+        var userAgent = await database.Sessions.Where(s => s.Id == sessionId).Select(s => s.UserAgent).SingleAsync();
+        messages.Add(new PasswordChanged(user.Id, how, now, userAgent, user.TimeZone));
+        await database.SaveChangesAsync();
+
+        _log.PasswordChanged(user.Id, sessionId);
+        LogEnded(user.Id, ended, SessionEndReason.PasswordChanged);
     }
 
     public Task<AuthReply<bool>> ChangeEmailAsync(Guid userId, Guid sessionId, ChangeEmailWrite write)

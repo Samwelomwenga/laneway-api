@@ -128,6 +128,14 @@ public sealed class ChangePasswordDtoValidator : AbstractValidator<ChangePasswor
     }
 }
 
+public sealed class AddPasswordDtoValidator : AbstractValidator<AddPasswordDto>
+{
+    public AddPasswordDtoValidator()
+    {
+        RuleFor(x => x.NewPassword).NewPassword();
+    }
+}
+
 public sealed class ChangeEmailDtoValidator : AbstractValidator<ChangeEmailDto>
 {
     public ChangeEmailDtoValidator()

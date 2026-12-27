@@ -21,7 +21,7 @@ The minimum password length is 8, which meets 6.2.1 at every level, so it isn't 
 ### 6.3.4, every way to sign in or set a password is documented (L2)
 
 - The ways to sign in: a password, Google through a Google link or a trusted Google email, or the verification link once at sign-up. `docs/security/sign-in.md` lists each with its controls (6.1.3).
-- The ways to set a password: change password with the current one, reset through a link sent to a verified address, and undo of an email change. A user with no password can set a first one through the reset link.
+- The ways to set a password: change password with the current one, reset through a link sent to a verified address, and undo of an email change. A user with no password can add one in settings after a Google confirmation, or set a first one through the reset link.
 - What Laneway doesn't do:
   - Follow the OWASP Forgot Password cheat sheet in two places. Notices carry no contact details, and Laneway has no support path.
   - Hold both ways to sign in to the same controls. The sign-in block stops passwords only, so a blocked user can still sign in with Google.

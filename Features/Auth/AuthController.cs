@@ -138,6 +138,18 @@ public class AuthController : ApiControllerBase
             _actor.Id, _actor.SessionId, ChangePasswordWrite.Of(changePasswordDto)));
     }
 
+    [HttpPost("add-password")]
+    [RateLimited(RateLimits.PasswordCheck)]
+    [Authorize]
+    [CsrfChecked]
+    public async Task<ActionResult> AddPassword([FromBody] AddPasswordDto addPasswordDto)
+    {
+        ArgumentNullException.ThrowIfNull(addPasswordDto);
+
+        return Reply(await _authService.AddPasswordAsync(
+            _actor.Id, _actor.SessionId, Writes.Required(addPasswordDto.NewPassword, "newPassword")));
+    }
+
     [HttpPost("change-email")]
     [RateLimited(RateLimits.PasswordCheck)]
     [Authorize]

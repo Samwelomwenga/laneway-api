@@ -11,7 +11,7 @@ Every way to sign in to Laneway with the controls on it, and how a session lives
 - The `sign-in` policy allows 10 tries per minute by IP. [Rate limits](rate-limits.md) has the details.
 - Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. It stops passwords only, so a blocked user can still sign in with Google. Wrong passwords given to change the password or email, undo an email change, delete the user, or export data count too. The count goes back to zero when the user signs in with their password or after 12 hours without a wrong password. A block doesn't end the user's sessions.
 - An unknown email, a wrong password, a user with no password, and a blocked user all get the same 401 `invalidCredentials`.
-- A sign-in try on a user with no password costs the same hash as a wrong password, and it never counts toward the block. Once verified, that user can set a first password through the reset link.
+- A sign-in try on a user with no password costs the same hash as a wrong password, and it never counts toward the block. Once verified, that user can set a first password through the reset link, or add one in settings after a [Google confirmation](#google-confirmation).
 - An unverified user with the right password gets 403 `emailNotVerified` and no session.
 - The request must pass `CsrfCheck`.
 
@@ -68,9 +68,10 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 - `GoogleConfirmedAt` marks the new session only. Cookies copied from the old session can't use it.
 - The mark works once, within 5 minutes. A single update checks and clears it, so of two actions at once, one wins.
 - Change email, delete user, and the data export take the confirmation in place of a password. They keep the `password-check` policy.
+- `POST /api/v1/auth/add-password` takes only a confirmation, since it's for a user with no password. It has the `password-check` policy too and must pass `CsrfCheck`. Sign-up's password rules apply. It ends every other session, writes no password history, and keeps the Google link. A user who has a password gets a 409 `hasPassword`.
 - A user who has a password can't use a confirmation. Leaving the password out gets a 400 `required`.
 - A missing, used, or old confirmation gets a 400 `requiresGoogleConfirmation`.
-- An action that Laneway refuses leaves the confirmation for the next try. That covers a taken email, a place with no other admin, and every limit on the export.
+- An action that Laneway refuses leaves the confirmation for the next try. That covers a taken email, a new password that breaks the rules, a place with no other admin, and every limit on the export.
 
 A confirmation proves that the browser has a live Google session, not that someone just typed a password. [ADR 0004](../adr/0004-auth-targets-asvs-l2-with-exceptions.md#751-and-684-full-re-authentication-l2) says why Laneway accepts that.
 
@@ -97,7 +98,7 @@ Every authenticated request reads the session row, so an ended session stops wor
 | `SignedOut` | Sign-out | This one |
 | `SignedOutEverywhere` | Sign-out everywhere | All of the user's |
 | `EndedFromSessionList` | The user ended it from their list of sessions | The one they picked |
-| `PasswordChanged` | A password change | All of the user's but the one that made the change |
+| `PasswordChanged` | A password change, or adding a first password in settings | All of the user's but the one that made the change |
 | `PasswordReset` | A password reset | All of the user's |
 | `EmailChangeUndone` | An undone email change | All of the user's |
 | `DeletionRequested` | The user asked to be deleted | All of the user's |

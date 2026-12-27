@@ -9,6 +9,7 @@ public sealed class OpenApiRequestBodyTests : ApiTests
     {
         ["AcceptTermsDto"] = ["termsVersion"],
         ["AddBoardMemberDto"] = [],
+        ["AddPasswordDto"] = ["newPassword"],
         ["AddWorkspaceMemberDto"] = [],
         ["ArchivedDto"] = ["value"],
         ["ChangeEmailDto"] = ["newEmail"],

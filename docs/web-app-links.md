@@ -61,7 +61,7 @@ The URL never carries an email address.
 
 ## Confirming with Google
 
-A user with no password confirms with Google before a change or a data export that would ask for the password. The page calls `POST /api/v1/auth/google/confirm {returnTo}` and sends the browser to the `url` in the answer. The redirect loses anything typed, so confirm first and show the form after.
+A user with no password confirms with Google before adding a password, and before a change or a data export that would ask for one. The page calls `POST /api/v1/auth/google/confirm {returnTo}` and sends the browser to the `url` in the answer. The redirect loses anything typed, so confirm first and show the form after.
 
 `returnTo` names a screen:
 
@@ -84,13 +84,13 @@ The browser comes back with one of these:
 | `googleError=tooManyRequests` | A rate limit refused the callback |
 | `googleError=failed` | Anything else. The log has the reason |
 
-- After `googleConfirmed=1`, send `POST /api/v1/auth/change-email {newEmail}`, `POST /api/v1/auth/delete-user {}`, or `POST /api/v1/data-export {}` with no `password`.
-- A 400 `requiresGoogleConfirmation` from any of the three means there is no confirmation, or it is used or over 5 minutes old. Offer "Confirm with Google" again.
-- Any other refusal, such as a 409 for a taken email, keeps the confirmation. The user can fix the problem and send it again within the 5 minutes.
+- After `googleConfirmed=1`, send `POST /api/v1/auth/change-email {newEmail}`, `POST /api/v1/auth/delete-user {}`, or `POST /api/v1/data-export {}` with no `password`. To add a password, send `POST /api/v1/auth/add-password {newPassword}`.
+- A 400 `requiresGoogleConfirmation` from any of the four means there is no confirmation, or it is used or over 5 minutes old. Offer "Confirm with Google" again.
+- Any other refusal, such as a 409 for a taken email or a 400 for a weak new password, keeps the confirmation. The user can fix the problem and send it again within the 5 minutes.
 - After any `googleError`, the browser keeps the session it had.
 - When the flow cookie is missing or over 10 minutes old, the API can't tell which screen asked. The browser goes to `/sign-in?googleError=failed`.
 - `/` sends the user on to a workspace, so read the query before that redirect drops it.
-- A 409 `hasPassword` means the user has a password, so ask for that instead. A 503 `googleUnavailable` means Google didn't answer. The user can try again.
+- A 409 `hasPassword` means the user has a password, so ask for that instead. From `add-password`, send them to change password. A 503 `googleUnavailable` means Google didn't answer. The user can try again.
 
 ## The Google sign-up page
 

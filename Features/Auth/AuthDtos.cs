@@ -64,6 +64,11 @@ public record ChangePasswordDto
     public string? NewPassword { get; init; } = Passwords.Normalize(NewPassword);
 }
 
+public record AddPasswordDto(string? NewPassword)
+{
+    public string? NewPassword { get; init; } = Passwords.Normalize(NewPassword);
+}
+
 public record ChangeEmailDto
 (
     string? NewEmail,
