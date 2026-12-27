@@ -33,10 +33,7 @@ namespace Laneway.Api
             {
                 return ApiResponse<UserDto>.ErrorResponse("User not found", 404);
             }
-            return ApiResponse<UserDto>.SuccessResponse(
-                UserView.Of(user, await PendingEmailChangeAsync(), await GoogleLinkedAtAsync()),
-                "Profile retrieved successfully",
-                200);
+            return ApiResponse<UserDto>.SuccessResponse(await ViewAsync(user), "Profile retrieved successfully", 200);
         }
 
         public async Task<ApiResponse<UserDto>> UpdateProfileAsync(UpdateProfileDto updateProfileDto)
@@ -63,10 +60,7 @@ namespace Laneway.Api
                 _log.UsernameChanged(user.Id);
             }
 
-            return ApiResponse<UserDto>.SuccessResponse(
-                UserView.Of(user, await PendingEmailChangeAsync(), await GoogleLinkedAtAsync()),
-                "Profile updated successfully",
-                200);
+            return ApiResponse<UserDto>.SuccessResponse(await ViewAsync(user), "Profile updated successfully", 200);
         }
 
         public async Task<ApiResponse<UserSummaryDto>> GetSummaryAsync(Guid id)
@@ -80,14 +74,21 @@ namespace Laneway.Api
                 UserView.SummaryOf(user), "User retrieved successfully", 200);
         }
 
-        private Task<PendingEmailChange?> PendingEmailChangeAsync()
+        private async Task<UserDto> ViewAsync(User user)
         {
             var now = _time.GetUtcNow().UtcDateTime;
-            return _context.AuthTokens
+            return UserView.Of(
+                user,
+                await PendingEmailChangeAsync(now),
+                await GoogleLinkedAtAsync(),
+                await PasswordTrust.GoogleUnlinkableAtAsync(_context, user.Id, now));
+        }
+
+        private Task<PendingEmailChange?> PendingEmailChangeAsync(DateTime now) =>
+            _context.AuthTokens
                 .Where(t => t.UserId == _actor.Id && t.Kind == AuthTokenKind.ChangeEmail && t.ExpiresAt > now)
                 .Select(t => new PendingEmailChange(t.Email!, t.ExpiresAt))
                 .FirstOrDefaultAsync();
-        }
 
         private Task<DateTime?> GoogleLinkedAtAsync() =>
             _context.ExternalLogins

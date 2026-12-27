@@ -10,6 +10,7 @@ public record UserDto
     DateTime? DeletionDate,
     bool HasPassword,
     DateTime? GoogleLinkedAt,
+    DateTime? GoogleUnlinkableAt,
     string FirstName,
     string LastName,
     string? PhoneNumber,

@@ -61,11 +61,13 @@ public class GoogleUndoTests : GoogleFlowTests
 
         Time.Advance(TimeSpan.FromDays(7) - TimeSpan.FromHours(1));
         var confirmToken = await AskToChangeEmailAsync(NewEmail(), AddedPassword);
+        Assert.Equal(StoredNow() + AuthToken.ChangeEmailLifetime, await UnlinkableAtAsync());
         await ConfirmEmailChangeAsync(confirmToken);
         await AssertUnlinkWaitsAsync(StoredNow() + AuthToken.UndoLifetime);
         Assert.Single(await LinksAsync());
 
         Time.Advance(AuthToken.UndoLifetime);
+        Assert.Null(await UnlinkableAtAsync());
         using var unlinked = await UnlinkAsync();
 
         Assert.Equal(HttpStatusCode.NoContent, unlinked.StatusCode);
@@ -102,6 +104,7 @@ public class GoogleUndoTests : GoogleFlowTests
         using var reset = await ResetPasswordAsync(token, "violet canyon whistle");
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
 
+        Assert.Null(await UnlinkableAtAsync());
         await AskToChangeEmailAsync(NewEmail(), "violet canyon whistle");
 
         Assert.Equal((AuthTokenKind.ChangeEmail, true), await RememberedAsync());
@@ -443,6 +446,14 @@ public class GoogleUndoTests : GoogleFlowTests
         var body = await refused.ReadEnvelope<UndoNeedsGoogleDto>();
         Assert.Equal(ErrorCodes.UndoNeedsGoogle, Assert.Single(body.Errors!).Code);
         Assert.Equal(until, body.Data!.UnlinkableAt);
+        Assert.Equal(until, await UnlinkableAtAsync());
+    }
+
+    private async Task<DateTime?> UnlinkableAtAsync()
+    {
+        using var profile = await SendWithTokenAsync(
+            HttpMethod.Get, "/api/v1/profile", await StartSessionAsync(ActorId));
+        return (await profile.ReadEnvelope<UserDto>()).Data!.GoogleUnlinkableAt;
     }
 
     private Task<(AuthTokenKind, bool?)> RememberedAsync() => FromDatabaseAsync(async database =>
