@@ -16,7 +16,8 @@ public static class MessageRoutes
         [MessageType.DeletionScheduled] = new([MessageChannel.Email], EmailByNature: false, OptOut: false, TimeSpan.FromHours(24)),
         [MessageType.ConfirmDeletion] = new([MessageChannel.Email], EmailByNature: true, OptOut: false, AuthToken.DeleteRequestLifetime),
         [MessageType.DataDownloaded] = new([MessageChannel.Email], EmailByNature: false, OptOut: false, TimeSpan.FromHours(24)),
-        [MessageType.GoogleLinked] = new([MessageChannel.Email], EmailByNature: false, OptOut: false, TimeSpan.FromHours(24))
+        [MessageType.GoogleLinked] = new([MessageChannel.Email], EmailByNature: false, OptOut: false, TimeSpan.FromHours(24)),
+        [MessageType.GoogleUnlinked] = new([MessageChannel.Email], EmailByNature: false, OptOut: false, TimeSpan.FromHours(24))
     };
 
     public static MessageRoute For(MessageType type) => All[type];

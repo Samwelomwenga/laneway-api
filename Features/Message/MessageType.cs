@@ -12,7 +12,8 @@ public enum MessageType
     DeletionScheduled,
     ConfirmDeletion,
     DataDownloaded,
-    GoogleLinked
+    GoogleLinked,
+    GoogleUnlinked
 }
 
 public enum MessageChannel
