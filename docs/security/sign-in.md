@@ -9,7 +9,7 @@ Every way to sign in to Laneway with the controls on it, and how a session lives
 `POST /api/v1/auth/sign-in` takes an email and a password.
 
 - The `sign-in` policy allows 10 tries per minute by IP. [Rate limits](rate-limits.md) has the details.
-- Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. It stops passwords only, so a blocked user can still sign in with Google. Wrong passwords given to change the password or email, undo an email change, delete the user, link Google, or export data count too. The count goes back to zero when the user signs in with their password or after 12 hours without a wrong password. A block doesn't end the user's sessions.
+- Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. It stops passwords only, so a blocked user can still sign in with Google. Wrong passwords given to change the password or email, undo an email change, delete the user, link or unlink Google, or export data count too. The count goes back to zero when the user signs in with their password or after 12 hours without a wrong password. A block doesn't end the user's sessions.
 - An unknown email, a wrong password, a user with no password, and a blocked user all get the same 401 `invalidCredentials`.
 - A sign-in try on a user with no password costs the same hash as a wrong password, and it never counts toward the block. Once verified, that user can set a first password through the reset link, or add one in settings after a [Google confirmation](#google-confirmation).
 - An unverified user with the right password gets 403 `emailNotVerified` and no session.
@@ -75,7 +75,7 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 
 A confirmation proves that the browser has a live Google session, not that someone just typed a password. [ADR 0004](../adr/0004-auth-targets-asvs-l2-with-exceptions.md#751-and-684-full-re-authentication-l2) says why Laneway accepts that.
 
-### Linking Google in settings
+### Linking and unlinking Google in settings
 
 `POST /api/v1/auth/google/link` starts a trip to Google that adds a Google link to a signed-in user. It returns Google's URL, and the same callback takes the browser back.
 
@@ -87,6 +87,13 @@ A confirmation proves that the browser has a live Google session, not that someo
 - A Google identity another user has linked gets `linkedElsewhere`, and nothing changes. That includes one linked while this user was at Google.
 - Linking ends no session and starts none.
 - Laneway emails the user that Google was linked. The email shows the Google address masked. The API masks it before it stores the message.
+
+`POST /api/v1/auth/google/unlink` removes the link. It takes the current password under the same policy, block, and `CsrfCheck`.
+
+- It deletes the row, ends every other session, and emails the user.
+- A user with no password gets a 409 `noPassword`, because Google is their only way in. They add a password first. The request still needs a `password` field, and an empty body gets a 400 `required`.
+- A user with no Google link gets a 409 `noGoogleLink`, once the password is right.
+- Unlinking doesn't stop a later Google sign-in on the user's trusted Google email from linking again.
 
 ### Verification link
 
@@ -116,6 +123,7 @@ Every authenticated request reads the session row, so an ended session stops wor
 | `EmailChangeUndone` | An undone email change | All of the user's |
 | `DeletionRequested` | The user asked to be deleted | All of the user's |
 | `TokenReused` | An old refresh token came back more than 10 seconds after it was replaced | The one the token belongs to |
+| `GoogleUnlinked` | Unlinking Google in settings | All of the user's but the one that unlinked it |
 | `Replaced` | A sign-in, with a password or Google, a used verification link, or a Google confirmation in the same browser | The one the browser had |
 
 A session that runs out gets no reason. Neither does one whose user the purge erased, though it stops working too.

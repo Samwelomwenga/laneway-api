@@ -68,13 +68,14 @@ A user with no password, or one undoing an email change they asked for before th
 
 A trusted auto-link:
 
-- What Laneway doesn't do: ask a verified user to re-authenticate before a Google sign-in on their trusted Google email adds a Google link. Laneway doesn't check how long ago Google authenticated them here either.
+- What Laneway doesn't do: ask a verified user to re-authenticate before a Google sign-in on their trusted Google email adds a Google link. Unlinking Google in settings doesn't stop a later sign-in from linking it again. Laneway doesn't check how long ago Google authenticated them here either.
 - Why: whoever controls that address can already take the user over through forgot password, so a password step adds friction and no safety.
 - Mitigating controls:
   - Laneway assumes the same weakest case, one factor of unknown age.
   - Only a trusted Google email links. Google must send `email_verified` as true, and the address must be Gmail or come with `hd`. Laneway refuses any other address a verified user holds. That user can link Google in settings, which takes the password.
   - `prompt=select_account` makes the user pick an account at Google.
   - Laneway emails the address that Google was linked, and says to secure Google and reset the password if it wasn't them.
+  - Unlinking takes the current password and ends every other session.
   - Undoing an email change deletes any Google link made since the change. Someone who moves a user to their own Gmail address and signs in with Google there loses that way in.
   - The leftover risk is that an auto-link is quieter than a reset. A reset ends every session, and an auto-link ends only the one the browser already had.
 - What closes it: the MFA effort. Once a user has a second factor, an auto-link must ask for it.

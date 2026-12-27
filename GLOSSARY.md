@@ -155,7 +155,7 @@ Personal data that someone without permission accessed or took. The controller d
 _Avoid_: Incident, leak, security event
 
 **Session**:
-One stretch of a user being signed in on one device. It starts when the user signs in, uses their verification link, or signs up with Google on a trusted Google email. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change or add their password from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A new sign-in, a used verification link, a Google confirmation, or such a Google sign-up in the same browser ends it and starts another. A user can have several at once.
+One stretch of a user being signed in on one device. It starts when the user signs in, uses their verification link, or signs up with Google on a trusted Google email. It ends when they sign out, sign out everywhere, or ask to be deleted, when they change or add their password or unlink Google from another session, when their password is reset or their email change is undone, or when it runs out. It also ends when the user ends it from their list of sessions, or when Laneway sees one of its old refresh tokens used again. A new sign-in, a used verification link, a Google confirmation, or such a Google sign-up in the same browser ends it and starts another. A user can have several at once.
 _Avoid_: Login, token family
 
 **Password reset**:
@@ -179,7 +179,7 @@ The signed-in user's own data, which only they can see or change. Other users se
 _Avoid_: Me, account
 
 **Sign-in block**:
-A stretch of time when a user can't sign in with their password, because someone typed the wrong password for them too many times. Wrong passwords count the same whether they come from signing in, changing the password or email, deleting the user, linking Google, or exporting their data, and a block stops all of them. It ends on its own, and it gets longer the more wrong passwords keep coming. The user's existing sessions keep working, and the user can still sign in with Google.
+A stretch of time when a user can't sign in with their password, because someone typed the wrong password for them too many times. Wrong passwords count the same whether they come from signing in, changing the password or email, deleting the user, linking or unlinking Google, or exporting their data, and a block stops all of them. It ends on its own, and it gets longer the more wrong passwords keep coming. The user's existing sessions keep working, and the user can still sign in with Google.
 _Avoid_: Lockout, locked account, suspended user
 
 **Verified user**:
@@ -187,7 +187,7 @@ A user who has proved they own their email, either by using the link Laneway sen
 _Avoid_: Confirmed user, activated account, pending user
 
 **Google link**:
-The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes.
+The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes. The user can unlink it in settings, but not while they have no password.
 _Avoid_: Linked Google account, social account, connected account
 
 **Trusted Google email**:

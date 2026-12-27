@@ -79,6 +79,7 @@ public sealed class AuthMeter
                 PasswordCheckedEndpoint.UndoEmailChange => "undo_email_change",
                 PasswordCheckedEndpoint.DataExport => "data_export",
                 PasswordCheckedEndpoint.LinkGoogle => "link_google",
+                PasswordCheckedEndpoint.UnlinkGoogle => "unlink_google",
                 _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, null)
             }),
             new KeyValuePair<string, object?>("blocked", blocked));
@@ -127,7 +128,8 @@ public enum PasswordCheckedEndpoint
     DeleteUser,
     UndoEmailChange,
     DataExport,
-    LinkGoogle
+    LinkGoogle,
+    UnlinkGoogle
 }
 
 public enum RefreshResult

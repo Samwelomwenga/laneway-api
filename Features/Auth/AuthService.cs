@@ -21,6 +21,7 @@ public interface IAuthService
     Task<AuthReply<bool>> CheckGoogleLinkAsync(Guid userId, Guid sessionId, string password);
 
     Task<GoogleSignedIn> LinkWithGoogleAsync(GoogleFlowSession asked, GoogleIdentity identity, Browser browser);
+    Task<AuthReply<bool>> UnlinkGoogleAsync(Guid userId, Guid sessionId, string password);
     Task<AuthReply<SignedInDto>> RefreshAsync(string? presented);
     Task<AuthReply<bool>> SignOutAsync(Guid userId, Guid sessionId);
     Task<AuthReply<bool>> SignOutEverywhereAsync(Guid userId);
@@ -85,6 +86,10 @@ public sealed class AuthService(
     private const string AlreadyHasPassword = "You already have a password. Change it with your current one instead.";
 
     private const string AlreadyLinkedGoogle = "You already have Google linked. Unlink it to link another Google account.";
+
+    private const string NotLinkedGoogle = "You have no Google account linked.";
+
+    private const string GoogleIsOnlyWayIn = "Google is your only way to sign in. Add a password first.";
 
     private const string TooManyWrongPasswords = "Too many wrong passwords. Try again after the Retry-After delay.";
 
@@ -818,6 +823,30 @@ public sealed class AuthService(
         return new GoogleSignedIn(AuthCookiesChange.None);
     }
 
+    public async Task<AuthReply<bool>> UnlinkGoogleAsync(Guid userId, Guid sessionId, string password)
+    {
+        if (!await HasPasswordAsync(userId))
+        {
+            return Conflict(ErrorCodes.NoPassword, GoogleIsOnlyWayIn);
+        }
+
+        return await WithPasswordAsync(userId, sessionId, password, PasswordCheckedEndpoint.UnlinkGoogle, async (user, now) =>
+        {
+            if (await GoogleLinkOf(userId).ExecuteDeleteAsync() == 0)
+            {
+                return Conflict(ErrorCodes.NoGoogleLink, NotLinkedGoogle);
+            }
+
+            var ended = await EndAllAsync(userId, keep: sessionId, SessionEndReason.GoogleUnlinked, now);
+            messages.Add(new GoogleUnlinked(userId, now, await UserAgentOfAsync(sessionId), user.TimeZone));
+            await database.SaveChangesAsync();
+
+            _log.GoogleUnlinked(userId, sessionId);
+            LogEnded(userId, ended, SessionEndReason.GoogleUnlinked);
+            return NoContent("Google unlinked", AuthCookiesChange.None);
+        });
+    }
+
     public Task<bool> HasPasswordAsync(Guid userId) =>
         database.Users.AnyAsync(u => u.Id == userId && u.PasswordHash != null);
 
@@ -1014,13 +1043,15 @@ public sealed class AuthService(
     {
         await ReplacePasswordAsync(user.Id, newHash, now);
         var ended = await EndAllAsync(user.Id, keep: sessionId, SessionEndReason.PasswordChanged, now);
-        var userAgent = await database.Sessions.Where(s => s.Id == sessionId).Select(s => s.UserAgent).SingleAsync();
-        messages.Add(new PasswordChanged(user.Id, how, now, userAgent, user.TimeZone));
+        messages.Add(new PasswordChanged(user.Id, how, now, await UserAgentOfAsync(sessionId), user.TimeZone));
         await database.SaveChangesAsync();
 
         _log.PasswordChanged(user.Id, sessionId);
         LogEnded(user.Id, ended, SessionEndReason.PasswordChanged);
     }
+
+    private Task<string> UserAgentOfAsync(Guid sessionId) =>
+        database.Sessions.Where(s => s.Id == sessionId).Select(s => s.UserAgent).SingleAsync();
 
     public Task<AuthReply<bool>> ChangeEmailAsync(Guid userId, Guid sessionId, ChangeEmailWrite write)
     {

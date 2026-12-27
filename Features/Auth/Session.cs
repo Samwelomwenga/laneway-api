@@ -55,5 +55,6 @@ public enum SessionEndReason
     PasswordReset,
     EmailChangeUndone,
     DeletionRequested,
-    Replaced
+    Replaced,
+    GoogleUnlinked
 }

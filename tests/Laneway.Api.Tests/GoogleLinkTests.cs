@@ -130,6 +130,57 @@ public class GoogleLinkTests : GoogleFlowTests
         Assert.Equal("another-google-sub", Assert.Single(await LinksAsync()).Subject);
     }
 
+    [Fact]
+    public async Task Unlinking_removes_the_link_ends_every_other_session_and_emails_the_user()
+    {
+        await LinkGoogleAsync(ActorId, Subject);
+        var other = SessionOf(await StartSessionAsync(ActorId));
+
+        using var unlinked = await UnlinkAsync();
+
+        Assert.Equal(HttpStatusCode.NoContent, unlinked.StatusCode);
+        Assert.Empty(await LinksAsync());
+        Assert.Equal(SessionEndReason.GoogleUnlinked, (await SessionAsync(other)).EndReason);
+        Assert.Null((await SessionAsync(ActorUser.SessionId)).EndedAt);
+        var email = await AwaitEmailAsync(ActorUser.User.Email);
+        Assert.Equal("Google was unlinked from your Laneway account", email.Subject);
+        var logged = Assert.Single(LogsOf(AuthLog.Category, "GoogleUnlinked"));
+        Assert.Equal(ActorId.ToString(), logged.GetStructuredStateValue("sub"));
+        Assert.Equal(ActorUser.SessionId.ToString(), logged.GetStructuredStateValue("sid"));
+        AssertNothingFromGoogleLogged();
+
+        var kept = SessionOf(await StartSessionAsync(ActorId));
+        using var again = await UnlinkAsync();
+        await AssertConflictAsync(again, ErrorCodes.NoGoogleLink);
+        Assert.Null((await SessionAsync(kept)).EndedAt);
+    }
+
+    [Fact]
+    public async Task Unlinking_needs_the_csrf_check_and_a_password_to_fall_back_on()
+    {
+        await LinkGoogleAsync(ActorId, Subject);
+        using (var forged = await SendWithTokenAsync(
+            HttpMethod.Post, "/api/v1/auth/google/unlink", ActorUser.AccessToken, new { password = TestUser.Password }))
+        {
+            Assert.Equal(ErrorCodes.CsrfRejected, Assert.Single(await forged.ReadErrors()).Code);
+        }
+
+        await RemovePasswordAsync(ActorId);
+        using var onlyWayIn = await UnlinkAsync();
+
+        await AssertConflictAsync(onlyWayIn, ErrorCodes.NoPassword);
+        Assert.Single(await LinksAsync());
+        Assert.Equal(0, await FromDatabaseAsync(database =>
+            database.Users.Where(u => u.Id == ActorId).Select(u => u.FailedSignInCount).SingleAsync()));
+    }
+
+    private Task<HttpResponseMessage> UnlinkAsync() => SendWithTokenAsync(
+        HttpMethod.Post,
+        "/api/v1/auth/google/unlink",
+        ActorUser.AccessToken,
+        new { password = TestUser.Password },
+        BrowserHeaders());
+
     private Task<HttpResponseMessage> StartLinkAsync(string accessToken, string password = SignUpPassword) =>
         SendWithTokenAsync(HttpMethod.Post, "/api/v1/auth/google/link", accessToken, new { password }, BrowserHeaders());
 
