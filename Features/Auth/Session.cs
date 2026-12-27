@@ -15,6 +15,7 @@ public class Session
     public DateTime ExpiresAt { get; set; }
     public DateTime? EndedAt { get; set; }
     public SessionEndReason? EndReason { get; set; }
+    public DateTime? GoogleConfirmedAt { get; set; }
     public required string UserAgent { get; set; }
 
     public static Session Start(Guid userId, string? userAgent, DateTime now)

@@ -739,7 +739,8 @@ namespace Laneway.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Provider", "Subject")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_ExternalLogins_Provider_Subject");
 
                     b.HasIndex("UserId", "Provider")
                         .IsUnique();
@@ -1013,6 +1014,9 @@ namespace Laneway.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("GoogleConfirmedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("LastUsedAt")
