@@ -11,6 +11,8 @@ service working and secure.
 Service providers for hosting, files, email, and logging process it,
 some outside Kenya.
 
+Google handles sign-in, only if you choose it.
+
 We keep your account until you delete it. Logs last up to 30 days and
 backups up to 90.
 
