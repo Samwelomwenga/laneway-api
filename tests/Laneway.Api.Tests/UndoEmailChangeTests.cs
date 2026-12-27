@@ -311,6 +311,23 @@ public class UndoEmailChangeTests : ApiTests
     }
 
     [Fact]
+    public async Task Undoing_voids_a_delete_link_sent_to_the_new_address()
+    {
+        var newEmail = NewEmail();
+        var token = await UndoTokenAsync(newEmail);
+        using var asked = await SendAnonymousAsync(
+            HttpMethod.Post, "/api/v1/auth/delete-request", new { email = newEmail });
+        var deleteToken = (await Brevo.AwaitEmailAsync(newEmail, "ConfirmDeletion")).TokenFrom(AppRoutes.ConfirmDeletion);
+        using var undone = await UndoAsync(token, TestUser.Password, NewPassword);
+        Assert.Equal(HttpStatusCode.NoContent, undone.StatusCode);
+
+        using var response = await SendAnonymousAsync(
+            HttpMethod.Post, "/api/v1/auth/delete-request/confirm", new { token = deleteToken });
+
+        await AssertInvalidTokenAsync(response);
+    }
+
+    [Fact]
     public async Task A_link_lasts_7_days()
     {
         var token = await UndoTokenAsync(NewEmail());
