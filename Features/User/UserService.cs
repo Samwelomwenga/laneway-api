@@ -34,7 +34,9 @@ namespace Laneway.Api
                 return ApiResponse<UserDto>.ErrorResponse("User not found", 404);
             }
             return ApiResponse<UserDto>.SuccessResponse(
-                UserView.Of(user, await PendingEmailChangeAsync()), "Profile retrieved successfully", 200);
+                UserView.Of(user, await PendingEmailChangeAsync(), await GoogleLinkedAtAsync()),
+                "Profile retrieved successfully",
+                200);
         }
 
         public async Task<ApiResponse<UserDto>> UpdateProfileAsync(UpdateProfileDto updateProfileDto)
@@ -62,7 +64,9 @@ namespace Laneway.Api
             }
 
             return ApiResponse<UserDto>.SuccessResponse(
-                UserView.Of(user, await PendingEmailChangeAsync()), "Profile updated successfully", 200);
+                UserView.Of(user, await PendingEmailChangeAsync(), await GoogleLinkedAtAsync()),
+                "Profile updated successfully",
+                200);
         }
 
         public async Task<ApiResponse<UserSummaryDto>> GetSummaryAsync(Guid id)
@@ -84,6 +88,12 @@ namespace Laneway.Api
                 .Select(t => new PendingEmailChange(t.Email!, t.ExpiresAt))
                 .FirstOrDefaultAsync();
         }
+
+        private Task<DateTime?> GoogleLinkedAtAsync() =>
+            _context.ExternalLogins
+                .Where(l => l.UserId == _actor.Id && l.Provider == ExternalLoginProvider.Google)
+                .Select(l => (DateTime?)l.LinkedAt)
+                .SingleOrDefaultAsync();
 
         private Task<User?> ProfileAsync() =>
             _context.Users

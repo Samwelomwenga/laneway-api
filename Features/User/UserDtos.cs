@@ -8,6 +8,8 @@ public record UserDto
     string? PendingEmail,
     DateTime? PendingEmailExpiresAt,
     DateTime? DeletionDate,
+    bool HasPassword,
+    DateTime? GoogleLinkedAt,
     string FirstName,
     string LastName,
     string? PhoneNumber,

@@ -110,7 +110,9 @@ A user with a password links Google from the "Password and Google" pane at `/set
 - A 400 `wrongPassword` on `password` counts toward the sign-in block, and a 429 with `Retry-After` means a block is running.
 - A 409 `hasGoogleLink` means the user already has Google linked. A 503 `googleUnavailable` means Google didn't answer. The user can try again.
 
-To unlink, the page calls `POST /api/v1/auth/google/unlink {password}`. It answers 204, keeps this session, and ends every other one. A wrong password and a running block answer as they do for a link. A 409 `noPassword` means Google is the user's only way in, so they add a password first. A 409 `noGoogleLink` means there is nothing to unlink.
+`GET /api/v1/profile` says what the pane shows. `hasPassword` is false for a user whose only way in is Google. `googleLinkedAt` is when Google was linked, or null when it isn't.
+
+To unlink, the page calls `POST /api/v1/auth/google/unlink {password}`. It answers 204, keeps this session, and ends every other one. A wrong password and a running block answer as they do for a link. A 409 `noPassword` means Google is the user's only way in, so they add a password first. The pane reads `hasPassword` and offers them no unlink. A 409 `noGoogleLink` means there is nothing to unlink.
 
 ## The Google sign-up page
 

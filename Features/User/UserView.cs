@@ -2,7 +2,7 @@ namespace Laneway.Api;
 
 public static class UserView
 {
-    public static UserDto Of(User user, PendingEmailChange? pending)
+    public static UserDto Of(User user, PendingEmailChange? pending, DateTime? googleLinkedAt)
     {
         ArgumentNullException.ThrowIfNull(user);
 
@@ -14,6 +14,8 @@ public static class UserView
             pending?.Email,
             pending?.ExpiresAt,
             user.DeletionDate,
+            user.PasswordHash is not null,
+            googleLinkedAt,
             user.FirstName,
             user.LastName,
             user.PhoneNumber,
