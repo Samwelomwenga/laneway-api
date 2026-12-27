@@ -142,6 +142,30 @@ public class GoogleConfirmationTests : GoogleFlowTests
     }
 
     [Fact]
+    public async Task Signing_out_everywhere_catches_a_session_a_confirmation_is_starting()
+    {
+        await using var confirming = Services.CreateAsyncScope();
+        var database = confirming.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(ActorId);
+        await database.Sessions
+            .Where(s => s.Id == ActorUser.SessionId)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(s => s.EndedAt, StoredNow())
+                .SetProperty(s => s.EndReason, SessionEndReason.Replaced));
+        var started = database.Sessions.Add(Session.Start(ActorId, "Laneway.Api.Tests", StoredNow())).Entity;
+        await database.SaveChangesAsync();
+
+        var signingOut = PostAsync("/api/v1/auth/sign-out-everywhere", new { });
+        await WaitForLockWaitAsync();
+        await transaction.CommitAsync();
+        using var signedOut = await signingOut;
+
+        Assert.Equal(HttpStatusCode.NoContent, signedOut.StatusCode);
+        Assert.Equal(SessionEndReason.SignedOutEverywhere, (await SessionAsync(started.Id)).EndReason);
+    }
+
+    [Fact]
     public async Task A_mark_works_once_and_only_for_5_minutes()
     {
         await MarkAsync(ActorUser.SessionId);

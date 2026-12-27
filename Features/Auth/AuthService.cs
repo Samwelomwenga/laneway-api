@@ -871,8 +871,12 @@ public sealed class AuthService(
 
     public async Task<AuthReply<bool>> SignOutEverywhereAsync(Guid userId)
     {
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(userId);
         var ended = await EndAllAsync(
             userId, keep: null, SessionEndReason.SignedOutEverywhere, time.GetUtcNow().UtcDateTime);
+        await transaction.CommitAsync();
+
         LogEnded(userId, ended, SessionEndReason.SignedOutEverywhere);
         return NoContent("Signed out everywhere", AuthCookiesChange.Cleared);
     }
