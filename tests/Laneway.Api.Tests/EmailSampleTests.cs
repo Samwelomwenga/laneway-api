@@ -75,6 +75,12 @@ public class EmailSampleTests
             Guid.Empty, PasswordChangeHow.Reset, At, UserAgent: null, "Africa/Nairobi")),
         ["PasswordChanged-AddedByReset"] = Render(new PasswordChanged(
             Guid.Empty, PasswordChangeHow.AddedByReset, At, UserAgent: null, "Africa/Nairobi")),
+        ["PasswordChanged-Added"] = Render(new PasswordChanged(
+            Guid.Empty,
+            PasswordChangeHow.Added,
+            At,
+            "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
+            "Africa/Nairobi")),
         ["ResetPassword"] = Render(new ResetPassword(Guid.Empty, "ana-waweru", ResetPasswordNote.None) { Token = SampleToken }),
         ["ResetPassword-GoogleStaysLinked"] = Render(new ResetPassword(
             Guid.Empty, "ana-waweru", ResetPasswordNote.GoogleStaysLinked)

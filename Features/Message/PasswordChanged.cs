@@ -4,7 +4,8 @@ public enum PasswordChangeHow
 {
     Changed,
     Reset,
-    AddedByReset
+    AddedByReset,
+    Added
 }
 
 public sealed record PasswordChanged(

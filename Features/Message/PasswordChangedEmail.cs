@@ -25,16 +25,26 @@ public static class PasswordChangedEmail
         }
 
         var (browser, system) = MessageFacts.Browser(message.UserAgent ?? string.Empty);
-        return new EmailBody(
-            "Your Laneway password was changed",
+        return message.How == PasswordChangeHow.Added
+            ? InSession(
+                "A password was added to your Laneway account",
+                $"A password was added on {when} from {browser} on {system}. We signed you out everywhere else. You can still sign in with Google.",
+                links)
+            : InSession(
+                "Your Laneway password was changed",
+                $"Your password was changed on {when} from {browser} on {system}. We signed you out everywhere else.",
+                links);
+    }
+
+    private static EmailBody InSession(string subject, string opening, AppLinks links) =>
+        new(
+            subject,
             [
-                new Paragraph(
-                    $"Your password was changed on {when} from {browser} on {system}. We signed you out everywhere else."),
+                new Paragraph(opening),
                 new Paragraph("If this wasn't you, reset your password now:"),
                 new ButtonLink("Reset your password", links.To(AppRoutes.ForgotPassword)),
                 new Footnote(EmailLayout.AccountFooter)
             ]);
-    }
 
     private static EmailBody ByEmailedLink(string subject, string opening, AppLinks links) =>
         new(
