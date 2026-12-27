@@ -41,7 +41,8 @@ public class AuthToken
 
     /// <summary>
     /// Only on change-email and undo tokens: whether the user had a password in the 7 days before they asked for the
-    /// change. When false, only a Google confirmation undoes it.
+    /// change. When false, only a Google confirmation undoes it. Null on a link sent before Laneway stored this, which
+    /// takes a recent password.
     /// </summary>
     public bool? HadRecentPassword { get; set; }
 

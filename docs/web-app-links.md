@@ -112,7 +112,7 @@ A user with a password links Google from the "Password and Google" pane at `/set
 
 `GET /api/v1/profile` says what the pane shows. `hasPassword` is false for a user whose only way in is Google. `googleLinkedAt` is when Google was linked, or null when it isn't.
 
-To unlink, the page calls `POST /api/v1/auth/google/unlink {password}`. It answers 204, keeps this session, and ends every other one. A wrong password and a running block answer as they do for a link. A 409 `noPassword` means Google is the user's only way in, so they add a password first. The pane reads `hasPassword` and offers them no unlink. A 409 `undoNeedsGoogle` means the user changed their email recently, or asked to, and Google is how they'd undo it. `data.unlinkableAt` says when they can unlink. A 409 `noGoogleLink` means there is nothing to unlink.
+To unlink, the page calls `POST /api/v1/auth/google/unlink {password}`. It answers 204, keeps this session, and ends every other one. A wrong password and a running block answer as they do for a link. A 409 `noPassword` means Google is the user's only way in, so they add a password first. The pane reads `hasPassword` and offers them no unlink. A 409 `undoNeedsGoogle` means the user changed their email recently, or asked to, and Google is how they'd undo it. `data.unlinkableAt` says when the last of those links expires. Confirming a pending change moves it to 7 days after the confirm. This 409 comes only once the password is right. A 409 `noGoogleLink` means there is nothing to unlink.
 
 ## Undoing an email change with Google
 
@@ -135,7 +135,6 @@ The browser comes back to `/undo-email-change` with one of these:
 - A token comes back as `#token=…&proof=google`, the same as in the email. The page clears it from the fragment first, as it does with the email's link.
 - A failed trip to Google uses up none of the link's tries.
 - When the flow cookie is missing or over 10 minutes old, the API can't tell it was an undo. The browser goes to `/sign-in?googleError=failed`. The emailed link still works.
-- If someone made a new Google link after the change, the undo removes it. The user then has no way to sign in until they reset their password at the old address.
 
 ## The Google sign-up page
 

@@ -92,7 +92,7 @@ A confirmation proves that the browser has a live Google session, not that someo
 
 - It deletes the row, ends every other session, and emails the user.
 - A user with no password gets a 409 `noPassword`, because Google is their only way in. They add a password first. The request still needs a `password` field, and an empty body gets a 400 `required`.
-- A user gets a 409 `undoNeedsGoogle` while an email change is pending, or can still be undone, and they had no password in the 7 days before they asked for it. [Google is how they'd undo it](#undoing-an-email-change-with-google). The answer comes before the password check and says when the last such link expires. Without this rule, someone at the user's unlocked browser could change the email, add a password, and unlink Google, and the undo would have nothing to check.
+- A user gets a 409 `undoNeedsGoogle` while an email change is pending, or can still be undone, and they had no password in the 7 days before they asked for it. [Google is how they'd undo it](#undoing-an-email-change-with-google). The answer comes once the password is right, and says when the last such link expires. Without this rule, someone at the user's unlocked browser could change the email, add a password, and unlink Google, and the undo would have nothing to check.
 - A user with no Google link gets a 409 `noGoogleLink`, once the password is right.
 - Unlinking doesn't stop a later Google sign-in on the user's trusted Google email from linking again.
 

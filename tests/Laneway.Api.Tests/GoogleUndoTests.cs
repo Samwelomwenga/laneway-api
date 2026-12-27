@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Laneway.Api.Tests;
@@ -68,6 +69,70 @@ public class GoogleUndoTests : GoogleFlowTests
         using var unlinked = await UnlinkAsync();
 
         Assert.Equal(HttpStatusCode.NoContent, unlinked.StatusCode);
+    }
+
+    [Fact]
+    public async Task Unlinking_sees_an_undo_link_made_while_it_waited()
+    {
+        await UseGoogleOnlyAsync();
+        await AddPasswordAsync();
+        await using var confirming = Services.CreateAsyncScope();
+        var database = confirming.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(ActorId);
+        var (undo, _) = AuthToken.Issue(ActorId, AuthTokenKind.Undo, AuthToken.UndoLifetime, StoredNow(), NewEmail());
+        undo.HadRecentPassword = false;
+        database.AuthTokens.Add(undo);
+        await database.SaveChangesAsync();
+
+        var unlinking = UnlinkAsync();
+        await WaitForLockWaitAsync();
+        await transaction.CommitAsync();
+        using var refused = await unlinking;
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Single(await LinksAsync());
+    }
+
+    [Fact]
+    public async Task A_change_that_expires_while_its_confirm_waits_does_not_happen()
+    {
+        await UseGoogleOnlyAsync();
+        var token = await AskToChangeEmailAsync(NewEmail());
+        await using var unlinking = Services.CreateAsyncScope();
+        var database = unlinking.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(ActorId);
+
+        var confirming = SendAnonymousAsync(HttpMethod.Post, "/api/v1/auth/confirm-email-change", new { token });
+        await WaitForLockWaitAsync();
+        Time.Advance(AuthToken.ChangeEmailLifetime);
+        await transaction.CommitAsync();
+        using var refused = await confirming;
+
+        await AssertInvalidTokenAsync(refused);
+    }
+
+    [Fact]
+    public async Task A_stranger_undoing_their_own_second_change_cannot_stop_the_undo()
+    {
+        await UseGoogleOnlyAsync();
+        var middle = NewEmail();
+        var ownersLink = await UndoTokenAsync(middle);
+        Time.Advance(TimeSpan.FromMinutes(1));
+        await AddPasswordAsync();
+        await ConfirmEmailChangeAsync(await AskToChangeEmailAsync(NewEmail(), AddedPassword));
+        var strangersLink = (await Brevo.AwaitEmailAsync(middle, "EmailChanged")).TokenFrom(AppRoutes.UndoEmailChange);
+        using var attack = await SendAnonymousAsync(
+            HttpMethod.Post,
+            "/api/v1/auth/undo-email-change",
+            new { token = strangersLink, recentPassword = AddedPassword, newPassword = "violet canyon whistle" });
+        Assert.Equal(HttpStatusCode.NoContent, attack.StatusCode);
+
+        using var start = await StartUndoAsync(ownersLink);
+        using var finish = await FinishUndoAsync(start, await UrlOfAsync(start));
+
+        Assert.Equal($"{Page}?googleUndone=1", finish.Headers.Location!.AbsoluteUri);
     }
 
     [Fact]

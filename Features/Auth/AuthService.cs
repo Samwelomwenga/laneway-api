@@ -838,19 +838,15 @@ public sealed class AuthService(
             return Conflict(ErrorCodes.NoPassword, GoogleIsOnlyWayIn).WithoutData<UndoNeedsGoogleDto>();
         }
 
-        if (await UndoNeedsGoogleUntilAsync(userId) is { } unlinkableAt)
-        {
-            return AuthReply.Of(new ApiResponse<UndoNeedsGoogleDto>
-            {
-                Message = UndoNeedsGoogle,
-                StatusCode = StatusCodes.Status409Conflict,
-                Data = new UndoNeedsGoogleDto(unlinkableAt),
-                Errors = [new ApiError(null, ErrorCodes.UndoNeedsGoogle, UndoNeedsGoogle)]
-            });
-        }
-
+        DateTime? unlinkableAt = null;
         var reply = await WithPasswordAsync(userId, sessionId, password, PasswordCheckedEndpoint.UnlinkGoogle, async (user, now) =>
         {
+            unlinkableAt = await UndoNeedsGoogleUntilAsync(userId, now);
+            if (unlinkableAt is not null)
+            {
+                return Conflict(ErrorCodes.UndoNeedsGoogle, UndoNeedsGoogle);
+            }
+
             if (await GoogleLinkOf(userId).ExecuteDeleteAsync() == 0)
             {
                 return Conflict(ErrorCodes.NoGoogleLink, NotLinkedGoogle);
@@ -864,16 +860,15 @@ public sealed class AuthService(
             LogEnded(userId, ended, SessionEndReason.GoogleUnlinked);
             return NoContent("Google unlinked", AuthCookiesChange.None);
         });
-        return reply.WithoutData<UndoNeedsGoogleDto>();
+        var typed = reply.WithoutData<UndoNeedsGoogleDto>();
+        typed.Response.Data = unlinkableAt is { } at ? new UndoNeedsGoogleDto(at) : null;
+        return typed;
     }
 
-    private Task<DateTime?> UndoNeedsGoogleUntilAsync(Guid userId)
-    {
-        var now = time.GetUtcNow().UtcDateTime;
-        return database.AuthTokens
+    private Task<DateTime?> UndoNeedsGoogleUntilAsync(Guid userId, DateTime now) =>
+        database.AuthTokens
             .Where(t => t.UserId == userId && t.HadRecentPassword == false && t.ExpiresAt > now)
             .MaxAsync(t => (DateTime?)t.ExpiresAt);
-    }
 
     public Task<bool> HasPasswordAsync(Guid userId) =>
         database.Users.AnyAsync(u => u.Id == userId && u.PasswordHash != null);
@@ -1156,6 +1151,8 @@ public sealed class AuthService(
         {
             return InvalidLink();
         }
+
+        now = time.GetUtcNow().UtcDateTime;
 
         if (await VerifiedOwnerExistsAsync(userId, newEmail))
         {
