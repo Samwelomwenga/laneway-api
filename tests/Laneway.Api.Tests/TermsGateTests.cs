@@ -15,13 +15,14 @@ public class TermsGateTests : ApiTests
     [Fact]
     public async Task Only_the_allow_list_takes_a_request_from_a_user_on_old_terms()
     {
-        await SetAcceptedTermsAsync(OldTerms);
         var routes = SignedInRoute.All(Services);
         var passed = new List<string>();
-        foreach (var route in routes)
+        await foreach (var (route, userId) in WithinPasswordCheckLimitAsync(
+            routes, userId => SetAcceptedTermsAsync(OldTerms, userId)))
         {
             using var response = await SendWithTokenAsync(
-                route.HttpMethod, route.Filled(), await StartSessionAsync(ActorId), headers: BrowserHeaders());
+                route.HttpMethod, route.Filled(), await StartSessionAsync(userId), headers: BrowserHeaders());
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode);
             if (response.StatusCode != HttpStatusCode.Forbidden)
             {
                 passed.Add(route.ToString());
@@ -100,9 +101,9 @@ public class TermsGateTests : ApiTests
         Assert.Equal(HttpStatusCode.Forbidden, after.StatusCode);
     }
 
-    private Task SetAcceptedTermsAsync(DateOnly version) =>
+    private Task SetAcceptedTermsAsync(DateOnly version, Guid? userId = null) =>
         FromDatabaseAsync(database => database.TermsAcceptances
-            .Where(a => a.UserId == ActorId)
+            .Where(a => a.UserId == (userId ?? ActorId))
             .ExecuteUpdateAsync(set => set.SetProperty(a => a.TermsVersion, version)));
 
     private Task<List<TermsAcceptance>> AcceptancesAsync() =>
