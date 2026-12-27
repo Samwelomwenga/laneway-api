@@ -7,8 +7,8 @@ public static class GoogleConfirmation
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// False when the session has no live mark. Call it after every other check passes, so a refused action leaves
-    /// the mark for the next try.
+    /// False when the session has no live mark. Call it in the action's transaction, and roll back when a later check
+    /// refuses the action, so the mark stays for the next try.
     /// </summary>
     public static async Task<bool> TrySpendAsync(ApplicationDbContext database, Guid sessionId, DateTime now)
     {

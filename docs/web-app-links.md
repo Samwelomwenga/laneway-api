@@ -61,7 +61,7 @@ The URL never carries an email address.
 
 ## Confirming with Google
 
-A user with no password confirms with Google before a change that would ask for the password. The page calls `POST /api/v1/auth/google/confirm {returnTo}` and sends the browser to the `url` in the answer. The redirect loses anything typed, so confirm first and show the form after.
+A user with no password confirms with Google before a change or a data export that would ask for the password. The page calls `POST /api/v1/auth/google/confirm {returnTo}` and sends the browser to the `url` in the answer. The redirect loses anything typed, so confirm first and show the form after.
 
 `returnTo` names a screen:
 
@@ -78,12 +78,15 @@ The browser comes back with one of these:
 
 | Query | What happened |
 |---|---|
-| `googleConfirmed=1` | Confirmed. The browser has a new session, and the confirmation covers one change within 5 minutes |
+| `googleConfirmed=1` | Confirmed. The browser has a new session, and the confirmation covers one change or export within 5 minutes |
 | `googleError=wrongAccount` | The user picked a Google identity other than the one linked to them |
 | `googleError=cancelled` | The user turned back at Google |
 | `googleError=tooManyRequests` | A rate limit refused the callback |
 | `googleError=failed` | Anything else. The log has the reason |
 
+- After `googleConfirmed=1`, send `POST /api/v1/auth/change-email {newEmail}`, `POST /api/v1/auth/delete-user {}`, or `POST /api/v1/data-export {}` with no `password`.
+- A 400 `requiresGoogleConfirmation` from any of the three means there is no confirmation, or it is used or over 5 minutes old. Offer "Confirm with Google" again.
+- Any other refusal, such as a 409 for a taken email, keeps the confirmation. The user can fix the problem and send it again within the 5 minutes.
 - After any `googleError`, the browser keeps the session it had.
 - When the flow cookie is missing or over 10 minutes old, the API can't tell which screen asked. The browser goes to `/sign-in?googleError=failed`.
 - `/` sends the user on to a workspace, so read the query before that redirect drops it.

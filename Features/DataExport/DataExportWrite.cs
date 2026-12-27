@@ -2,18 +2,18 @@ namespace Laneway.Api;
 
 public record DataExportDto
 (
-    string? Password
+    string? Password = null
 )
 {
     public string? Password { get; init; } = Passwords.Normalize(Password);
 }
 
-public sealed record DataExportWrite(string Password)
+public sealed record DataExportWrite(string? Password)
 {
     public static DataExportWrite Of(DataExportDto dto)
     {
         ArgumentNullException.ThrowIfNull(dto);
 
-        return new DataExportWrite(Writes.Required(dto.Password, "password"));
+        return new DataExportWrite(dto.Password);
     }
 }

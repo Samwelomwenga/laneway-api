@@ -80,22 +80,22 @@ public sealed record ChangePasswordWrite(string CurrentPassword, string NewPassw
     }
 }
 
-public sealed record ChangeEmailWrite(string Password, string NewEmail)
+public sealed record ChangeEmailWrite(string? Password, string NewEmail)
 {
     public static ChangeEmailWrite Of(ChangeEmailDto dto)
     {
         ArgumentNullException.ThrowIfNull(dto);
 
-        return new ChangeEmailWrite(Writes.Required(dto.Password, "password"), Writes.Required(dto.NewEmail, "newEmail"));
+        return new ChangeEmailWrite(dto.Password, Writes.Required(dto.NewEmail, "newEmail"));
     }
 }
 
-public sealed record DeleteUserWrite(string Password)
+public sealed record DeleteUserWrite(string? Password)
 {
     public static DeleteUserWrite Of(DeleteUserDto dto)
     {
         ArgumentNullException.ThrowIfNull(dto);
 
-        return new DeleteUserWrite(Writes.Required(dto.Password, "password"));
+        return new DeleteUserWrite(dto.Password);
     }
 }

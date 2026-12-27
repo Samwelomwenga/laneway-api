@@ -31,8 +31,18 @@ public interface IAuthService
     Task<ApiResponse<DeleteRequestDto>> PreviewDeleteRequestAsync(string token);
     Task<ApiResponse<DeleteRequestDto>> PreviewDeletionAsync(Guid userId);
     Task<AuthReply<bool>> ConfirmDeleteRequestAsync(string token);
-    Task<AuthReply<bool>> CheckPasswordAsync(
-        Guid userId, Guid sessionId, string password, PasswordCheckedEndpoint endpoint);
+
+    /// <summary>
+    /// Runs <paramref name="action"/> in a transaction once the user gives their password, or has a live Google
+    /// confirmation if they have no password. A refused action must write nothing: the password path still commits, and
+    /// the Google path rolls back to keep the confirmation for the next try.
+    /// </summary>
+    Task<AuthReply<bool>> WithProofAsync(
+        Guid userId,
+        Guid sessionId,
+        string? password,
+        PasswordCheckedEndpoint endpoint,
+        Func<User, DateTime, Task<AuthReply<bool>>> action);
 }
 
 public sealed class AuthService(
@@ -62,6 +72,9 @@ public sealed class AuthService(
     private const string RefreshedElsewhere = "Another request refreshed this session. Retry with its cookie.";
 
     private const string CheckYourEmailForDeletion = "If this email belongs to a user, we sent a delete link to it.";
+
+    private static readonly string ConfirmFirst =
+        $"Confirm with Google, then try again within {GoogleConfirmation.Lifetime.TotalMinutes:0} minutes.";
 
     private const string TooManyWrongPasswords = "Too many wrong passwords. Try again after the Retry-After delay.";
 
@@ -915,7 +928,7 @@ public sealed class AuthService(
     {
         ArgumentNullException.ThrowIfNull(write);
 
-        return WithPasswordAsync(userId, sessionId, write.Password, PasswordCheckedEndpoint.ChangeEmail, async (user, now) =>
+        return WithProofAsync(userId, sessionId, write.Password, PasswordCheckedEndpoint.ChangeEmail, async (user, now) =>
         {
             var newEmail = write.NewEmail;
             if (await VerifiedOwnerExistsAsync(userId, newEmail))
@@ -1153,12 +1166,12 @@ public sealed class AuthService(
     {
         ArgumentNullException.ThrowIfNull(write);
 
-        return DeleteUserWithPasswordAsync(userId, sessionId, write.Password);
+        return DeleteUserWithProofAsync(userId, sessionId, write.Password);
     }
 
-    private async Task<AuthReply<bool>> DeleteUserWithPasswordAsync(Guid userId, Guid sessionId, string password)
+    private async Task<AuthReply<bool>> DeleteUserWithProofAsync(Guid userId, Guid sessionId, string? password)
     {
-        var reply = await WithPasswordAsync(userId, sessionId, password, PasswordCheckedEndpoint.DeleteUser, async (user, now) =>
+        var reply = await WithProofAsync(userId, sessionId, password, PasswordCheckedEndpoint.DeleteUser, async (user, now) =>
         {
             var soleAdmin = await database.SoleAdminPlacesAsync(userId);
             if (soleAdmin.Any)
@@ -1407,10 +1420,50 @@ public sealed class AuthService(
         }
     }
 
-    public Task<AuthReply<bool>> CheckPasswordAsync(
-        Guid userId, Guid sessionId, string password, PasswordCheckedEndpoint endpoint) =>
-        WithPasswordAsync(userId, sessionId, password, endpoint, (_, _) =>
-            Task.FromResult(AuthReply.Of(ApiResponse<bool>.SuccessResponse(true, "Password checked"))));
+    public async Task<AuthReply<bool>> WithProofAsync(
+        Guid userId,
+        Guid sessionId,
+        string? password,
+        PasswordCheckedEndpoint endpoint,
+        Func<User, DateTime, Task<AuthReply<bool>>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        if (!string.IsNullOrWhiteSpace(password))
+        {
+            return await WithPasswordAsync(userId, sessionId, password, endpoint, action);
+        }
+
+        var user = await database.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId);
+        if (user is null)
+        {
+            return AuthReply.Of(NotAuthenticated.Response<bool>());
+        }
+
+        return user.PasswordHash is null
+            ? await WithGoogleConfirmationAsync(user, sessionId, action)
+            : PasswordRequired(PasswordField(endpoint));
+    }
+
+    private async Task<AuthReply<bool>> WithGoogleConfirmationAsync(
+        User user, Guid sessionId, Func<User, DateTime, Task<AuthReply<bool>>> action)
+    {
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(user.Id);
+        if (!await GoogleConfirmation.TrySpendAsync(database, sessionId, now))
+        {
+            return Invalid(new ApiError(null, ErrorCodes.RequiresGoogleConfirmation, ConfirmFirst));
+        }
+
+        var reply = await action(user, now);
+        if (reply.Response.Success)
+        {
+            await transaction.CommitAsync();
+        }
+
+        return reply;
+    }
 
     private async Task<AuthReply<bool>> WithPasswordAsync(
         Guid userId,
@@ -1485,6 +1538,9 @@ public sealed class AuthService(
 
     private static string PasswordField(PasswordCheckedEndpoint endpoint) =>
         endpoint == PasswordCheckedEndpoint.ChangePassword ? "currentPassword" : "password";
+
+    private static AuthReply<bool> PasswordRequired(string field) =>
+        Invalid(new ApiError(field, ErrorCodes.Required, $"'{field}' is required."));
 
     private static AuthReply<bool> NoPassword(string field) =>
         Invalid(new ApiError(field, ErrorCodes.NoPassword, "This user has no password."));

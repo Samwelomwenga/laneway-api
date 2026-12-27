@@ -67,6 +67,10 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 - Every failure leaves the session as it was.
 - `GoogleConfirmedAt` marks the new session only. Cookies copied from the old session can't use it.
 - The mark works once, within 5 minutes. A single update checks and clears it, so of two actions at once, one wins.
+- Change email, delete user, and the data export take the confirmation in place of a password. They keep the `password-check` policy.
+- A user who has a password can't use a confirmation. Leaving the password out gets a 400 `required`.
+- A missing, used, or old confirmation gets a 400 `requiresGoogleConfirmation`.
+- An action that Laneway refuses leaves the confirmation for the next try. That covers a taken email, a place with no other admin, and every limit on the export.
 
 A confirmation proves that the browser has a live Google session, not that someone just typed a password. [ADR 0004](../adr/0004-auth-targets-asvs-l2-with-exceptions.md#751-and-684-full-re-authentication-l2) says why Laneway accepts that.
 

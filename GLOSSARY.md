@@ -163,7 +163,7 @@ Setting a new password through a link Laneway emails to a verified user who forg
 _Avoid_: Password recovery
 
 **Email change**:
-Moving a user's sign-in address to a new one. The user asks with their password, and Laneway emails the new address a link that works for 24 hours. The address moves only when someone uses that link. Laneway then emails the old address with a link to undo the change for 7 days. A password reset cancels a pending email change, and a confirmed change voids any live reset link.
+Moving a user's sign-in address to a new one. The user asks with their password, or with a Google confirmation if they have no password. Laneway emails the new address a link that works for 24 hours. The address moves only when someone uses that link. Laneway then emails the old address with a link to undo the change for 7 days. A password reset cancels a pending email change, and a confirmed change voids any live reset link.
 _Avoid_: Email update, email swap
 
 **Undo email change**:
@@ -195,5 +195,5 @@ An address Google vouches for: a Gmail address, or one in a Google Workspace dom
 _Avoid_: Verified Google email
 
 **Google confirmation**:
-Signing in with Google again to prove it's you before a sensitive change, such as an email change, an undo, adding a password, or deleting the user. Laneway accepts one only from a user who has no password and only for the Google identity they're linked to. One confirmation covers one change.
+Signing in with Google again to prove it's you before a sensitive step, such as an email change, an undo, adding a password, deleting the user, or a data export. Laneway accepts one only from a user who has no password and only for the Google identity they're linked to. One confirmation covers one step.
 _Avoid_: Google re-auth, step-up

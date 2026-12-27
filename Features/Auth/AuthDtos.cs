@@ -66,8 +66,8 @@ public record ChangePasswordDto
 
 public record ChangeEmailDto
 (
-    string? Password,
-    string? NewEmail
+    string? NewEmail,
+    string? Password = null
 )
 {
     public string? Password { get; init; } = Passwords.Normalize(Password);
@@ -76,7 +76,7 @@ public record ChangeEmailDto
 
 public record DeleteUserDto
 (
-    string? Password
+    string? Password = null
 )
 {
     public string? Password { get; init; } = Passwords.Normalize(Password);

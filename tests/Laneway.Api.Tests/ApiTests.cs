@@ -314,6 +314,11 @@ public abstract class ApiTests : IAsyncLifetime
             return database.SaveChangesAsync();
         });
 
+    protected Task ConfirmWithGoogleAsync(Guid sessionId) =>
+        FromDatabaseAsync(database => database.Sessions
+            .Where(session => session.Id == sessionId)
+            .ExecuteUpdateAsync(set => set.SetProperty(session => session.GoogleConfirmedAt, StoredNow())));
+
     protected Task SuppressAsync(string email) =>
         FromDatabaseAsync(database =>
         {

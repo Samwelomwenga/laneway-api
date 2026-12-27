@@ -132,7 +132,7 @@ public sealed class ChangeEmailDtoValidator : AbstractValidator<ChangeEmailDto>
 {
     public ChangeEmailDtoValidator()
     {
-        RuleFor(x => x.Password).Required().PasswordWithinMaximum();
+        RuleFor(x => x.Password).PasswordWithinMaximum();
         RuleFor(x => x.NewEmail).Required().MaxLength(FieldLimits.UserEmail);
     }
 }
@@ -141,6 +141,6 @@ public sealed class DeleteUserDtoValidator : AbstractValidator<DeleteUserDto>
 {
     public DeleteUserDtoValidator()
     {
-        RuleFor(x => x.Password).Required().PasswordWithinMaximum();
+        RuleFor(x => x.Password).PasswordWithinMaximum();
     }
 }
