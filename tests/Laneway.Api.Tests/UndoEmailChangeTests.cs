@@ -39,7 +39,8 @@ public class UndoEmailChangeTests : ApiTests
             Time.Advance(TimeSpan.FromMinutes(1));
         }
 
-        var token = await UndoTokenAsync(NewEmail());
+        var newEmail = NewEmail();
+        var token = await UndoTokenAsync(newEmail);
         if (linkedAfter)
         {
             Time.Advance(TimeSpan.FromMinutes(1));
@@ -51,6 +52,8 @@ public class UndoEmailChangeTests : ApiTests
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(!linkedAfter, await FromDatabaseAsync(database =>
             database.ExternalLogins.AnyAsync(l => l.UserId == ActorId)));
+        var notice = await Brevo.AwaitEmailAsync(newEmail, "EmailChangeUndone");
+        Assert.Equal(!linkedAfter, notice.Text.Contains("unlink it in settings", StringComparison.Ordinal));
     }
 
     [Fact]

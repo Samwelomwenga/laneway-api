@@ -1243,7 +1243,10 @@ public sealed class AuthService(
             .ExecuteDeleteAsync();
         await DeleteTokensAsync(userId, AuthTokenKind.Reset, AuthTokenKind.ChangeEmail);
         var ended = await EndAllAsync(userId, keep: null, SessionEndReason.EmailChangeUndone, now);
-        messages.Add(new EmailChangeUndone(replacedEmail, now, user.TimeZone));
+        var undoneBy = await GoogleLinkOf(userId).AnyAsync()
+            ? EmailUndoneBy.PasswordWithGoogleLinked
+            : EmailUndoneBy.Password;
+        messages.Add(new EmailChangeUndone(replacedEmail, now, user.TimeZone, undoneBy));
         await database.SaveChangesAsync();
         await transaction.CommitAsync();
 

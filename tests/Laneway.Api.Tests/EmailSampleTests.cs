@@ -51,7 +51,19 @@ public class EmailSampleTests
             "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
             "Africa/Nairobi")
         { Token = SampleToken }),
+        ["EmailChanged-UndoWithGoogle"] = Render(new EmailChanged(
+            "ana@example.com",
+            "jane.doe@gmail.com",
+            At,
+            "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
+            "Africa/Nairobi",
+            UndoWithGoogle: true)
+        { Token = SampleToken }),
         ["EmailChangeUndone"] = Render(new EmailChangeUndone("jane.doe@gmail.com", At, "Africa/Nairobi")),
+        ["EmailChangeUndone-GoogleStaysLinked"] = Render(new EmailChangeUndone(
+            "jane.doe@gmail.com", At, "Africa/Nairobi", EmailUndoneBy.PasswordWithGoogleLinked)),
+        ["EmailChangeUndone-ByGoogle"] = Render(new EmailChangeUndone(
+            "jane.doe@gmail.com", At, "Africa/Nairobi", EmailUndoneBy.Google)),
         ["GoogleLinked"] = Render(new GoogleLinked(
             Guid.Empty,
             At,

@@ -1,6 +1,14 @@
 namespace Laneway.Api;
 
-public sealed record EmailChangeUndone(string ReplacedEmail, DateTime At, string TimeZone) : IMessage
+public enum EmailUndoneBy
+{
+    Password,
+    PasswordWithGoogleLinked,
+    Google
+}
+
+public sealed record EmailChangeUndone(
+    string ReplacedEmail, DateTime At, string TimeZone, EmailUndoneBy By = EmailUndoneBy.Password) : IMessage
 {
     MessageType IMessage.Type => MessageType.EmailChangeUndone;
 

@@ -41,8 +41,13 @@ public sealed class AppLinks(IOptions<WebAppOptions> options)
 
     public Uri ToGoogleError(string page, string googleError) => To($"{page}?googleError={googleError}");
 
+    public Uri ToUndoWithGoogle(string token) => To(AppRoutes.UndoEmailChange + UndoWithGoogleFragment(token));
+
     public Uri To(string route, string token) => To(route, "token", token);
 
     public Uri To(string route, string name, string value) =>
         new($"{options.Value.BaseUrl}{route}#{name}={Uri.EscapeDataString(value)}");
+
+    private static string UndoWithGoogleFragment(string token) =>
+        $"#token={Uri.EscapeDataString(token)}&proof=google";
 }
