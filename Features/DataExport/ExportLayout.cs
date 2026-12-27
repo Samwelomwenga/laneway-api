@@ -50,6 +50,7 @@ public static class ExportLayout
             ["deletionDate"] = "the date your account will be deleted, if you asked to leave",
             ["passwordSet"] = "true when your account has a password. The password itself is never stored, only a hash, and the hash is not in this download",
             ["passwordLastChangedAt"] = "when you last changed your password, if that was in the last 14 days. Laneway keeps no older record",
+            ["passwordAddedAt"] = "when you added a password in settings, or null if you signed up with one or set it through an emailed link",
             ["googleAccountId"] = "the id Google gives the Google account you sign in with, or null if none is linked. Google calls it sub",
             ["googleLinkedAt"] = "when Google was linked to your account, or null if it is not",
             ["failedSignInCount"] = "wrong passwords in a row since your last good sign-in",

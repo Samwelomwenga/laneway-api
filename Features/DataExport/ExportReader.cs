@@ -151,6 +151,7 @@ public sealed class ExportReader(ApplicationDbContext context)
                 user.DeletionDate,
                 user.PasswordHash is not null,
                 passwordChangedAt,
+                user.PasswordAddedAt,
                 google?.Subject,
                 google?.LinkedAt,
                 user.FailedSignInCount,

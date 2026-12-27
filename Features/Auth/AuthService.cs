@@ -97,7 +97,7 @@ public sealed class AuthService(
     private const string GoogleIsOnlyWayIn = "Google is your only way to sign in. Add a password first.";
 
     private const string UndoNeedsGoogle =
-        "You changed your email recently, and Google is how you'd undo it. You can't unlink it yet.";
+        "Google is how you'd undo an email change right now. You can't unlink it yet.";
 
     private const string TooManyWrongPasswords = "Too many wrong passwords. Try again after the Retry-After delay.";
 
@@ -473,6 +473,7 @@ public sealed class AuthService(
 
         var replacedHash = await ReplacePasswordAsync(user.Id, newHash, now);
         await database.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(u => u
+            .SetProperty(e => e.PasswordAddedAt, (DateTime?)null)
             .SetProperty(e => e.FailedSignInCount, 0)
             .SetProperty(e => e.LastFailedSignInAt, (DateTime?)null)
             .SetProperty(e => e.SignInBlockedUntil, (DateTime?)null));
@@ -841,7 +842,7 @@ public sealed class AuthService(
         DateTime? unlinkableAt = null;
         var reply = await WithPasswordAsync(userId, sessionId, password, PasswordCheckedEndpoint.UnlinkGoogle, async (user, now) =>
         {
-            unlinkableAt = await UndoNeedsGoogleUntilAsync(userId, now);
+            unlinkableAt = await PasswordTrust.GoogleUnlinkableAtAsync(database, userId, now);
             if (unlinkableAt is not null)
             {
                 return Conflict(ErrorCodes.UndoNeedsGoogle, UndoNeedsGoogle);
@@ -864,11 +865,6 @@ public sealed class AuthService(
         typed.Response.Data = unlinkableAt is { } at ? new UndoNeedsGoogleDto(at) : null;
         return typed;
     }
-
-    private Task<DateTime?> UndoNeedsGoogleUntilAsync(Guid userId, DateTime now) =>
-        database.AuthTokens
-            .Where(t => t.UserId == userId && t.HadRecentPassword == false && t.ExpiresAt > now)
-            .MaxAsync(t => (DateTime?)t.ExpiresAt);
 
     public Task<bool> HasPasswordAsync(Guid userId) =>
         database.Users.AnyAsync(u => u.Id == userId && u.PasswordHash != null);
@@ -1056,6 +1052,9 @@ public sealed class AuthService(
         var newHash = passwords.Hash(newPassword);
         return await WithGoogleConfirmationAsync(user, sessionId, async (_, now) =>
         {
+            await database.Users
+                .Where(u => u.Id == userId)
+                .ExecuteUpdateAsync(u => u.SetProperty(e => e.PasswordAddedAt, now));
             await SetPasswordInSessionAsync(user, sessionId, newHash, PasswordChangeHow.Added, now);
             return NoContent("Password added", AuthCookiesChange.None);
         });
@@ -1105,19 +1104,12 @@ public sealed class AuthService(
             await DeleteTokensAsync(userId, AuthTokenKind.ChangeEmail);
             var (row, value) = AuthToken.Issue(
                 userId, AuthTokenKind.ChangeEmail, AuthToken.ChangeEmailLifetime, now, newEmail);
-            row.HadRecentPassword = await HadRecentPasswordAsync(userId, now);
+            row.HadRecentPassword = await PasswordTrust.HadRecentPasswordAsync(database, userId, now);
             database.AuthTokens.Add(row);
             messages.Add(new ConfirmEmailChange(user.Username, newEmail) { Token = value });
             await database.SaveChangesAsync();
             return CheckNewEmail();
         });
-    }
-
-    private async Task<bool> HadRecentPasswordAsync(Guid userId, DateTime now)
-    {
-        var since = now - PasswordHistoryEntry.RecentWindow;
-        return await HasPasswordAsync(userId)
-            || await database.PasswordHistory.AnyAsync(h => h.UserId == userId && h.ReplacedAt >= since);
     }
 
     private async Task<string?> ConfirmEmailSkipAsync(string newEmail, DateTime now)
@@ -1321,6 +1313,7 @@ public sealed class AuthService(
         {
             await database.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u
                 .SetProperty(e => e.Email, restored)
+                .SetProperty(e => e.PasswordAddedAt, (DateTime?)null)
                 .SetProperty(e => e.FailedSignInCount, 0)
                 .SetProperty(e => e.LastFailedSignInAt, (DateTime?)null)
                 .SetProperty(e => e.SignInBlockedUntil, (DateTime?)null)

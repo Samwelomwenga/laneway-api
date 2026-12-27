@@ -28,7 +28,7 @@ public static class EmailChangeUndoneEmail
             [
                 $"{undone}.",
                 "Whoever did it could read your old email and use the Google account linked to Laneway.",
-                "Any password added since the change no longer works."
+                "If this account had a password, it no longer works."
             ],
             EmailUndoneBy.PasswordWithGoogleLinked =>
             [

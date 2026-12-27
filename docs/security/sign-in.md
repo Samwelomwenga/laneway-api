@@ -92,7 +92,7 @@ A confirmation proves that the browser has a live Google session, not that someo
 
 - It deletes the row, ends every other session, and emails the user.
 - A user with no password gets a 409 `noPassword`, because Google is their only way in. They add a password first. The request still needs a `password` field, and an empty body gets a 400 `required`.
-- A user gets a 409 `undoNeedsGoogle` while an email change is pending, or can still be undone, and they had no password in the 7 days before they asked for it. [Google is how they'd undo it](#undoing-an-email-change-with-google). The answer comes once the password is right, and says when the last such link expires. Without this rule, someone at the user's unlocked browser could change the email, add a password, and unlink Google, and the undo would have nothing to check.
+- A user gets a 409 `undoNeedsGoogle` for 7 days after they add a password in settings. They also get it while an email change that [only Google can undo](#undoing-an-email-change-with-google) is pending or can still be undone. The answer comes once the password is right, and gives the date they can unlink. Without this rule, someone at the user's unlocked browser could add a password, unlink Google, and change the email, and the undo would have nothing to check.
 - A user with no Google link gets a 409 `noGoogleLink`, once the password is right.
 - Unlinking doesn't stop a later Google sign-in on the user's trusted Google email from linking again.
 
@@ -100,7 +100,8 @@ A confirmation proves that the browser has a live Google session, not that someo
 
 `POST /api/v1/auth/google/undo-email-change` starts a trip to Google that undoes an email change. It takes the undo link's token and returns Google's URL, and the same callback takes the browser back. It signs nobody in.
 
-- It's for a user who had no password when they asked for the change, or in the 7 days before. The change's token stores that when the user asks, and the undo token carries it over. Someone who changes the email and then adds a password can't switch the undo to a password they know.
+- It's for a user who had no password when they asked for the change, or in the 7 days before. A password added in settings less than 7 days before they asked doesn't count. The change's token stores the answer when the user asks, and the undo token carries it over. So someone who adds a password before or after they change the email can't switch the undo to a password they know.
+- A password reset ends the 7-day wait, since it proves the user holds the address. An undone email change ends it too.
 - Every other undo takes a recent password at `POST /api/v1/auth/undo-email-change`. Each route answers the wrong kind of link with a 400 `invalidToken`, and counts no try and no wrong password.
 - The request must pass `CsrfCheck`. It needs no session and counts under `anonymous`.
 - It refuses a dead link with a 400 `invalidToken` and a taken old address with a 409 `duplicate`, before anyone leaves for Google. The callback checks both again.

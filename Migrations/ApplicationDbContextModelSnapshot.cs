@@ -1139,6 +1139,9 @@ namespace Laneway.Api.Migrations
                     b.Property<string>("Location")
                         .HasColumnType("varchar(300)");
 
+                    b.Property<DateTime?>("PasswordAddedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("PasswordHash")
                         .HasColumnType("varchar(500)");
 

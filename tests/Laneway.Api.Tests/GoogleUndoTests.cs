@@ -56,11 +56,11 @@ public class GoogleUndoTests : GoogleFlowTests
     public async Task Unlinking_waits_until_no_change_or_undo_needs_google()
     {
         await UseGoogleOnlyAsync();
-        var confirmToken = await AskToChangeEmailAsync(NewEmail());
-        var changeExpiresAt = StoredNow() + AuthToken.ChangeEmailLifetime;
         await AddPasswordAsync();
+        await AssertUnlinkWaitsAsync(StoredNow() + TimeSpan.FromDays(7));
 
-        await AssertUnlinkWaitsAsync(changeExpiresAt);
+        Time.Advance(TimeSpan.FromDays(7) - TimeSpan.FromHours(1));
+        var confirmToken = await AskToChangeEmailAsync(NewEmail(), AddedPassword);
         await ConfirmEmailChangeAsync(confirmToken);
         await AssertUnlinkWaitsAsync(StoredNow() + AuthToken.UndoLifetime);
         Assert.Single(await LinksAsync());
@@ -72,10 +72,47 @@ public class GoogleUndoTests : GoogleFlowTests
     }
 
     [Fact]
+    public async Task A_password_added_in_settings_undoes_an_email_change_only_after_7_days()
+    {
+        await UseGoogleOnlyAsync();
+        await AddPasswordAsync();
+        using (var changed = await PostAsync(
+            "/api/v1/auth/change-password",
+            new { currentPassword = AddedPassword, newPassword = "violet canyon whistle" }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        }
+
+        Time.Advance(TimeSpan.FromDays(7) - TimeSpan.FromMinutes(1));
+        await AskToChangeEmailAsync(NewEmail(), "violet canyon whistle");
+        Assert.Equal((AuthTokenKind.ChangeEmail, false), await RememberedAsync());
+
+        Time.Advance(TimeSpan.FromMinutes(1));
+        await AskToChangeEmailAsync(NewEmail(), "violet canyon whistle");
+        Assert.Equal((AuthTokenKind.ChangeEmail, true), await RememberedAsync());
+    }
+
+    [Fact]
+    public async Task A_password_reset_ends_the_7_day_wait()
+    {
+        await UseGoogleOnlyAsync();
+        await AddPasswordAsync();
+        using var forgot = await ForgotPasswordAsync(ActorUser.User.Email);
+        var token = (await Brevo.AwaitEmailAsync(ActorUser.User.Email, "ResetPassword")).TokenFrom(AppRoutes.ResetPassword);
+        using var reset = await ResetPasswordAsync(token, "violet canyon whistle");
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+
+        await AskToChangeEmailAsync(NewEmail(), "violet canyon whistle");
+
+        Assert.Equal((AuthTokenKind.ChangeEmail, true), await RememberedAsync());
+    }
+
+    [Fact]
     public async Task Unlinking_sees_an_undo_link_made_while_it_waited()
     {
         await UseGoogleOnlyAsync();
         await AddPasswordAsync();
+        Time.Advance(TimeSpan.FromDays(7));
         await using var confirming = Services.CreateAsyncScope();
         var database = confirming.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var transaction = await database.Database.BeginTransactionAsync();
@@ -123,11 +160,9 @@ public class GoogleUndoTests : GoogleFlowTests
         await AddPasswordAsync();
         await ConfirmEmailChangeAsync(await AskToChangeEmailAsync(NewEmail(), AddedPassword));
         var strangersLink = (await Brevo.AwaitEmailAsync(middle, "EmailChanged")).TokenFrom(AppRoutes.UndoEmailChange);
-        using var attack = await SendAnonymousAsync(
-            HttpMethod.Post,
-            "/api/v1/auth/undo-email-change",
-            new { token = strangersLink, recentPassword = AddedPassword, newPassword = "violet canyon whistle" });
-        Assert.Equal(HttpStatusCode.NoContent, attack.StatusCode);
+        using var attack = await StartUndoAsync(strangersLink);
+        using var attacked = await FinishUndoAsync(attack, await UrlOfAsync(attack));
+        Assert.Equal($"{Page}?googleUndone=1", attacked.Headers.Location!.AbsoluteUri);
 
         using var start = await StartUndoAsync(ownersLink);
         using var finish = await FinishUndoAsync(start, await UrlOfAsync(start));
@@ -161,7 +196,7 @@ public class GoogleUndoTests : GoogleFlowTests
         AssertFlowCleared(finish);
         Assert.Single(finish.Headers.GetValues("Set-Cookie"));
         var user = await FromDatabaseAsync(database => database.Users.AsNoTracking().SingleAsync(u => u.Id == ActorId));
-        Assert.Equal((ActorUser.User.Email, null), (user.Email, user.PasswordHash));
+        Assert.Equal((ActorUser.User.Email, null, null), (user.Email, user.PasswordHash, user.PasswordAddedAt));
         Assert.Equal((0, null, null), (user.FailedSignInCount, user.LastFailedSignInAt, user.SignInBlockedUntil));
         Assert.False(await FromDatabaseAsync(database => database.PasswordHistory.AnyAsync()));
         Assert.False(await FromDatabaseAsync(database => database.AuthTokens.AnyAsync()));
@@ -169,7 +204,7 @@ public class GoogleUndoTests : GoogleFlowTests
         Assert.False(await FromDatabaseAsync(database => database.Sessions.AnyAsync(s => s.EndedAt == null)));
         Assert.Equal(ActorId, Assert.Single(await LinksAsync()).UserId);
         var notice = await Brevo.AwaitEmailAsync(newEmail, "EmailChangeUndone");
-        Assert.Contains("Any password added since the change no longer works.", notice.Text, StringComparison.Ordinal);
+        Assert.Contains("If this account had a password, it no longer works.", notice.Text, StringComparison.Ordinal);
         var logged = Assert.Single(LogsOf(AuthLog.Category, "EmailChangeUndone"));
         Assert.Equal(ActorId.ToString(), logged.GetStructuredStateValue("sub"));
         AssertNothingFromGoogleLogged();
@@ -366,7 +401,10 @@ public class GoogleUndoTests : GoogleFlowTests
             await ConfirmWithGoogleAsync(ActorUser.SessionId);
         }
 
-        using var asked = await PostAsync("/api/v1/auth/change-email", new { newEmail, password });
+        using var asked = password is null
+            ? await PostAsync("/api/v1/auth/change-email", new { newEmail, password })
+            : await SendWithTokenAsync(
+                HttpMethod.Post, "/api/v1/auth/change-email", await StartSessionAsync(ActorId), new { newEmail, password });
         Assert.Equal(HttpStatusCode.Accepted, asked.StatusCode);
         return (await AwaitEmailAsync(newEmail)).TokenFrom(AppRoutes.ConfirmEmailChange);
     }

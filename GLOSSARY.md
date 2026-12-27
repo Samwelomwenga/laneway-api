@@ -167,7 +167,7 @@ Moving a user's sign-in address to a new one. The user asks with their password,
 _Avoid_: Email update, email swap
 
 **Undo email change**:
-Taking back an email change through the link sent to the old address. It needs a password the user had from 7 days before the change until now, and it sets a new one. A user who had no password in the 7 days before they asked for the change gives a Google confirmation instead. That sets no password and removes any added since the change. Either way it restores the old address, ends every session and any sign-in block, and voids the undo link of every later change, any reset link, any link to delete the user, and any pending email change. The undo link of an earlier change keeps working. It also removes a Google link made since the change. Five wrong recent passwords burn the link.
+Taking back an email change through the link sent to the old address. It needs a password the user had from 7 days before the change until now, and it sets a new one. A user who had no password in the 7 days before they asked for the change gives a Google confirmation instead. So does one who added a password in settings in those 7 days. That sets no password and removes any the user has. Either way it restores the old address, ends every session and any sign-in block, and voids the undo link of every later change, any reset link, any link to delete the user, and any pending email change. The undo link of an earlier change keeps working. It also removes a Google link made since the change. Five wrong recent passwords burn the link.
 _Avoid_: Revert email, email rollback
 
 **Password history**:
@@ -187,7 +187,7 @@ A user who has proved they own their email, either by using the link Laneway sen
 _Avoid_: Confirmed user, activated account, pending user
 
 **Google link**:
-The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes. The user can unlink it in settings, but not while they have no password, or while undoing an email change depends on it.
+The tie between a user and one Google identity, which lets the user sign in with Google. A user has at most one, and a Google identity links to at most one user. It follows the Google identity, not its email, so the user keeps signing in with Google after their address at Google changes. The user can unlink it in settings, but not while they have no password, in the 7 days after they add one there, or while undoing an email change depends on it.
 _Avoid_: Linked Google account, social account, connected account
 
 **Trusted Google email**:

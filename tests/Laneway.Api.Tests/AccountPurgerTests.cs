@@ -34,6 +34,9 @@ public class AccountPurgerTests : ApiTests
         Assert.Equal(HttpStatusCode.Created, soloBoard.StatusCode);
         await LinkGoogleAsync(leaver.Id, "leaver-sub");
         await LinkGoogleAsync(stayer.Id, "stayer-sub");
+        await FromDatabaseAsync(database => database.Users
+            .Where(u => u.Id == leaver.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(e => e.PasswordAddedAt, StoredNow())));
         await RequestDeletionAsync(leaver);
         await RequestDeletionAsync(stayer);
         using var cancel = await SendWithTokenAsync(
@@ -51,6 +54,7 @@ public class AccountPurgerTests : ApiTests
             ("Deleted", "user", "", null, null, null, null, null, null),
             (user.FirstName, user.LastName, user.Email, user.PasswordHash, user.PhoneNumber, user.Bio,
                 user.Location, user.ProfilePictureUrl, user.AgeConfirmedAt));
+        Assert.Null(user.PasswordAddedAt);
         Assert.NotEqual(leaver.User.Username, user.Username);
         Assert.NotNull(user.DeletedAt);
         Assert.NotNull(user.PurgedAt);
