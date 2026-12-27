@@ -9,7 +9,7 @@ Every way to sign in to Laneway with the controls on it, and how a session lives
 `POST /api/v1/auth/sign-in` takes an email and a password.
 
 - The `sign-in` policy allows 10 tries per minute by IP. [Rate limits](rate-limits.md) has the details.
-- Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. It stops passwords only, so a blocked user can still sign in with Google. Wrong passwords given to change the password or email, undo an email change, delete the user, or export data count too. The count goes back to zero when the user signs in with their password or after 12 hours without a wrong password. A block doesn't end the user's sessions.
+- Every 5th wrong password in a row starts a sign-in block on that user. The first block lasts 1 minute, and each later one is a minute longer, up to 15. It stops passwords only, so a blocked user can still sign in with Google. Wrong passwords given to change the password or email, undo an email change, delete the user, link Google, or export data count too. The count goes back to zero when the user signs in with their password or after 12 hours without a wrong password. A block doesn't end the user's sessions.
 - An unknown email, a wrong password, a user with no password, and a blocked user all get the same 401 `invalidCredentials`.
 - A sign-in try on a user with no password costs the same hash as a wrong password, and it never counts toward the block. Once verified, that user can set a first password through the reset link, or add one in settings after a [Google confirmation](#google-confirmation).
 - An unverified user with the right password gets 403 `emailNotVerified` and no session.
@@ -74,6 +74,19 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 - An action that Laneway refuses leaves the confirmation for the next try. That covers a taken email, a new password that breaks the rules, a place with no other admin, and every limit on the export.
 
 A confirmation proves that the browser has a live Google session, not that someone just typed a password. [ADR 0004](../adr/0004-auth-targets-asvs-l2-with-exceptions.md#751-and-684-full-re-authentication-l2) says why Laneway accepts that.
+
+### Linking Google in settings
+
+`POST /api/v1/auth/google/link` starts a trip to Google that adds a Google link to a signed-in user. It returns Google's URL, and the same callback takes the browser back.
+
+- It takes the current password. A wrong one counts toward the sign-in block, and the `password-check` policy covers the route. The request must pass `CsrfCheck`.
+- A user with no password gets a 400 `noPassword`.
+- A user who already has a Google link gets a 409 `hasGoogleLink`, once the password is right. To switch Google accounts, they unlink first.
+- The flow cookie names the user and the session that asked. The callback links only when the browser still has that session and it's live. It finds the session from the refresh cookie, without rotating it.
+- Any Google email will do, trusted or not, whether or not it matches the user's. The link goes by Google's `sub`. Linking verifies no email and converts no invites.
+- A Google identity another user has linked gets `linkedElsewhere`, and nothing changes. That includes one linked while this user was at Google.
+- Linking ends no session and starts none.
+- Laneway emails the user that Google was linked. The email shows the Google address masked. The API masks it before it stores the message.
 
 ### Verification link
 

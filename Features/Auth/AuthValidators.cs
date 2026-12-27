@@ -136,6 +136,14 @@ public sealed class AddPasswordDtoValidator : AbstractValidator<AddPasswordDto>
     }
 }
 
+public sealed class CurrentPasswordDtoValidator : AbstractValidator<CurrentPasswordDto>
+{
+    public CurrentPasswordDtoValidator()
+    {
+        RuleFor(x => x.Password).Required().PasswordWithinMaximum();
+    }
+}
+
 public sealed class ChangeEmailDtoValidator : AbstractValidator<ChangeEmailDto>
 {
     public ChangeEmailDtoValidator()

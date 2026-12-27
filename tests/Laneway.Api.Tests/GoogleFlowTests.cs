@@ -64,6 +64,9 @@ public abstract class GoogleFlowTests : ApiTests
     private protected static string StateOf(Uri authorizeUrl) =>
         QueryHelpers.ParseQuery(authorizeUrl.Query)["state"].ToString();
 
+    private protected static async Task<Uri> UrlOfAsync(HttpResponseMessage start) =>
+        (await start.ReadEnvelope<GoogleUrlDto>()).Data!.Url;
+
     private protected static string FlowCookie(HttpResponseMessage response) => SetCookie(response, AuthCookies.GoogleFlowCookie);
 
     private protected static string SetCookie(HttpResponseMessage response, string name)

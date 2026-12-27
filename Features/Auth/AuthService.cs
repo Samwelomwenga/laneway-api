@@ -16,6 +16,11 @@ public interface IAuthService
     Task<GoogleSignedIn> SignInWithGoogleAsync(GoogleIdentity identity, Browser browser);
     Task<GoogleSignedIn> ConfirmWithGoogleAsync(GoogleFlowSession asked, GoogleIdentity identity, Browser browser);
     Task<bool> HasPasswordAsync(Guid userId);
+
+    /// <summary>Succeeds when the password is right and the user has no Google link yet. It adds no link.</summary>
+    Task<AuthReply<bool>> CheckGoogleLinkAsync(Guid userId, Guid sessionId, string password);
+
+    Task<GoogleSignedIn> LinkWithGoogleAsync(GoogleFlowSession asked, GoogleIdentity identity, Browser browser);
     Task<AuthReply<SignedInDto>> RefreshAsync(string? presented);
     Task<AuthReply<bool>> SignOutAsync(Guid userId, Guid sessionId);
     Task<AuthReply<bool>> SignOutEverywhereAsync(Guid userId);
@@ -78,6 +83,8 @@ public sealed class AuthService(
         $"Confirm with Google, then try again within {GoogleConfirmation.Lifetime.TotalMinutes:0} minutes.";
 
     private const string AlreadyHasPassword = "You already have a password. Change it with your current one instead.";
+
+    private const string AlreadyLinkedGoogle = "You already have Google linked. Unlink it to link another Google account.";
 
     private const string TooManyWrongPasswords = "Too many wrong passwords. Try again after the Retry-After delay.";
 
@@ -292,6 +299,9 @@ public sealed class AuthService(
     private IQueryable<ExternalLogin> GoogleLinksOf(string subject) =>
         database.ExternalLogins.Where(l => l.Provider == ExternalLoginProvider.Google && l.Subject == subject);
 
+    private IQueryable<ExternalLogin> GoogleLinkOf(Guid userId) =>
+        database.ExternalLogins.Where(l => l.UserId == userId && l.Provider == ExternalLoginProvider.Google);
+
     private void AcceptTerms(User user, DateOnly termsVersion, DateTime now)
     {
         user.AgeConfirmedAt = now;
@@ -354,7 +364,7 @@ public sealed class AuthService(
 
     private async Task<ResetPasswordNote> ResetNoteAsync(User user)
     {
-        if (!await database.ExternalLogins.AnyAsync(l => l.UserId == user.Id && l.Provider == ExternalLoginProvider.Google))
+        if (!await GoogleLinkOf(user.Id).AnyAsync())
         {
             return ResetPasswordNote.None;
         }
@@ -728,7 +738,8 @@ public sealed class AuthService(
             return GoogleSignedIn.Refused(GoogleFailure.Unlinked);
         }
 
-        if (await LinkGoogleAsync(user, identity, browser, now) is { } lost)
+        var linked = new GoogleLinked(userId, now, browser.UserAgent, user.TimeZone);
+        if (await LinkGoogleAsync(identity, linked) is { } lost)
         {
             return GoogleSignedIn.Refused(lost, userId);
         }
@@ -740,10 +751,10 @@ public sealed class AuthService(
         return new GoogleSignedIn(SessionStarted(started, now, "Signed in").Cookies);
     }
 
-    private async Task<GoogleFailure?> LinkGoogleAsync(User user, GoogleIdentity identity, Browser browser, DateTime now)
+    private async Task<GoogleFailure?> LinkGoogleAsync(GoogleIdentity identity, GoogleLinked message)
     {
-        database.ExternalLogins.Add(ExternalLogin.Google(user.Id, identity.Subject, now));
-        messages.Add(new GoogleLinked(user.Id, now, browser.UserAgent, user.TimeZone));
+        database.ExternalLogins.Add(ExternalLogin.Google(message.UserId, identity.Subject, message.At));
+        messages.Add(message);
         try
         {
             await database.SaveChangesAsync();
@@ -756,6 +767,55 @@ public sealed class AuthService(
                 ? GoogleFailure.IdentityLinked
                 : GoogleFailure.UserLinked;
         }
+    }
+
+    public Task<AuthReply<bool>> CheckGoogleLinkAsync(Guid userId, Guid sessionId, string password) =>
+        WithPasswordAsync(userId, sessionId, password, PasswordCheckedEndpoint.LinkGoogle, async (_, _) =>
+            await GoogleLinkOf(userId).AnyAsync()
+                ? Conflict(ErrorCodes.HasGoogleLink, AlreadyLinkedGoogle)
+                : AuthReply.Of(ApiResponse<bool>.SuccessResponse(true)));
+
+    public async Task<GoogleSignedIn> LinkWithGoogleAsync(
+        GoogleFlowSession asked, GoogleIdentity identity, Browser browser)
+    {
+        ArgumentNullException.ThrowIfNull(asked);
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(browser);
+
+        if (identity.Email is not { Length: > 0 } googleEmail)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.UnusableEmail, asked.UserId);
+        }
+
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        await database.TryLockUserAsync(asked.UserId);
+        var live = await SessionsOf(browser)
+            .Where(Session.ActiveAt(now))
+            .AnyAsync(s => s.Id == asked.SessionId && s.UserId == asked.UserId);
+        if (!live)
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.SessionMismatch, asked.UserId);
+        }
+
+        if (await GoogleLinkOf(asked.UserId).AnyAsync())
+        {
+            return GoogleSignedIn.Refused(GoogleFailure.UserLinked, asked.UserId);
+        }
+
+        var timeZone = await database.Users.Where(u => u.Id == asked.UserId).Select(u => u.TimeZone).SingleAsync();
+        var linked = new GoogleLinked(
+            asked.UserId, now, browser.UserAgent, timeZone, MessageFacts.Mask(googleEmail));
+        if (await LinkGoogleAsync(identity, linked) is { } lost)
+        {
+            return GoogleSignedIn.Refused(
+                lost == GoogleFailure.IdentityLinked ? GoogleFailure.LinkedElsewhere : lost, asked.UserId);
+        }
+
+        await transaction.CommitAsync();
+
+        _log.GoogleLinked(asked.UserId, asked.SessionId);
+        return new GoogleSignedIn(AuthCookiesChange.None);
     }
 
     public Task<bool> HasPasswordAsync(Guid userId) =>
@@ -933,10 +993,7 @@ public sealed class AuthService(
 
         if (user.PasswordHash is not null)
         {
-            return AuthReply.Of(ApiResponse<bool>.ErrorResponse(
-                AlreadyHasPassword,
-                StatusCodes.Status409Conflict,
-                [new ApiError(null, ErrorCodes.HasPassword, AlreadyHasPassword)]));
+            return Conflict(ErrorCodes.HasPassword, AlreadyHasPassword);
         }
 
         if (await NewPasswordRefusedAsync(newPassword, user.Username, user.Email) is { } refused)
@@ -1423,20 +1480,23 @@ public sealed class AuthService(
 
     private async Task<Session?> EndReplacedAsync(Browser browser, DateTime now)
     {
-        if (browser.RefreshToken is not { } refreshToken)
-        {
-            return null;
-        }
-
-        var hash = RefreshToken.Hash(refreshToken);
-        var session = await database.RefreshTokens
-            .Where(t => t.TokenHash == hash)
-            .Join(database.Sessions, t => t.SessionId, s => s.Id, (_, s) => s)
-            .AsNoTracking()
-            .SingleOrDefaultAsync();
+        var session = await SessionsOf(browser).AsNoTracking().SingleOrDefaultAsync();
         return session is not null && await TryEndAsync(session.UserId, session.Id, SessionEndReason.Replaced, now)
             ? session
             : null;
+    }
+
+    private IQueryable<Session> SessionsOf(Browser browser)
+    {
+        if (browser.RefreshToken is not { } refreshToken)
+        {
+            return database.Sessions.Where(_ => false);
+        }
+
+        var hash = RefreshToken.Hash(refreshToken);
+        return database.RefreshTokens
+            .Where(t => t.TokenHash == hash)
+            .Join(database.Sessions, t => t.SessionId, s => s.Id, (_, s) => s);
     }
 
     private async Task<List<Guid>> EndAllAsync(Guid userId, Guid? keep, SessionEndReason reason, DateTime now)
@@ -1602,6 +1662,10 @@ public sealed class AuthService(
 
     private static AuthReply<bool> Invalid(ApiError error) =>
         AuthReply.Of(ApiResponse<bool>.ErrorResponse("Invalid data", StatusCodes.Status400BadRequest, [error]));
+
+    private static AuthReply<bool> Conflict(string code, string message) =>
+        AuthReply.Of(ApiResponse<bool>.ErrorResponse(
+            message, StatusCodes.Status409Conflict, [new ApiError(null, code, message)]));
 
     private static ApiResponse<bool> SessionNotFound(Guid sessionId)
     {

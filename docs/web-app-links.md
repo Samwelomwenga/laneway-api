@@ -92,6 +92,24 @@ The browser comes back with one of these:
 - `/` sends the user on to a workspace, so read the query before that redirect drops it.
 - A 409 `hasPassword` means the user has a password, so ask for that instead. From `add-password`, send them to change password. A 503 `googleUnavailable` means Google didn't answer. The user can try again.
 
+## Linking Google in settings
+
+A user with a password links Google from the "Password and Google" pane at `/settings/password`. The page calls `POST /api/v1/auth/google/link {password}` and sends the browser to the `url` in the answer. The browser comes back to `/settings/password` with one of these:
+
+| Query | What happened |
+|---|---|
+| `googleLinked=1` | Google is linked, and Laneway emailed the user about it |
+| `googleError=linkedElsewhere` | Another user has that Google identity linked |
+| `googleError=cancelled` | The user turned back at Google |
+| `googleError=tooManyRequests` | A rate limit refused the callback |
+| `googleError=failed` | Anything else. The log has the reason |
+
+- The browser keeps the session it had, whatever the outcome.
+- When the flow cookie is missing or over 10 minutes old, the browser goes to `/sign-in?googleError=failed`, as it does for a confirmation.
+- `googleError` can also come from [a confirmation](#confirming-with-google) started on the same pane. `linkedElsewhere` only ever comes from a link.
+- A 400 `wrongPassword` on `password` counts toward the sign-in block, and a 429 with `Retry-After` means a block is running.
+- A 409 `hasGoogleLink` means the user already has Google linked. A 503 `googleUnavailable` means Google didn't answer. The user can try again.
+
 ## The Google sign-up page
 
 `/sign-up/google` finishes a sign-up that started at Google.

@@ -209,9 +209,6 @@ public class GoogleConfirmationTests : GoogleFlowTests
     private Task<HttpResponseMessage> StartConfirmAsync(string accessToken, string returnTo) =>
         SendWithTokenAsync(HttpMethod.Post, Confirm, accessToken, new { returnTo }, BrowserHeaders());
 
-    private static async Task<Uri> UrlOfAsync(HttpResponseMessage start) =>
-        (await start.ReadEnvelope<GoogleUrlDto>()).Data!.Url;
-
     private Task<HttpResponseMessage> FinishConfirmAsync(
         HttpResponseMessage start, Uri url, string subject, string? refresh) =>
         CallBackAsync(

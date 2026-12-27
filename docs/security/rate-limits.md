@@ -9,7 +9,7 @@ Every request except a CORS preflight falls under at least one written limit. Th
 | `refresh` | `POST /api/v1/auth/refresh` | IP | 60 per minute |
 | `username-check` | `GET /api/v1/auth/username-available` | IP | 30 per minute |
 | `email-request` | `POST /api/v1/auth/resend-verification`, `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/delete-request` | IP | 10 per hour |
-| `password-check` | `change-password`, `add-password`, `change-email`, `delete-user`, `POST /api/v1/data-export` | `sub` | 5 per minute |
+| `password-check` | `change-password`, `add-password`, `change-email`, `delete-user`, `POST /api/v1/auth/google/link`, `POST /api/v1/data-export` | `sub` | 5 per minute |
 | `add-member` | `POST /api/v1/workspaces/{id}/members`, `POST /api/v1/boards/{id}/members` | `sub` | 20 per minute |
 | `webhook` | `POST /api/v1/webhooks/brevo` | IP | 600 per minute |
 | `google-flow` | `GET /api/v1/auth/google/start`, `GET /api/v1/auth/google/callback` | IP | 20 per minute |
@@ -50,6 +50,6 @@ Counters live in process memory. With more than one instance, each counts on its
 
 A client over a limit gets 429 with the `tooManyRequests` error code and a `Retry-After` of one segment, in seconds: 10 for a 1-minute window, 600 for the hour. That's the shortest possible wait, not the full one. A sliding window can stay full for up to the whole window, so a client that waits exactly `Retry-After` can get another 429. The message says "Wait at least the Retry-After delay" for that reason. The 429 carries the CORS headers, so a browser app can read it. Each rejection logs `RateLimited` and adds to `laneway.auth.rate_limit.rejections`, as the [logging inventory](logging-inventory.md) says.
 
-The Google start and callback are full page loads, so JSON would show raw in the browser. Whichever policy refuses them, they answer with a redirect to `/sign-in?googleError=tooManyRequests` instead of a 429, with no `Retry-After`. A refused callback of a Google confirmation goes back to the screen that asked, with the same `googleError`. A refused callback also deletes the flow cookie and any old sign-up ticket. Both still log `RateLimited` and add to the counter.
+The Google start and callback are full page loads, so JSON would show raw in the browser. Whichever policy refuses them, they answer with a redirect to `/sign-in?googleError=tooManyRequests` instead of a 429, with no `Retry-After`. A refused callback of a Google confirmation, or of a link from settings, goes back to the screen that asked, with the same `googleError`. A refused callback also deletes the flow cookie and any old sign-up ticket. Both still log `RateLimited` and add to the counter.
 
 No setting turns the limits off. Tests run with the production numbers.

@@ -8,7 +8,8 @@ namespace Laneway.Api;
 public enum GoogleFlowPurpose
 {
     SignIn,
-    Confirm
+    Confirm,
+    Link
 }
 
 public enum GoogleReturnPlace
@@ -56,6 +57,9 @@ public sealed class GoogleFlowCookies(IDataProtectionProvider protection, TimePr
 
     public GoogleFlow StartConfirm(GoogleFlowSession session, GoogleReturnPlace returnTo) =>
         Start(GoogleFlowPurpose.Confirm, RouteOf(returnTo)) with { Session = session };
+
+    public GoogleFlow StartLink(GoogleFlowSession session) =>
+        Start(GoogleFlowPurpose.Link, AppRoutes.PasswordSettings) with { Session = session };
 
     /// <summary>
     /// Null when the cookie is missing, forged or expired. It checks no state, so use it only to say what a failed

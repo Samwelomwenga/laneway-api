@@ -216,6 +216,7 @@ public class PasswordCheckedTests : ApiTests
 
     [Theory]
     [MemberData(nameof(Endpoints))]
+    [InlineData("google/link")]
     public async Task A_wrong_password_is_a_400_on_the_password_field_and_counts_toward_the_block(string endpoint)
     {
         using var response = await CheckAsync(endpoint, WrongPassword);
@@ -346,6 +347,8 @@ public class PasswordCheckedTests : ApiTests
         "delete-user" => PostAsync("/api/v1/auth/delete-user", new { password }),
         "data-export" => SendWithTokenAsync(
             HttpMethod.Post, "/api/v1/data-export", ActorUser.AccessToken, new { password }, BrowserHeaders()),
+        "google/link" => SendWithTokenAsync(
+            HttpMethod.Post, $"/api/v1/auth/{endpoint}", ActorUser.AccessToken, new { password }, BrowserHeaders()),
         _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, null)
     };
 

@@ -1,6 +1,6 @@
 # Browsers call the API directly with HttpOnly cookies
 
-Amended 2026-12-16 and 2026-12-25.
+Amended 2026-12-16, 2026-12-25, and 2026-12-27.
 
 laneway-ui is a Next app on the same VM as the API. Both answer on `laneway-app.samwelomwenga.com`. On that hostname, the Cloudflare Tunnel sends `^/api/v[0-9]+/` to the API and everything else to Next. The browser calls `/api/v1/*` on that same origin for every read and write, auth included. No server-side Next code calls the API, so there is no relay. When a call gets a 401, the browser refreshes by itself and retries. JavaScript never sees a token. An XSS bug in the UI can act as the user while the page is open, but it can't carry a token away.
 
@@ -31,7 +31,7 @@ The API runs Google's authorization code flow with PKCE. Two GET routes break th
 - `GET /auth/google/start` sets the flow cookie and redirects to Google. A forged start can't finish without the user, because it asks Google with `prompt=select_account`, and it never attaches Google to whoever is signed in.
 - `GET /auth/google/callback` checks the flow, acts on the outcome, and redirects into the UI.
 
-Google's return is a cross-site top-level navigation, so a header check can't protect the callback. The flow cookie does. It is `__Host-Http-lnw_google_flow`, encrypted, `HttpOnly`, `SameSite=Lax`, and lives 10 minutes. It holds the state, the nonce, and the PKCE verifier. The callback refuses a state that doesn't match, deletes the cookie on every outcome, and checks the ID token's nonce. Strict would break the flow, since a browser withholds Strict cookies on that navigation.
+Google's return is a cross-site top-level navigation, so a header check can't protect the callback. The flow cookie does. It is `__Host-Http-lnw_google_flow`, encrypted, `HttpOnly`, `SameSite=Lax`, and lives 10 minutes. It holds the state, the nonce, and the PKCE verifier. The callback refuses a state that doesn't match, deletes the cookie on every outcome, and checks the ID token's nonce. Strict would break the flow, since a browser withholds Strict cookies on that navigation. A start that links Google to the signed-in user is a CSRF-checked POST, never a GET.
 
 A Google identity with no user gets the sign-up ticket, `__Host-Http-lnw_google_sign_up`. It is encrypted, `HttpOnly`, and lives 30 minutes, and it holds what Google said about the person. `GET /auth/google/sign-up` reads it for the form, and a CSRF-checked `POST /auth/google/sign-up` spends it. Nothing reaches the database before that POST.
 
