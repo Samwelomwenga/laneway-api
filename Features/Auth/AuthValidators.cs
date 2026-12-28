@@ -25,6 +25,7 @@ public sealed class GoogleSignUpDtoValidator : AbstractValidator<GoogleSignUpDto
 {
     public GoogleSignUpDtoValidator()
     {
+        RuleFor(x => x.Email).Required().MaxLength(FieldLimits.UserEmail);
         RuleFor(x => x.Username).Username();
         RuleFor(x => x.FirstName).Required().MaxLength(FieldLimits.UserFirstName);
         RuleFor(x => x.LastName).Required().MaxLength(FieldLimits.UserLastName);

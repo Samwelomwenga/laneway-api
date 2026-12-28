@@ -140,11 +140,12 @@ The browser comes back to `/undo-email-change` with one of these:
 
 `/sign-up/google` finishes a sign-up that started at Google.
 
-- On load it calls `GET /api/v1/auth/google/sign-up`, which answers 200 with `email`, `emailTrusted`, `firstName`, `lastName`, `photoUrl`, and `returnTo`. The names and `photoUrl` can be null. The email isn't a field, because the API takes it from the ticket.
-- It then calls `POST /api/v1/auth/google/sign-up {username, firstName, lastName, language, timeZone, termsVersion, ageConfirmed, keepPhoto}`. Send `keepPhoto: false` when the user removed the photo. Without it, the API keeps the photo.
+- On load it calls `GET /api/v1/auth/google/sign-up`, which answers 200 with `email`, `emailTrusted`, `firstName`, `lastName`, `photoUrl`, and `returnTo`. The names and `photoUrl` can be null. The user can't edit the email, because the API takes it from the ticket.
+- It then calls `POST /api/v1/auth/google/sign-up {email, username, firstName, lastName, language, timeZone, termsVersion, ageConfirmed, keepPhoto}`. `email` is the one the GET answered with. Send `keepPhoto: false` when the user removed the photo. Without it, the API keeps the photo.
 - A 200 means the user is signed in, so the page opens `returnTo`. A 202 has no `data` and sets no session. Laneway emailed a verification link, so the page goes to `/check-your-email`. `emailTrusted` tells the page which to expect.
 - A 401 `noGoogleSignUp` from either call means the ticket is missing or over 30 minutes old. Refreshing the session doesn't help. The user starts again with Google.
 - A 409 `duplicate` with no field means someone took the Google identity or the email meanwhile. The user starts again with Google, and the notice can't say it timed out.
+- A 409 `googleSignUpReplaced` with no field means the ticket now holds another email. The user picked another Google account in a second tab, and both tabs share the cookie. The ticket stays. The page calls the GET again and shows the new email before the user signs up.
 - The username checker answers `false` for a name held by the unverified user this sign-up replaces, but the POST accepts it. Show the checker's answer as a hint and don't block the button on it.
 - A 409 `duplicate` on `username`, or any 400, keeps the ticket, so the user can fix the field and send it again.
 

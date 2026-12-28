@@ -40,10 +40,10 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 
 ### Google sign-up
 
-`GET /api/v1/auth/google/sign-up` returns what the ticket holds, to fill in the form. `POST /api/v1/auth/google/sign-up` creates the user. It takes a username, names, a language, a time zone, the current terms version, the 18+ confirmation, and whether to keep the photo.
+`GET /api/v1/auth/google/sign-up` returns what the ticket holds, to fill in the form. `POST /api/v1/auth/google/sign-up` creates the user. It takes the email the page showed, a username, names, a language, a time zone, the current terms version, the 18+ confirmation, and whether to keep the photo.
 
 - The ticket is an encrypted, `HttpOnly` cookie. It holds Google's `sub`, the email, whether it's a trusted Google email, the names, the photo's URL, and the return place. It lasts 30 minutes, and the encrypted part carries its own expiry. Both routes answer 401 `noGoogleSignUp` without a live one.
-- The email comes from the ticket, never from the form.
+- The user's email comes from the ticket, never from the form. The form's email only has to match it. Two tabs share one ticket cookie, so a second Google account picked in another tab replaces the ticket. Without the check, the first tab would show one email and sign up another. A mismatch answers 409 `googleSignUpReplaced`.
 - The photo's URL comes from the ticket too, and goes in the profile unless the form says no. The API takes only an `https` URL on `lh3.googleusercontent.com`, and never stores the image.
 - Each later Google sign-in updates that URL, but only when the stored one is still on that host. A removed photo stays removed. Linking Google to an existing user leaves their picture alone.
 - On a trusted Google email the user starts out verified. The POST converts their invites and signs them in.
@@ -51,7 +51,7 @@ Google alone signs a user in. Laneway can't tell whether Google asked for a seco
 - The POST replaces an unverified user who holds the email. The row keeps its id, and loses its password, password history, terms acceptances, Google link, verification link, and any sign-in block.
 - The replaced user's username is free to the new sign-up, so someone who never verified can keep their name. Password sign-up does the same. The username checker takes no email, so it still says the name is taken.
 - The POST only ever creates a user. If someone linked the identity or verified the email since the ticket went out, it answers 409 `duplicate` with no field. Of two POSTs at once, the loser gets the same 409.
-- The API deletes the ticket after a sign-up and after that 409. A taken username or a refused field keeps it.
+- The API deletes the ticket after a sign-up and after that 409. A taken username, a refused field, or a mismatched email keeps it.
 - The POST shares the `sign-up` policy with password sign-up, 10 per hour by IP, and must pass `CsrfCheck`.
 
 ### Google confirmation

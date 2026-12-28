@@ -67,7 +67,7 @@ public class GoogleSignUpTests : GoogleFlowTests
         var deliveries = await FromDatabaseAsync(database => database.Deliveries.CountAsync());
 
         using var signUp = await PostSignUpAsync(
-            Body("ana"),
+            Body("ana", email),
             $"{ticket}; {AuthCookies.Access}={other.AccessToken}; {AuthCookies.Refresh}={otherRefresh}");
 
         Assert.Equal(HttpStatusCode.OK, signUp.StatusCode);
@@ -99,7 +99,7 @@ public class GoogleSignUpTests : GoogleFlowTests
         bool? keepPhoto, string? signedUpWith, string? afterSignIn)
     {
         var profile = Trusted(NewEmail());
-        var body = Fields(Body("ana"));
+        var body = Fields(Body("ana", profile.Email));
         if (keepPhoto is { } keep)
         {
             body["keepPhoto"] = keep;
@@ -123,7 +123,7 @@ public class GoogleSignUpTests : GoogleFlowTests
         var holder = unverifiedHolder ? await SignUpUnverifiedAsync(email, "ana") : (Guid?)null;
         Time.Advance(TimeSpan.FromMinutes(1));
 
-        using var signUp = await PostSignUpAsync(Body("ana"), await TicketAsync(new GoogleProfile(email)));
+        using var signUp = await PostSignUpAsync(Body("ana", email), await TicketAsync(new GoogleProfile(email)));
 
         Assert.Equal(HttpStatusCode.Accepted, signUp.StatusCode);
         AssertTicketCleared(signUp);
@@ -149,7 +149,7 @@ public class GoogleSignUpTests : GoogleFlowTests
             using var sent = await ResendVerificationAsync(email);
         }
 
-        using var signUp = await PostSignUpAsync(Body("ana"), await TicketAsync(new GoogleProfile(email)));
+        using var signUp = await PostSignUpAsync(Body("ana", email), await TicketAsync(new GoogleProfile(email)));
 
         Assert.Equal(HttpStatusCode.Accepted, signUp.StatusCode);
         var user = await UserAsync(email);
@@ -170,7 +170,7 @@ public class GoogleSignUpTests : GoogleFlowTests
         await (identityTaken ? LinkGoogleAsync(ActorId, Subject) : ChangeEmailAsync(ActorId, email));
         var before = await CountsAsync();
 
-        using var signUp = await PostSignUpAsync(Body(ActorUser.User.Username), ticket);
+        using var signUp = await PostSignUpAsync(Body(ActorUser.User.Username, email), ticket);
 
         await AssertTakenAsync(signUp, reason, ActorId);
         Assert.Equal(before, await CountsAsync());
@@ -203,7 +203,7 @@ public class GoogleSignUpTests : GoogleFlowTests
         database.ExternalLogins.Add(ExternalLogin.Google(winner, Subject, StoredNow()));
         await database.SaveChangesAsync();
 
-        var signingUp = PostSignUpAsync(Body("ana"), ticket);
+        var signingUp = PostSignUpAsync(Body("ana", email), ticket);
         await WaitForLockWaitAsync();
         await transaction.CommitAsync();
         using var signUp = await signingUp;
@@ -215,13 +215,14 @@ public class GoogleSignUpTests : GoogleFlowTests
     [Fact]
     public async Task A_taken_username_or_a_bad_field_keeps_the_ticket()
     {
-        var ticket = await TicketAsync(Trusted(NewEmail()));
+        var email = NewEmail();
+        var ticket = await TicketAsync(Trusted(email));
 
-        using var taken = await PostSignUpAsync(Body(ActorUser.User.Username), ticket);
+        using var taken = await PostSignUpAsync(Body(ActorUser.User.Username, email), ticket);
         Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
         Assert.Equal("username", Assert.Single(await taken.ReadErrors()).Field);
         AuthCookieAssert.Untouched(taken);
-        var stale = Fields(Body("ana"));
+        var stale = Fields(Body("ana", email));
         stale["termsVersion"] = "2020-01-01";
         stale["ageConfirmed"] = false;
         using var refused = await PostSignUpAsync(stale, ticket);
@@ -231,21 +232,42 @@ public class GoogleSignUpTests : GoogleFlowTests
             (await refused.ReadErrors()).Select(error => (error.Field!, error.Code)).Order());
         AuthCookieAssert.Untouched(refused);
 
-        using var signUp = await PostSignUpAsync(Body("ana"), ticket);
+        using var signUp = await PostSignUpAsync(Body("ana", email), ticket);
         Assert.Equal(HttpStatusCode.OK, signUp.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_page_that_shows_another_email_than_the_ticket_gets_409_and_keeps_the_ticket()
+    {
+        var (shown, picked) = (NewEmail(), NewEmail());
+        var ticket = await TicketAsync(Trusted(picked));
+        var before = await CountsAsync();
+
+        using var refused = await PostSignUpAsync(Body("ana", shown), ticket);
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        var error = Assert.Single(await refused.ReadErrors());
+        Assert.Equal((null, ErrorCodes.GoogleSignUpReplaced), (error.Field, error.Code));
+        AuthCookieAssert.Untouched(refused);
+        Assert.Equal(before, await CountsAsync());
+        Assert.Equal(
+            "ticketReplaced", LogsOf(AuthLog.Category, "GoogleFlowFailed")[^1].GetStructuredStateValue("reason"));
+        using var signUp = await PostSignUpAsync(Body("ana", picked.ToUpperInvariant()), ticket);
+        Assert.Equal(HttpStatusCode.OK, signUp.StatusCode);
+        Assert.Equal("ana", (await UserAsync(picked)).Username);
     }
 
     [Fact]
     public async Task Sign_ups_with_google_and_a_password_share_one_limit_and_need_a_ticket()
     {
-        using var noTicket = await PostSignUpAsync(Body("ana"), cookies: null);
+        using var noTicket = await PostSignUpAsync(Body("ana", NewEmail()), cookies: null);
         await AssertNoTicketAsync(noTicket, "missingTicket");
         for (var request = 0; request < 9; request++)
         {
             using var _ = await PostOverHttpsAsync("/api/v1/auth/sign-up", new { });
         }
 
-        using var limited = await PostSignUpAsync(Body("ana"), cookies: null);
+        using var limited = await PostSignUpAsync(Body("ana", NewEmail()), cookies: null);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
@@ -258,9 +280,10 @@ public class GoogleSignUpTests : GoogleFlowTests
         Assert.Equal(reason, LogsOf(AuthLog.Category, "GoogleFlowFailed")[^1].GetStructuredStateValue("reason"));
     }
 
-    private static object Body(string username) => new
+    private static object Body(string username, string email) => new
     {
         username,
+        email,
         firstName = "Ana",
         lastName = "Waweru",
         language = "en-US",

@@ -24,6 +24,7 @@ public sealed record SignUpWrite(NewUser User, string Password, DateOnly TermsVe
 }
 
 public sealed record GoogleSignUpWrite(
+    string ShownEmail,
     string Username,
     string FirstName,
     string LastName,
@@ -37,6 +38,7 @@ public sealed record GoogleSignUpWrite(
         ArgumentNullException.ThrowIfNull(dto);
 
         return new GoogleSignUpWrite(
+            Writes.Required(dto.Email, "email"),
             Writes.Required(dto.Username, "username"),
             Writes.Required(dto.FirstName, "firstName"),
             Writes.Required(dto.LastName, "lastName"),

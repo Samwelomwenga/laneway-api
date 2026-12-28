@@ -65,6 +65,7 @@ public static class ErrorCodes
     public const string EmailNotVerified = "emailNotVerified";
     public const string GoogleUnavailable = "googleUnavailable";
     public const string NoGoogleSignUp = "noGoogleSignUp";
+    public const string GoogleSignUpReplaced = "googleSignUpReplaced";
     public const string StaleTerms = "staleTerms";
     public const string TermsNotAccepted = "termsNotAccepted";
     public const string PendingDeletion = "pendingDeletion";
