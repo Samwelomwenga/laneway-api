@@ -77,6 +77,12 @@ variable "laneway_api_doppler_token_secret_id" {
   default     = null
 }
 
+variable "laneway_ui_doppler_token_secret_id" {
+  description = "OCID of the Vault secret laneway-ui-doppler-token. The operator creates it by hand."
+  type        = string
+  default     = null
+}
+
 variable "tailscale_client_secret_secret_id" {
   description = "OCID of the Vault secret laneway-vm-tailscale-client-secret. The operator creates it by hand."
   type        = string
