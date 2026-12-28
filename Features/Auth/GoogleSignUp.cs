@@ -7,6 +7,9 @@ public sealed class GoogleSignUp(
 {
     private const string StartAgain = "No Google sign-up is in progress. Start again with Google.";
 
+    private const string Replaced =
+        "You picked another Google account after this page opened. Reload the page to sign up with that one.";
+
     private readonly ILogger _log = loggers.CreateLogger(AuthLog.Category);
 
     public ApiResponse<GoogleSignUpPrefillDto> Prefill(string? cookie)
@@ -35,14 +38,24 @@ public sealed class GoogleSignUp(
             return new GoogleSignedUp(AuthReply.Of(NoTicket<SignedInDto>(exception.Failure)), EndsTicket: false);
         }
 
+        if (write.ShownEmail != ticket.Email)
+        {
+            return new GoogleSignedUp(
+                AuthReply.Of(Refused<SignedInDto>(
+                    GoogleFailure.TicketReplaced, StatusCodes.Status409Conflict, ErrorCodes.GoogleSignUpReplaced, Replaced)),
+                EndsTicket: false);
+        }
+
         return await auth.SignUpWithGoogleAsync(write, ticket, browser);
     }
 
-    private ApiResponse<T> NoTicket<T>(GoogleFailure failure)
+    private ApiResponse<T> NoTicket<T>(GoogleFailure failure) =>
+        Refused<T>(failure, StatusCodes.Status401Unauthorized, ErrorCodes.NoGoogleSignUp, StartAgain);
+
+    private ApiResponse<T> Refused<T>(GoogleFailure failure, int statusCode, string code, string message)
     {
         _log.GoogleFlowFailed(failure, userId: null);
         meter.GoogleFlowFailed(failure);
-        return ApiResponse<T>.ErrorResponse(
-            StartAgain, StatusCodes.Status401Unauthorized, [new ApiError(null, ErrorCodes.NoGoogleSignUp, StartAgain)]);
+        return ApiResponse<T>.ErrorResponse(message, statusCode, [new ApiError(null, code, message)]);
     }
 }

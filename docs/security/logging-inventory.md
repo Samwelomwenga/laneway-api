@@ -192,7 +192,7 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 
 `SigningKeysLoaded` logs once at startup. `kids` lists every id in `Auth:SigningKeys`, in order, and `signingKid` is key 0, the one that signs new tokens. Keys change only through a deploy, so this entry dates each rotation. It logs outside any request and has no `clientIp`.
 
-`GoogleFlowFailed` logs when the Google start or callback sends the browser back with a `googleError`, when a Google confirmation, a link from settings, or an undo with Google can't start because Google didn't answer, and when a Google sign-up answers 401 or its 409 for a taken identity or email. A 429 on either logs `RateLimited` instead. `sub` is Laneway's user id. Google's own `sub`, email, and name never reach a log. A user Google signs in logs `SignInSucceeded`, and the counter tags it `succeeded`. `reason` is one of these:
+`GoogleFlowFailed` logs when the Google start or callback sends the browser back with a `googleError`, when a Google confirmation, a link from settings, or an undo with Google can't start because Google didn't answer, and when a Google sign-up answers 401 or a 409 for a taken identity or email or a replaced ticket. A 429 on either logs `RateLimited` instead. `sub` is Laneway's user id. Google's own `sub`, email, and name never reach a log. A user Google signs in logs `SignInSucceeded`, and the counter tags it `succeeded`. `reason` is one of these:
 
 - `cancelled`: the user turned down Google's consent page.
 - `missingFlow`: the browser sent no flow cookie, or one Laneway can't decrypt.
@@ -209,6 +209,7 @@ A sign-in try on a user with no password logs `SignInFailed` with their `sub`. T
 - `unusableEmail`: Google sent no email, or one longer than Laneway stores, for an identity no user has linked. A link from settings refuses only a missing email.
 - `missingTicket`: a Google sign-up request sent no ticket, or one Laneway can't decrypt.
 - `expiredTicket`: the sign-up ticket is over 30 minutes old.
+- `ticketReplaced`: the sign-up page showed another email than the ticket holds, because the user picked another Google account in a second tab.
 - `emailNotVerified`: the linked user hasn't verified their email.
 - `emailInUse`: a verified user holds the email, and it isn't a trusted Google email. On a Google sign-up it means a verified user took the email after the ticket went out, trusted or not. `sub` is that user.
 - `identityLinked`: another request linked that Google identity first. `sub` is the user this one tried to link. On a Google sign-up, `sub` is the user who has the link.

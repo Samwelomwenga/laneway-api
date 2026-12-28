@@ -24,6 +24,7 @@ public record SignUpDto
 
 public record GoogleSignUpDto
 (
+    string? Email,
     string? Username,
     string? FirstName,
     string? LastName,
@@ -34,6 +35,7 @@ public record GoogleSignUpDto
     bool? KeepPhoto = null
 )
 {
+    public string? Email { get; init; } = Emails.Normalize(Email);
     public string? Username { get; init; } = Usernames.Normalize(Username);
 }
 

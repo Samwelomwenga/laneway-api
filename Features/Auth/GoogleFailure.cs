@@ -33,7 +33,8 @@ public enum GoogleFailure
     UndoLinkExpired,
     OldEmailTaken,
     MissingTicket,
-    ExpiredTicket
+    ExpiredTicket,
+    TicketReplaced
 }
 
 public static class GoogleFailures
